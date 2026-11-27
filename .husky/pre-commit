@@ -1,0 +1,7 @@
+npx lint-staged
+npm run typecheck
+npm run lint:boundaries
+npm run check:tokens
+npm run lint:styles
+npm run lint:name
+npm test

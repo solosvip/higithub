@@ -1,0 +1,39 @@
+{
+  "name": "hotgithub",
+  "version": "1.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24.15"
+  },
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env --watch packages/web/index.ts",
+    "start": "node --env-file-if-exists=.env packages/web/index.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test packages/*/tests/*.test.ts",
+    "generate:tokens": "node scripts/generate-design-tokens.mjs",
+    "check:tokens": "node scripts/generate-design-tokens.mjs --check",
+    "lint:styles": "node scripts/check-style-literals.mjs",
+    "lint:name": "node scripts/check-product-name.mjs",
+    "lint:boundaries": "depcruise packages",
+    "test:container": "bash scripts/container-smoke-test.sh",
+    "test:live": "node scripts/live-smoke-test.mjs",
+    "verify:backup": "node scripts/verify-backup.mjs",
+    "format:check": "prettier --check packages scripts .github package.json compose.yaml README.md",
+    "check:shell": "bash -n scripts/*.sh",
+    "check": "npm run format:check && npm run check:shell && npm run typecheck && npm run lint:boundaries && npm run check:tokens && npm run lint:styles && npm run lint:name && npm test",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "@types/node": "^26.1.1",
+    "dependency-cruiser": "^18.1.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.1.0",
+    "prettier": "^3.9.5",
+    "typescript": "^6.0.3"
+  },
+  "dependencies": {
+    "sharp": "^0.35.5"
+  }
+}

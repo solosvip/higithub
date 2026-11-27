@@ -1,0 +1,138 @@
+# HiGitHub
+
+把 GitHub 项目收藏下来，用 AI 整理成便于搜索和回顾的个人项目库。
+
+支持粘贴公开仓库链接、批量导入 GitHub Stars、生成中文介绍和分类标签、搜索筛选、归档、封面生成与业务数据导出。可供个人使用，也支持多人分别管理自己的收藏和 AI 配置。
+
+## 用 Docker 启动
+
+需要 Git、Docker 和 Docker Compose。
+
+```bash
+git clone https://github.com/solosvip/higithub-public.git
+cd higithub-public
+cp .env.example .env
+```
+
+先按下面的说明配置 GitHub 登录，填写 `.env`，然后启动：
+
+```bash
+docker compose up --build -d
+```
+
+默认访问地址为 `http://127.0.0.1:8785`。如果部署到服务器，请把 `APP_BASE_URL` 改为实际访问网址，并通过你自己的 HTTPS 反向代理提供访问。
+
+### 配置 GitHub 登录
+
+在自己的 GitHub 账号下[创建 OAuth App](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app)，获取 Client ID 和 Client Secret。
+
+| OAuth App 字段             | 本机 Docker 示例                             |
+| -------------------------- | -------------------------------------------- |
+| Application name           | `HiGitHub`，也可使用自己的实例名称           |
+| Homepage URL               | `http://127.0.0.1:8785`                      |
+| Authorization callback URL | `http://127.0.0.1:8785/auth/github/callback` |
+
+部署到其他地址时，把示例网址换成自己的 `APP_BASE_URL`；回调地址为该网址加 `/auth/github/callback`。
+
+### 填写环境变量
+
+| 变量                   | 用途                                                                 |
+| ---------------------- | -------------------------------------------------------------------- |
+| `APP_BASE_URL`         | 浏览器实际访问的网址，与 OAuth App 中填写的地址对应                  |
+| `GITHUB_CLIENT_ID`     | 自己创建的 OAuth App 的 Client ID                                    |
+| `GITHUB_CLIENT_SECRET` | 自己创建的 OAuth App 的 Client Secret                                |
+| `GITHUB_ALLOWED_LOGIN` | 站主的 GitHub 用户名；兼容旧版数据归属，当前版本不把它作为登录白名单 |
+| `SESSION_SECRET`       | 至少 32 个字符的随机密钥；可用 `openssl rand -hex 32` 生成           |
+
+`.env.example` 还包含时区、Docker 端口、数据目录、备份目录、镜像与可选代理的设置，按需要填写即可。`TZ` 默认为 `UTC`，也用于确定每日备份的日期；需要其他时区时自行设置。
+
+保管好 `.env` 和 `SESSION_SECRET`。后者还用于加密已保存的登录令牌和 API 密钥，迁移数据时应一起迁移。不要把 `.env`、数据库或备份提交到代码仓库。
+
+### 首次登录与 AI 设置
+
+新建实例的第一位注册用户会成为站主，默认允许新用户注册。首次启动后先由站主登录，再决定是否在“数据设置”中关闭注册。
+
+登录后，在“数据设置”填写兼容 OpenAI 接口的 AI 服务地址、模型和 API 密钥。封面生图使用单独的配置，服务需支持图像生成接口 `/images/generations`；画幅、分辨率和质量采用服务商默认值，取得图片后由应用统一裁剪和压缩。两者均需使用自己的服务账号，实际调用费用由相应服务商收取。
+
+未配置 AI 时可以启动网站并登录；自动整理和 Stars 导入需要先完成 AI 配置。用户各自维护自己的 AI 配置；收藏默认向同站其他已登录用户分享，可以在“数据设置”改为只有自己可见。新用户从通用分类和封面提示词起步，可在界面中各自修改；不会带入作者的收藏、分类说明、提示词或服务配置。
+
+## 直接用 Node.js 运行
+
+需要 Node.js 24.15 或更高版本，以及 npm。
+
+```bash
+git clone https://github.com/solosvip/higithub-public.git
+cd higithub-public
+npm ci
+cp .env.example .env
+```
+
+按上文配置 GitHub 登录和密钥。本机开发时，在 `.env` 中使用：
+
+```dotenv
+HOST=127.0.0.1
+PORT=3000
+APP_BASE_URL=http://127.0.0.1:3000
+```
+
+OAuth App 的 Homepage URL 对应 `http://127.0.0.1:3000`，回调地址对应 `http://127.0.0.1:3000/auth/github/callback`。
+
+```bash
+npm run dev
+```
+
+访问 `http://127.0.0.1:3000`。`dev` 会监听源码变化；不需要监听时使用 `npm start`。这两个命令都会自动读取项目根目录下的 `.env`。
+
+`APP_PORT` 只控制 Docker 映射到宿主机的端口；Node.js 直接运行使用 `HOST` 和 `PORT`。
+
+## 数据与备份
+
+Docker 默认把数据和备份分别保存在宿主机的 `./data`、`./backups`，通过 Compose 挂载到容器；升级时应保留这两个目录及 `.env`。
+
+Node.js 直接运行时也默认使用项目下的 `data/`、`backups/`。可通过 `DATABASE_PATH` 和 `BACKUP_DIRECTORY` 分别修改数据库文件和备份目录。
+
+应用每天生成 SQLite 备份，自动清理超过 30 天、符合本项目命名规则的旧备份。完整数据库备份含账号及加密后的凭据，应私下保管。
+
+“数据设置”中的 JSON 业务导出包含自己的收藏、分类、标签和导入任务，不包含登录会话、GitHub 令牌或 AI 密钥；它与数据库备份用途不同。
+
+需要恢复数据库时，先停止应用、另存现有数据库，校验备份后再恢复，并使用备份所对应的 `SESSION_SECRET`。
+
+Docker 部署可直接在容器中校验，把示例文件名换成 `./backups` 下实际的备份文件名：
+
+```bash
+docker compose run --rm --no-deps hotgithub npm run verify:backup -- /backups/hotgithub-YYYY-MM-DD.sqlite
+```
+
+直接用 Node.js 运行时，在项目目录执行：
+
+```bash
+npm run verify:backup -- ./backups/hotgithub-YYYY-MM-DD.sqlite
+```
+
+校验会检查 SQLite 完整性和业务数据，并显示数据数量；恢复前确认结果符合预期。
+
+## 开发检查
+
+```bash
+npm run check
+```
+
+检查包含格式、Shell 语法、类型、模块依赖、设计令牌、样式、命名和行为测试。修改设计规范后，可用 `npm run generate:tokens` 重新生成设计令牌。
+
+安装 Docker 后可额外运行：
+
+```bash
+npm run test:container
+```
+
+`npm run test:live` 会访问真实 GitHub 和 AI 服务，需要另行提供 `LIVE_TEST_GITHUB_TOKEN`、`AI_API_KEY`、`AI_BASE_URL`、`AI_MODEL`，并可能产生 AI 调用费用。
+
+GitHub Actions 会自动运行代码检查和容器验收，无需提供部署密钥或 AI API 密钥。
+
+## 许可证
+
+Copyright © 2026 solosvip.
+
+本项目采用 [Apache License 2.0](LICENSE)，允许在遵守协议的前提下使用、修改、分发及商业使用。分发时须附带许可证、保留适用的版权和归属声明，并在修改过的文件中注明修改。
+
+第三方依赖仍适用各自的许可证。本项目按“现状”提供，不作任何明示或默示保证，详见许可证全文。

@@ -1,0 +1,49 @@
+services:
+  hotgithub:
+    image: ${APP_IMAGE:-hotgithub:local}
+    build:
+      context: .
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:24-bookworm-slim}
+    restart: unless-stopped
+    environment:
+      APP_BASE_URL: ${APP_BASE_URL:?请配置 APP_BASE_URL}
+      # 换网址后留着的旧域名（逗号分隔），用它们访问的整页跳到 APP_BASE_URL；没换过就留空
+      APP_REDIRECT_HOSTS: ${APP_REDIRECT_HOSTS:-}
+      BACKUP_DIRECTORY: /backups
+      DATABASE_PATH: /data/hotgithub.sqlite
+      GITHUB_ALLOWED_LOGIN: ${GITHUB_ALLOWED_LOGIN:?请配置 GITHUB_ALLOWED_LOGIN}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:?请配置 GITHUB_CLIENT_ID}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:?请配置 GITHUB_CLIENT_SECRET}
+      HOST: 0.0.0.0
+      # 部分 AI 服务商按 IP 归属地封锁模型，OUTBOUND_PROXY 指向一个代理即可绕开。
+      # 留空就是直连；空值会被 Node 忽略，不需要另外开关。
+      HTTP_PROXY: ${OUTBOUND_PROXY:-}
+      HTTPS_PROXY: ${OUTBOUND_PROXY:-}
+      # Node 24 默认不看这几个变量，要显式打开
+      NODE_USE_ENV_PROXY: "1"
+      # 健康检查请求的是容器自己，绝不能往代理送，否则容器会把自己判成不健康
+      NO_PROXY: 127.0.0.1,localhost
+      PORT: 3000
+      SESSION_SECRET: ${SESSION_SECRET:?请配置 SESSION_SECRET}
+      TZ: ${TZ:-UTC}
+    # 让容器能用 host.docker.internal 找到宿主机，网段变了也不用改配置
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "${APP_PORT:-8785}:3000"
+    volumes:
+      - "${DATA_DIR:-./data}:/data"
+      - "${BACKUP_DIR:-./backups}:/backups"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/health').then(r=>{if(!r.ok)process.exit(1)})",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

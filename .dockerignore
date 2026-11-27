@@ -1,0 +1,12 @@
+.git
+.scratch
+.local
+/backups
+/data
+node_modules
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal

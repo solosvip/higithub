@@ -1,0 +1,14 @@
+.DS_Store
+node_modules/
+/data/
+/backups/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+.env
+.env.*
+!.env.example
+
+# 个人部署资料、工作稿与试验数据留在本地。
+/.local/
+/.scratch/
