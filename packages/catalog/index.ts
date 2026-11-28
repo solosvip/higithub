@@ -1,6 +1,7 @@
 export {
   categoryColors,
   categoryIcons,
+  maxCollectionOneLineLength,
   openCatalog,
   type Catalog,
   type CategoryAppearance,

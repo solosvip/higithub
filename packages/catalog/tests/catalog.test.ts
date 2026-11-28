@@ -468,6 +468,87 @@ function saveCollection(input: CollectionInput): void {
   });
 }
 
+test("手动编辑只更新本人的简介和标签，列表、搜索和筛选立即生效", () => {
+  saveCollection({
+    id: 9180,
+    owner: "tools",
+    name: "manual-details",
+    description: "test",
+    language: "Go",
+    categoryId: "other",
+    oneLine: "旧版示例简介",
+    usageTags: ["旧用途"],
+    techTags: ["Go"],
+    stars: 3,
+    source: "stars",
+  });
+  const original = catalog.findByRepositoryId(9180);
+  assert.ok(original);
+  const other = store.forUser(resolveUserOrThrow(store, 9180, "editor").id);
+  const details = {
+    oneLine: "  新版手写简介  ",
+    usageTags: ["  API   文档 ", "api 文档", "团队协作"],
+    techTags: [],
+  };
+
+  assert.throws(
+    () => other.setCollectionDetails(original.id, details),
+    /收藏不存在/
+  );
+  const invalidDetails: Array<
+    [Partial<Parameters<Catalog["setCollectionDetails"]>[1]>, RegExp]
+  > = [
+    [{ oneLine: "  " }, /简介不能为空/],
+    [{ oneLine: "长".repeat(41) }, /简介须为一行，最多 40 个字符/],
+    [{ usageTags: [" "] }, /用途标签不能为空/],
+    [{ usageTags: ["长".repeat(13)] }, /用途标签最多 12 个字符/],
+    [{ techTags: ["t".repeat(21)] }, /技术标签最多 20 个字符/],
+    [{ techTags: ["a", "b", "c", "d", "e"] }, /每类标签最多保留 4 个/],
+  ];
+  for (const [changes, message] of invalidDetails) {
+    assert.throws(
+      () =>
+        catalog.setCollectionDetails(original.id, { ...details, ...changes }),
+      message
+    );
+  }
+  assert.deepEqual(catalog.getCollection(original.id), original);
+
+  catalog.setCollectionDetails(original.id, details);
+  const updated = catalog
+    .listCollections()
+    .find((item) => item.id === original.id);
+  assert.deepEqual(updated, {
+    ...original,
+    organization: {
+      ...original.organization,
+      oneLine: "新版手写简介",
+      usageTags: ["api 文档", "团队协作"],
+      techTags: [],
+    },
+  });
+  assert.deepEqual(
+    catalog.searchCollections({
+      query: "手写简介",
+      usageTags: ["API 文档"],
+      sort: "recent",
+    }),
+    [updated]
+  );
+  assert.deepEqual(
+    catalog.searchCollections({ usageTags: ["旧用途"], sort: "recent" }),
+    []
+  );
+  assert.deepEqual(
+    catalog.searchCollections({
+      query: "手写简介",
+      techTags: ["Go"],
+      sort: "recent",
+    }),
+    []
+  );
+});
+
 function resolveUserOrThrow(
   store: CatalogStore,
   githubId: number,

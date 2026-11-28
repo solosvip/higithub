@@ -1745,7 +1745,8 @@ fieldset legend {
   font-weight: var(--typography-caption-font-weight);
 }
 
-select {
+select,
+.collection-edit-input {
   background: var(--colors-canvas);
   border: calc(var(--spacing-xxs) / 4) solid var(--colors-hairline);
   border-radius: var(--rounded-md);
@@ -1776,6 +1777,15 @@ fieldset {
   cursor: pointer;
   font-size: var(--typography-caption-font-size);
   padding: var(--spacing-xs) var(--spacing-sm);
+}
+
+.tag-add {
+  margin-top: var(--spacing-sm);
+}
+
+textarea.collection-edit-input {
+  padding-block: var(--spacing-xs);
+  resize: vertical;
 }
 
 .preview-actions,

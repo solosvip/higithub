@@ -3504,6 +3504,151 @@ async function loginAs(login: string, githubId: number): Promise<string> {
   }
 }
 
+test("原生表单可给草稿和收藏增删标签并编辑收藏简介", async () => {
+  const cookie = await loginAs("collection-editor", 9181);
+  const other = await loginAs("collection-edit-other", 9182);
+  const name = "no-cover-editable";
+  const get = async (pathname: string) =>
+    (await fetch(serverUrl(pathname), { headers: { cookie } })).text();
+  const post = (
+    pathname: string,
+    fields: Record<string, string>,
+    headers: Record<string, string> = { cookie }
+  ) =>
+    fetch(serverUrl(pathname), {
+      method: "POST",
+      headers,
+      body: new URLSearchParams(fields),
+      redirect: "manual",
+    });
+  const origin = serverOrigin();
+  const foreignOrigin = "https://foreign.example";
+  const preview = await fetch(serverUrl("/repositories/preview"), {
+    method: "POST",
+    headers: { cookie },
+    body: new URLSearchParams({
+      repositoryUrl: `https://github.com/example/${name}`,
+    }),
+  });
+  const draftHtml = await waitForOrganized(preview, cookie);
+  assert.match(draftHtml, /<textarea[^>]*name="usageTagAdded"/u);
+  assert.match(draftHtml, /<textarea[^>]*name="techTagAdded"/u);
+  const saveDraft = requiredMatch(
+    draftHtml,
+    /action="(\/drafts\/[^"]+\/save)" method="post"/u
+  );
+  const draftFields = {
+    categoryId: "ai-tools",
+    usageTagAdded: "草稿手写标签",
+    techTagAdded: "SQLite",
+  };
+  assert.equal((await post(saveDraft, draftFields, {})).status, 401);
+  assert.equal(
+    (await post(saveDraft, draftFields, { cookie, origin: foreignOrigin }))
+      .status,
+    403
+  );
+  assert.equal(
+    (await post(saveDraft, { ...draftFields, usageTagAdded: "长".repeat(13) }))
+      .status,
+    400
+  );
+  assert.equal((await post(saveDraft, draftFields)).status, 303);
+
+  const id = await collectionIdOf(cookie, name);
+  const detail = `/collections/${id}`;
+  const before = await get(detail);
+  assert.match(before, /href="\?edit=1#collection-edit"/u);
+  assert.match(before, /草稿手写标签/);
+  assert.match(before, />SQLite<\/a>/u);
+  assert.doesNotMatch(before, />AI 开发<\/a>/u);
+  const editor = await get(`${detail}?edit=1`);
+  const editAction = requiredMatch(
+    editor,
+    /id="collection-edit" action="([^"]+)" method="post"/u
+  );
+  assert.match(editor, /name="oneLine"[^>]+required[^>]+value="自动整理/u);
+  assert.match(editor, /name="usageTag" value="草稿手写标签" checked/u);
+  const fields = {
+    oneLine: "手写 <协作> 简介",
+    usageTagAdded: " 团队   文档 \n更新记录",
+    techTag: "SQLite",
+    techTagAdded: "Rust",
+  };
+  assert.equal((await post(editAction, fields, {})).status, 401);
+  assert.equal(
+    (await post(editAction, fields, { cookie: other, origin })).status,
+    404
+  );
+  assert.equal(
+    (await post(editAction, fields, { cookie, "sec-fetch-site": "cross-site" }))
+      .status,
+    403
+  );
+  const blank = await post(editAction, { ...fields, oneLine: "  " });
+  assert.equal(blank.status, 400);
+  const retry = await blank.text();
+  assert.match(retry, /简介不能为空/);
+  assert.match(retry, /更新记录/u);
+  assert.match(retry, /name="usageTag" value="草稿手写标签">/u);
+  assert.equal(
+    (await post(editAction, { ...fields, oneLine: "长".repeat(41) })).status,
+    400
+  );
+  assert.equal(
+    (await post(editAction, { ...fields, techTagAdded: "  " })).status,
+    400
+  );
+  assert.equal(
+    (await post(editAction, { ...fields, techTagAdded: "t".repeat(21) }))
+      .status,
+    400
+  );
+  assert.doesNotMatch(await get(detail), /手写 &lt;协作&gt; 简介/);
+
+  const saved = await post(editAction, fields, { cookie, origin });
+  assert.equal(saved.status, 303);
+  assert.equal(saved.headers.get("location"), detail);
+  assert.match(cardWith(await get("/"), name), /手写 &lt;协作&gt; 简介/);
+  const filter = new URLSearchParams({
+    q: "协作",
+    usageTag: "团队 文档",
+    techTag: "Rust",
+  });
+  assert.match(cardWith(await get(`/?${filter}`), name), /团队 文档/);
+  assert.doesNotMatch(
+    await get(
+      `/?${new URLSearchParams({ usageTag: draftFields.usageTagAdded })}`
+    ),
+    new RegExp(`<h2><a[^>]+>${name}<`, "u")
+  );
+
+  const reorganized = await fetch(serverUrl(`${detail}/reorganize`), {
+    method: "POST",
+    headers: { cookie },
+  });
+  const newDraft = await waitForOrganized(reorganized, cookie);
+  assert.match(await get(detail), /手写 &lt;协作&gt; 简介/);
+  const confirm = requiredMatch(
+    newDraft,
+    /action="(\/drafts\/[^"]+\/save)" method="post"/u
+  );
+  assert.equal(
+    (
+      await post(confirm, {
+        categoryId: "ai-tools",
+        usageTag: "AI 开发",
+        techTag: "TypeScript",
+      })
+    ).status,
+    303
+  );
+  const after = await get(detail);
+  assert.match(after, /自动整理 no-cover-editable 项目/u);
+  assert.match(after, />AI 开发<\/a>/u);
+  assert.doesNotMatch(after, /手写 &lt;协作&gt; 简介|团队 文档/);
+});
+
 /** 取出页面里某个项目的那一行（紧凑列表） */
 function rowWith(html: string, name: string): string {
   const title = new RegExp(`<h2><a [^>]*>${escapeRegex(name)}</a></h2>`, "u");

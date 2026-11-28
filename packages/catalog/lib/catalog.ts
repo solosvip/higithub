@@ -83,6 +83,15 @@ export interface Collection {
   collectedAt: string;
 }
 
+export const maxCollectionOneLineLength = 40;
+const maxUsageTagLength = 12;
+const maxTechTagLength = 20;
+
+type CollectionDetails = Pick<
+  Organization,
+  "oneLine" | "usageTags" | "techTags"
+>;
+
 export interface CollectionSearch {
   query?: string;
   categoryId?: string;
@@ -156,6 +165,7 @@ export interface Catalog {
   deleteCategory(id: string): void;
   /** 把一条已保存的收藏换到另一个分类。 */
   setCollectionCategory(collectionId: number, categoryId: string): Collection;
+  setCollectionDetails(collectionId: number, details: CollectionDetails): void;
   recordCategorySuggestion(name: string): CategorySuggestion;
   listCategorySuggestions(): CategorySuggestion[];
   adoptCategorySuggestion(id: number): Category;
@@ -582,8 +592,7 @@ function createUserCatalog(database: DatabaseSync, userId: string): Catalog {
       const organization: Organization = {
         ...draft.organization,
         categoryId: category.id,
-        usageTags: normalizeTags(input.usageTags),
-        techTags: normalizeTags(input.techTags),
+        ...collectionTags(input, draft.organization),
       };
       const { readme: _discardedReadme, ...repository } = draft.repository;
       const timestamp = new Date().toISOString();
@@ -913,6 +922,40 @@ function createUserCatalog(database: DatabaseSync, userId: string): Catalog {
         .run(categoryId, new Date().toISOString(), collectionId, userId);
       if (result.changes !== 1) throw new Error("收藏不存在");
       return catalog.getCollection(collectionId) as Collection;
+    },
+    setCollectionDetails(collectionId, details) {
+      const collection = catalog.getCollection(collectionId);
+      if (collection?.status !== "active") throw new Error("收藏不存在");
+      const oneLine = details.oneLine.trim();
+      if (!oneLine) throw new Error("简介不能为空");
+      if (
+        details.oneLine !== collection.organization.oneLine &&
+        (oneLine.length > maxCollectionOneLineLength || /[\r\n]/u.test(oneLine))
+      ) {
+        throw new Error(
+          `简介须为一行，最多 ${maxCollectionOneLineLength} 个字符`
+        );
+      }
+      const { usageTags, techTags } = collectionTags(
+        details,
+        collection.organization
+      );
+      const result = database
+        .prepare(
+          `UPDATE collections SET organization_json = json_set(
+             organization_json, '$.oneLine', ?, '$.usageTags', json(?), '$.techTags', json(?)
+           ), updated_at = ?
+           WHERE id = ? AND user_id = ? AND status = 'active'`
+        )
+        .run(
+          oneLine,
+          JSON.stringify(usageTags),
+          JSON.stringify(techTags),
+          new Date().toISOString(),
+          collectionId,
+          userId
+        );
+      if (result.changes !== 1) throw new Error("收藏不存在");
     },
     recordCategorySuggestion(name) {
       return insertCategorySuggestion(
@@ -1587,10 +1630,41 @@ function getPendingSuggestion(
   return row ? (row as unknown as CategorySuggestion) : null;
 }
 
-function normalizeTags(tags: string[]): string[] {
-  const normalized = tags
-    .map((tag) => tag.trim().replaceAll(/\s+/gu, " "))
-    .filter(Boolean);
+function collectionTags(
+  tags: Pick<CollectionDetails, "usageTags" | "techTags">,
+  previous: Organization
+): Pick<CollectionDetails, "usageTags" | "techTags"> {
+  return {
+    usageTags: normalizeTags(
+      tags.usageTags,
+      previous.usageTags,
+      "用途标签",
+      maxUsageTagLength
+    ),
+    techTags: normalizeTags(
+      tags.techTags,
+      previous.techTags,
+      "技术标签",
+      maxTechTagLength
+    ),
+  };
+}
+
+function normalizeTags(
+  tags: string[],
+  previous: string[],
+  label: string,
+  maxLength: number
+): string[] {
+  const normalized = tags.map((tag) => {
+    const value = tag.trim().replaceAll(/\s+/gu, " ");
+    if (!value) throw new Error(`${label}不能为空`);
+    // 已有标签仍可保留，即使它来自限制生效前的收藏。
+    if (value.length > maxLength && !previous.includes(tag)) {
+      throw new Error(`${label}最多 ${maxLength} 个字符`);
+    }
+    return value;
+  });
   const unique = [
     ...new Map(
       normalized.map((tag) => [tag.toLocaleLowerCase("zh-CN"), tag])

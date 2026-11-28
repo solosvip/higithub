@@ -29,18 +29,19 @@ import {
   type ImageGenerator,
   type ImageGeneratorConfiguration,
 } from "../../covers/index.ts";
-import type {
-  Category,
-  CategoryColor,
-  CategoryIcon,
-  Catalog,
-  CatalogStore,
-  Collection,
-  RelatedCollection,
-  SharedCollection,
-  User as AccountUser,
-  CollectionDraft,
-  CollectionSearch,
+import {
+  maxCollectionOneLineLength,
+  type Category,
+  type CategoryColor,
+  type CategoryIcon,
+  type Catalog,
+  type CatalogStore,
+  type Collection,
+  type RelatedCollection,
+  type SharedCollection,
+  type User as AccountUser,
+  type CollectionDraft,
+  type CollectionSearch,
 } from "../../catalog/index.ts";
 import {
   GitHubRepositoryError,
@@ -628,7 +629,11 @@ async function handleRequest(
   const detailPage = (
     viewer: AuthenticatedUser,
     collection: Collection,
-    page: { notice?: string; live?: boolean } = {}
+    page: {
+      notice?: string;
+      live?: boolean;
+      edit?: { form?: URLSearchParams };
+    } = {}
   ): string => {
     // 详情页那一栏一排正好放 3 张卡片
     const related = catalog().listRelated(collection.id, 3);
@@ -1162,7 +1167,51 @@ async function handleRequest(
       );
       return;
     }
-    sendHtml(response, 200, detailPage(user, collection, { live: true }));
+    const editing = requestUrl.searchParams.get("edit") === "1";
+    sendHtml(
+      response,
+      200,
+      detailPage(user, collection, editing ? { edit: {} } : { live: true })
+    );
+    return;
+  }
+
+  const collectionEditRoute = /^\/collections\/(\d+)\/edit$/u.exec(pathname);
+  if (request.method === "POST" && collectionEditRoute) {
+    if (!user) {
+      sendHtml(response, 401, renderLogin());
+      return;
+    }
+    const collection = catalog().getCollection(Number(collectionEditRoute[1]));
+    if (collection?.status !== "active") {
+      sendHtml(
+        response,
+        404,
+        renderStatusPage("收藏不存在", "它可能已经被归档或移除。")
+      );
+      return;
+    }
+    let form: URLSearchParams | undefined;
+    try {
+      form = await readForm(request);
+      catalog().setCollectionDetails(collection.id, {
+        oneLine: form.get("oneLine") ?? "",
+        usageTags: submittedTags(form, "usageTag"),
+        techTags: submittedTags(form, "techTag"),
+      });
+    } catch (error) {
+      sendHtml(
+        response,
+        400,
+        detailPage(user, collection, {
+          notice: error instanceof Error ? error.message : "保存失败",
+          edit: form ? { form } : {},
+        })
+      );
+      return;
+    }
+    response.writeHead(303, { location: `/collections/${collection.id}` });
+    response.end();
     return;
   }
 
@@ -1728,14 +1777,15 @@ async function handleRequest(
       redirectToDraftPreview(response, draft.id);
       return;
     }
-    const form = await readForm(request);
+    let form: URLSearchParams | undefined;
     let collection: Collection;
     try {
+      form = await readForm(request);
       collection = catalog().confirmDraft({
         id: draft.id,
         categoryId: form.get("categoryId") ?? "",
-        usageTags: form.getAll("usageTag"),
-        techTags: form.getAll("techTag"),
+        usageTags: submittedTags(form, "usageTag"),
+        techTags: submittedTags(form, "techTag"),
       });
     } catch (error) {
       sendHtml(
@@ -1745,7 +1795,8 @@ async function handleRequest(
           user,
           navData("library"),
           draft,
-          error instanceof Error ? error.message : "保存失败"
+          error instanceof Error ? error.message : "保存失败",
+          form
         )
       );
       return;
@@ -2473,7 +2524,8 @@ function renderOrganizationPreview(
   user: AuthenticatedUser,
   nav: NavData,
   draft: CollectionDraft,
-  errorMessage?: string
+  errorMessage?: string,
+  form?: URLSearchParams
 ): string {
   const categories = nav.categories;
   if (!draft.organization) {
@@ -2483,11 +2535,12 @@ function renderOrganizationPreview(
     });
   }
   const organization = draft.organization;
+  const selectedCategoryId = form?.get("categoryId") ?? organization.categoryId;
   const categoryOptions = categories
     .filter((category) => category.enabled)
     .map(
       (category) =>
-        `<option value="${escapeHtml(category.id)}"${category.id === organization.categoryId ? " selected" : ""}>${escapeHtml(categoryPath(category, categories))}</option>`
+        `<option value="${escapeHtml(category.id)}"${category.id === selectedCategoryId ? " selected" : ""}>${escapeHtml(categoryPath(category, categories))}</option>`
     )
     .join("");
   return renderShell({
@@ -2515,8 +2568,8 @@ function renderOrganizationPreview(
           <form action="/drafts/${encodeURIComponent(draft.id)}/save" method="post">
             <label class="field-label" for="category">分类</label>
             <select id="category" name="categoryId">${categoryOptions}</select>
-            <fieldset><legend>用途标签（取消勾选即可删除）</legend>${renderTagChoices("usageTag", organization.usageTags)}</fieldset>
-            <fieldset><legend>技术标签（取消勾选即可删除）</legend>${renderTagChoices("techTag", organization.techTags)}</fieldset>
+            ${renderTagFields("usageTag", "用途标签", organization.usageTags, form)}
+            ${renderTagFields("techTag", "技术标签", organization.techTags, form)}
             <div class="preview-actions"><button class="button button-primary" type="submit">确认收藏</button></div>
           </form>
           <div class="secondary-actions">
@@ -2595,6 +2648,7 @@ function renderCollectionDetail(
       canGenerate: boolean;
     };
     notice?: string;
+    edit?: { form?: URLSearchParams };
     /** 直接打开的详情页：封面还在找时自动刷新，好了自动换上 */
     live?: boolean;
   } = {}
@@ -2622,6 +2676,19 @@ function renderCollectionDetail(
         ? `<form action="/collections/${collection.id}/cover/regenerate" method="post"><button class="detail-menu-item" type="submit">${icon("image")}<span>重新生成封面</span></button></form>`
         : `<a class="detail-menu-item" href="/settings/data#cover-generation">${icon("image")}<span>重新生成封面要先填好生图接口</span></a>`;
   const { repository, organization, category } = collection;
+  const form = options.edit?.form;
+  const edit = options.edit
+    ? `<form id="collection-edit" action="/collections/${collection.id}/edit" method="post">
+        <label class="field-label" for="collection-one-line">简介</label>
+        <input class="collection-edit-input" id="collection-one-line" name="oneLine" type="text" required maxlength="${Math.max(maxCollectionOneLineLength, organization.oneLine.length)}" value="${escapeHtml(form?.get("oneLine") ?? organization.oneLine)}">
+        ${renderTagFields("usageTag", "用途标签", organization.usageTags, form)}
+        ${renderTagFields("techTag", "技术标签", organization.techTags, form)}
+        <div class="preview-actions">
+          <button class="button button-secondary" type="submit">保存修改</button>
+          <a class="button button-secondary" href="/collections/${collection.id}">取消</a>
+        </div>
+      </form>`
+    : '<div><a class="button button-secondary" href="?edit=1#collection-edit">编辑简介和标签</a></div>';
   // 标签点了回收藏库首页，按这个标签筛选
   const libraryTagHref = (kind: TagKind, tag: string) =>
     searchHref("/", withTag({ sort: "recent" }, kind, tag));
@@ -2734,6 +2801,7 @@ function renderCollectionDetail(
           </div>
           <p class="detail-summary">${escapeHtml(organization.detailedSummary)}</p>
           <ul class="tag-list detail-tags">${tags}</ul>
+          ${edit}
           <div class="detail-columns">
             ${panel("核心能力", "bolt", organization.capabilities)}
             ${panel("适合什么时候用", "lightbulb", organization.scenarios)}
@@ -2860,13 +2928,37 @@ function renderTextList(items: string[]): string {
   return `<ul class="text-list">${items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`;
 }
 
-function renderTagChoices(name: string, tags: string[]): string {
-  return `<div class="tag-choices">${tags
+function submittedTags(form: URLSearchParams, name: TagKind): string[] {
+  const added = form.get(`${name}Added`) ?? "";
+  return [
+    ...form.getAll(name),
+    ...added.split(/\r?\n/u).filter((line) => line !== ""),
+  ];
+}
+
+function renderTagFields(
+  name: TagKind,
+  label: string,
+  tags: string[],
+  form?: URLSearchParams
+): string {
+  const checked = form?.getAll(name) ?? tags;
+  const additions = `${name}Added`;
+  const choices = tags
     .map(
       (tag) =>
-        `<label><input type="checkbox" name="${name}" value="${escapeHtml(tag)}" checked> ${escapeHtml(tag)}</label>`
+        `<label><input type="checkbox" name="${name}" value="${escapeHtml(tag)}"${checked.includes(tag) ? " checked" : ""}> ${escapeHtml(tag)}</label>`
     )
-    .join("")}</div>`;
+    .join("");
+  return `<fieldset>
+    <legend>${label}${tags.length ? "（取消勾选即可删除）" : ""}</legend>
+    ${choices ? `<div class="tag-choices">${choices}</div>` : ""}
+    <div class="tag-add">
+      <label class="field-label" for="${additions}">新增${label}（每行一个）</label>
+      <textarea class="collection-edit-input" id="${additions}" name="${additions}" rows="2">
+${escapeHtml(form?.get(additions) ?? "")}</textarea>
+    </div>
+  </fieldset>`;
 }
 
 function renderCategorySettings(
