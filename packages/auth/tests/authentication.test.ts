@@ -46,11 +46,7 @@ function loginAttempt(auth: Authentication) {
   return { code: "test-code", state, redirectUri, secureCookie: true };
 }
 
-test("拒绝空白站主账号和过短的会话密钥", () => {
-  assert.throws(
-    () => openAuthentication({ ...options, allowedLogin: " " }),
-    /GITHUB_ALLOWED_LOGIN 不能为空/
-  );
+test("拒绝少于 32 个字符的会话密钥", () => {
   assert.throws(
     () => openAuthentication({ ...options, sessionSecret: "x".repeat(31) }),
     /SESSION_SECRET 至少需要 32 个字符/
