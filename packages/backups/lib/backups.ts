@@ -127,32 +127,42 @@ export function verifyBackup(backupPath: string): {
         "import_tasks",
         "import_items",
       ];
-      for (const table of requiredTables) {
-        const exists = database
+      const tableExists = database.prepare(
+        "SELECT 1 AS ok FROM sqlite_master WHERE type = 'table' AND name = ?"
+      );
+      const missingTables = requiredTables.filter(
+        (table) => !tableExists.get(table)
+      );
+      const problems = missingTables.map((table) => `缺少业务表：${table}`);
+      if (!missingTables.includes("app_metadata")) {
+        try {
+          const schemaVersion = database
+            .prepare(
+              "SELECT value FROM app_metadata WHERE key = 'schema_version'"
+            )
+            .get() as { value?: string } | undefined;
+          if (schemaVersion?.value !== "6") {
+            problems.push(
+              `schema_version 不匹配：${schemaVersion?.value ?? "缺失"}`
+            );
+          }
+        } catch {
+          problems.push("无法读取 app_metadata 中的 schema_version");
+        }
+      }
+      if (!missingTables.includes("collections")) {
+        const uniqueRepositoryIndex = database
           .prepare(
-            "SELECT 1 AS ok FROM sqlite_master WHERE type = 'table' AND name = ?"
+            "SELECT 1 AS ok FROM pragma_index_list('collections') WHERE [unique] = 1"
           )
-          .get(table);
-        if (!exists) return { ok: false, integrity: `缺少业务表：${table}` };
+          .get();
+        if (!uniqueRepositoryIndex) {
+          problems.push("collections 缺少唯一索引");
+        }
       }
-      const schemaVersion = database
-        .prepare("SELECT value FROM app_metadata WHERE key = 'schema_version'")
-        .get() as { value?: string } | undefined;
-      if (schemaVersion?.value !== "6") {
-        return {
-          ok: false,
-          integrity: `schema_version 不匹配：${schemaVersion?.value ?? "缺失"}`,
-        };
-      }
-      const uniqueRepositoryIndex = database
-        .prepare(
-          "SELECT 1 AS ok FROM pragma_index_list('collections') WHERE [unique] = 1"
-        )
-        .get();
-      if (!uniqueRepositoryIndex) {
-        return { ok: false, integrity: "collections 缺少唯一索引" };
-      }
-      return { ok: true, integrity };
+      return problems.length
+        ? { ok: false, integrity: problems.join("\n") }
+        : { ok: true, integrity };
     } finally {
       database.close();
     }

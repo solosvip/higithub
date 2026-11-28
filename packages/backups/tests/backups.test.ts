@@ -213,7 +213,11 @@ test("旧库启动时补齐封面表，之后生成的每日备份通过校验",
   initializeDatabaseWithoutCovers(databasePath);
   assert.deepEqual(verifyBackup(databasePath), {
     ok: false,
-    integrity: "缺少业务表：covers",
+    integrity: [
+      "缺少业务表：covers",
+      "缺少业务表：cover_tasks",
+      "缺少业务表：cover_prompts",
+    ].join("\n"),
   });
 
   openCovers(databasePath).close();
@@ -231,16 +235,80 @@ test("旧库启动时补齐封面表，之后生成的每日备份通过校验",
   });
 });
 
-test("空 SQLite 不能冒充可恢复备份", async () => {
+test("备份校验同时报告缺表、版本不匹配和缺少唯一索引", async (t) => {
+  const directory = await mkdtemp(path.join(tmpdir(), "hotgithub-backup-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const backupPath = path.join(directory, "incomplete.sqlite");
+  initializeDatabaseWithoutCovers(backupPath);
+  openCovers(backupPath).close();
+  const database = new DatabaseSync(backupPath);
+  try {
+    database.exec(`
+      DROP TABLE covers;
+      DROP TABLE import_tasks;
+      UPDATE app_metadata SET value = '5' WHERE key = 'schema_version';
+      ALTER TABLE collections RENAME TO collections_before;
+      CREATE TABLE collections (id INTEGER PRIMARY KEY);
+    `);
+  } finally {
+    database.close();
+  }
+  assert.deepEqual(verifyBackup(backupPath), {
+    ok: false,
+    integrity: [
+      "缺少业务表：covers",
+      "缺少业务表：import_tasks",
+      "schema_version 不匹配：5",
+      "collections 缺少唯一索引",
+    ].join("\n"),
+  });
+});
+
+test("空 SQLite 报告所有缺表，跳过依赖缺表的检查", async () => {
   const directory = await mkdtemp(
     path.join(tmpdir(), "hotgithub-invalid-backup-")
   );
   const backupPath = path.join(directory, "empty.sqlite");
   new DatabaseSync(backupPath).close();
   const result = verifyBackup(backupPath);
-  assert.equal(result.ok, false);
-  assert.match(result.integrity, /缺少业务表/);
+  assert.deepEqual(result, {
+    ok: false,
+    integrity: [
+      "缺少业务表：app_metadata",
+      "缺少业务表：ai_configuration",
+      "缺少业务表：users",
+      "缺少业务表：categories",
+      "缺少业务表：collections",
+      "缺少业务表：covers",
+      "缺少业务表：cover_tasks",
+      "缺少业务表：cover_prompts",
+      "缺少业务表：import_tasks",
+      "缺少业务表：import_items",
+    ].join("\n"),
+  });
   await rm(directory, { recursive: true, force: true });
+});
+
+test("元数据表无法读取版本时仍报告已发现的缺表", async (t) => {
+  const directory = await mkdtemp(path.join(tmpdir(), "hotgithub-backup-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const backupPath = path.join(directory, "invalid-metadata.sqlite");
+  initializeDatabaseWithoutCovers(backupPath);
+  const database = new DatabaseSync(backupPath);
+  try {
+    database.exec("ALTER TABLE app_metadata DROP COLUMN value");
+  } finally {
+    database.close();
+  }
+  assert.deepEqual(verifyBackup(backupPath), {
+    ok: false,
+    integrity: [
+      "缺少业务表：covers",
+      "缺少业务表：cover_tasks",
+      "缺少业务表：cover_prompts",
+      "无法读取 app_metadata 中的 schema_version",
+    ].join("\n"),
+  });
 });
 
 test("清理只删除超过 30 天且符合命名规则的备份", async () => {
