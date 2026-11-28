@@ -3124,7 +3124,7 @@ function renderDataSettings(
   const backupStatus = latestBackup
     ? latestBackup.ok
       ? backupName
-      : `校验失败：${latestBackup.error ?? "未知原因"}`
+      : `校验失败：${latestBackup.error?.replaceAll("\n", "；") ?? "未知原因"}`
     : "尚无备份";
   const coverTestRunning = coverTest?.status === "running";
   const imageSection = `<section class="settings-section" id="cover-generation">${sectionHeading("封面生成", imageConfiguration ? "已配置" : "尚未配置")}<p>在收藏详情页的「⋯」里点「重新生成封面」时，用这里的生图接口画一张。填好后可以先点「测试生成」，用示例项目画一张看看效果。</p><form class="ai-config-form" action="/settings/data/cover" method="post"><label>接口地址（写到 /v1 为止，例如 https://api.example.com/v1）<input name="baseUrl" type="url" required placeholder="https://api.example.com/v1" value="${escapeHtml(imageFields.baseUrl)}"></label><label>模型<input name="model" required placeholder="填写服务商支持的生图模型" value="${escapeHtml(imageFields.model)}"></label><label>API 密钥<input name="apiKey" type="password" autocomplete="new-password" ${imageConfiguration ? "" : "required"} placeholder="${imageConfiguration ? "留空保持现有密钥" : "请输入 API 密钥"}"></label><label>同时生成的数量（1 到 8；一次点了好几个「重新生成」时最多同时画几张，太多服务商可能限流）<input name="concurrency" type="number" min="1" max="8" required value="${escapeHtml(imageFields.concurrency)}"></label><button class="button button-primary" type="submit">保存封面生成配置</button></form>${renderCoverPromptForm(promptForm ?? coverPrompt.template, coverPrompt.custom)}${imageConfiguration ? `<form action="/settings/data/cover/test" method="post"><button class="button button-secondary" type="submit"${coverTestRunning ? " disabled" : ""}>测试生成</button></form>` : ""}${renderCoverTest(coverTest, autoRefresh)}</section>`;

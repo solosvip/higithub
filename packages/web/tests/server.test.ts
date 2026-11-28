@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import { DatabaseSync, backup } from "node:sqlite";
 import { after, before, test } from "node:test";
 import sharp from "sharp";
 
@@ -1099,6 +1099,43 @@ test("导入跑到一半可以停下，剩下的排队条目留着随时继续",
     organizerGate = null;
     extraStarredRepositories = [];
   }
+});
+
+test("数据设置用分号分隔自动备份的多条校验失败原因，并转义原因文字", async (t) => {
+  const sessionCookie = await login();
+  const backupPath = path.join(
+    serverOptions.backupDirectory,
+    "hotgithub-2099-01-01.sqlite"
+  );
+  t.after(() => rm(backupPath, { force: true }));
+  const source = new DatabaseSync(databasePath, { readOnly: true });
+  try {
+    await backup(source, backupPath);
+  } finally {
+    source.close();
+  }
+  const fixture = new DatabaseSync(backupPath);
+  try {
+    fixture.exec(`
+      DROP TABLE cover_prompts;
+      UPDATE app_metadata SET value = '<旧版>' WHERE key = 'schema_version';
+    `);
+  } finally {
+    fixture.close();
+  }
+
+  const settings = await fetch(serverUrl("/settings/data"), {
+    headers: { cookie: sessionCookie },
+  });
+  assert.equal(settings.status, 200);
+  const html = await settings.text();
+  const status = /自动备份<span class="section-state">([^<]*)<\/span>/u.exec(
+    html
+  )?.[1];
+  assert.equal(
+    status,
+    "校验失败：缺少业务表：cover_prompts；schema_version 不匹配：&lt;旧版&gt;"
+  );
 });
 
 test("AI 配置可以当场测试，报出可用与否", async () => {
