@@ -1456,6 +1456,41 @@ test("AI 配置各人一份，站主配好了朋友那边仍是未配置", async
   assert.match(await ownerSettings.text(), /站主的模型/);
 });
 
+test("数据设置逐行显示备份校验失败原因，并转义原因中的 HTML", async () => {
+  const cookie = await login();
+  const backupPath = path.join(
+    serverOptions.backupDirectory,
+    "hotgithub-9999-12-31.sqlite"
+  );
+  const backup = new DatabaseSync(backupPath);
+  try {
+    backup.exec(`
+      CREATE TABLE app_metadata (key TEXT PRIMARY KEY, value TEXT);
+      INSERT INTO app_metadata VALUES ('schema_version', '<br>');
+    `);
+  } finally {
+    backup.close();
+  }
+
+  try {
+    const response = await fetch(serverUrl("/settings/data"), {
+      headers: { cookie },
+    });
+    assert.equal(response.status, 200);
+    const html = await response.text();
+    const status =
+      /自动备份<span class="section-state">([\s\S]*?)<\/span>/u.exec(html)?.[1];
+    assert.ok(status);
+    assert.match(
+      status,
+      /^校验失败：缺少业务表：ai_configuration<br>缺少业务表：users/u
+    );
+    assert.match(status, /<br>schema_version 不匹配：&lt;br&gt;$/u);
+  } finally {
+    await rm(backupPath, { force: true });
+  }
+});
+
 test("朋友导入的 Stars 进的是朋友自己的收藏库", async () => {
   const ownerCookie = await login();
   const ownerBefore = await (

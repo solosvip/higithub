@@ -3046,7 +3046,7 @@ function renderCategorySettings(
 
 /** 区块标题；状态紧跟其后，不单独占一行 */
 function sectionHeading(title: string, state = ""): string {
-  return `<h2>${escapeHtml(title)}${state ? `<span class="section-state">${escapeHtml(state)}</span>` : ""}</h2>`;
+  return `<h2>${escapeHtml(title)}${state ? `<span class="section-state">${escapeHtml(state).replaceAll("\n", "<br>")}</span>` : ""}</h2>`;
 }
 
 /** 数据设置页要显示的内容 */
