@@ -168,15 +168,11 @@ test("每日备份是一致且可在隔离位置读取的 SQLite", async () => {
   await rm(directory, { recursive: true, force: true });
 });
 
-test("缺少任一封面表的备份校验失败", async (t) => {
-  const directory = await mkdtemp(path.join(tmpdir(), "hotgithub-backup-"));
-  t.after(() => rm(directory, { recursive: true, force: true }));
-  const completePath = path.join(directory, "complete.sqlite");
-  openCatalog(completePath).close();
-  openImportQueue(completePath).close();
-  openCovers(completePath).close();
+function initializeDatabaseWithoutCovers(databasePath: string): void {
+  openCatalog(databasePath).close();
+  openImportQueue(databasePath).close();
   openAuthentication({
-    databasePath: completePath,
+    databasePath,
     allowedLogin: "owner",
     sessionSecret: "backup-test-session-secret-at-least-32-characters",
     githubOAuth: createGitHubOAuthClient({
@@ -184,6 +180,14 @@ test("缺少任一封面表的备份校验失败", async (t) => {
       clientSecret: "unused",
     }),
   }).close();
+}
+
+test("缺少任一封面表的备份校验失败", async (t) => {
+  const directory = await mkdtemp(path.join(tmpdir(), "hotgithub-backup-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const completePath = path.join(directory, "complete.sqlite");
+  initializeDatabaseWithoutCovers(completePath);
+  openCovers(completePath).close();
   assert.deepEqual(verifyBackup(completePath), { ok: true, integrity: "ok" });
 
   for (const table of ["covers", "cover_tasks", "cover_prompts"]) {
@@ -200,6 +204,31 @@ test("缺少任一封面表的备份校验失败", async (t) => {
       integrity: `缺少业务表：${table}`,
     });
   }
+});
+
+test("旧库启动时补齐封面表，之后生成的每日备份通过校验", async (t) => {
+  const directory = await mkdtemp(path.join(tmpdir(), "hotgithub-backup-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const databasePath = path.join(directory, "restored.sqlite");
+  initializeDatabaseWithoutCovers(databasePath);
+  assert.deepEqual(verifyBackup(databasePath), {
+    ok: false,
+    integrity: "缺少业务表：covers",
+  });
+
+  openCovers(databasePath).close();
+  assert.deepEqual(verifyBackup(databasePath), { ok: true, integrity: "ok" });
+
+  const manager = openBackupManager({
+    databasePath,
+    backupDirectory: path.join(directory, "backups"),
+  });
+  const backup = await manager.runDailyBackup();
+  assert.equal(backup.ok, true, backup.error ?? "每日备份失败");
+  assert.deepEqual(verifyBackup(backup.backupPath), {
+    ok: true,
+    integrity: "ok",
+  });
 });
 
 test("空 SQLite 不能冒充可恢复备份", async () => {

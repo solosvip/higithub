@@ -116,6 +116,8 @@ npm run verify:backup -- ./backups/hotgithub-YYYY-MM-DD.sqlite
 
 校验会检查 SQLite 完整性和业务数据，并显示数据数量；恢复前确认结果符合预期。
 
+封面功能上线前生成的旧备份会报 `缺少业务表：covers`，也可能提示缺少 `cover_tasks` 或 `cover_prompts`。确认备份是在封面功能上线前生成的，就可以继续恢复。恢复后首次启动会自动补齐这三张表，之后生成的每日备份可以通过校验。
+
 ## 开发检查
 
 ```bash
