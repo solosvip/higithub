@@ -121,6 +121,9 @@ export function verifyBackup(backupPath: string): {
         "users",
         "categories",
         "collections",
+        "covers",
+        "cover_tasks",
+        "cover_prompts",
         "import_tasks",
         "import_items",
       ];

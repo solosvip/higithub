@@ -1,5 +1,12 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
+import {
+  copyFile,
+  mkdir,
+  mkdtemp,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -7,7 +14,10 @@ import { test } from "node:test";
 import sharp from "sharp";
 
 import { openCatalog } from "../../catalog/index.ts";
-import { openAuthentication } from "../../auth/index.ts";
+import {
+  createGitHubOAuthClient,
+  openAuthentication,
+} from "../../auth/index.ts";
 import { openCovers } from "../../covers/index.ts";
 import { openImportQueue } from "../../imports/index.ts";
 import { openBackupManager, verifyBackup } from "../index.ts";
@@ -156,6 +166,40 @@ test("每日备份是一致且可在隔离位置读取的 SQLite", async () => {
   );
   restoredCovers.close();
   await rm(directory, { recursive: true, force: true });
+});
+
+test("缺少任一封面表的备份校验失败", async (t) => {
+  const directory = await mkdtemp(path.join(tmpdir(), "hotgithub-backup-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const completePath = path.join(directory, "complete.sqlite");
+  openCatalog(completePath).close();
+  openImportQueue(completePath).close();
+  openCovers(completePath).close();
+  openAuthentication({
+    databasePath: completePath,
+    allowedLogin: "owner",
+    sessionSecret: "backup-test-session-secret-at-least-32-characters",
+    githubOAuth: createGitHubOAuthClient({
+      clientId: "unused",
+      clientSecret: "unused",
+    }),
+  }).close();
+  assert.deepEqual(verifyBackup(completePath), { ok: true, integrity: "ok" });
+
+  for (const table of ["covers", "cover_tasks", "cover_prompts"]) {
+    const backupPath = path.join(directory, `${table}.sqlite`);
+    await copyFile(completePath, backupPath);
+    const incomplete = new DatabaseSync(backupPath);
+    try {
+      incomplete.exec(`DROP TABLE ${table}`);
+    } finally {
+      incomplete.close();
+    }
+    assert.deepEqual(verifyBackup(backupPath), {
+      ok: false,
+      integrity: `缺少业务表：${table}`,
+    });
+  }
 });
 
 test("空 SQLite 不能冒充可恢复备份", async () => {
