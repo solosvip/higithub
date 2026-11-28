@@ -34,7 +34,11 @@ export interface GitHubOAuth {
 
 export interface AuthenticationOptions {
   databasePath: string;
-  /** 站主的 GitHub 登录名。只用来认领单人版留下的数据，不再作为登录白名单。 */
+  /**
+   * 部署时指定的站主 GitHub 登录名，可以留空。认证层自己不拿它拦人：
+   * 谁能进来由上层的 authorizeLogin 决定；没接 authorizeLogin 时才退回到只放行这个账号
+   * （留空就是谁也不放行）。
+   */
   allowedLogin: string;
   sessionSecret: string;
   githubOAuth: GitHubOAuth;
@@ -121,9 +125,6 @@ export interface Authentication {
 export function openAuthentication(
   options: AuthenticationOptions
 ): Authentication {
-  if (!options.allowedLogin.trim()) {
-    throw new Error("GITHUB_ALLOWED_LOGIN 不能为空");
-  }
   if (options.sessionSecret.length < 32) {
     throw new Error("SESSION_SECRET 至少需要 32 个字符");
   }

@@ -510,6 +510,18 @@ async function handleRequest(
       return;
     }
     if (result.reason === "forbidden") {
+      // 认证层只回“不让进”。全站一个用户都没有还被拒，只可能是在等指定的站主首次登录
+      if (store.listUsers().length === 0) {
+        sendHtml(
+          response,
+          403,
+          renderStatusPage(
+            "这个站点还在等站主首次登录",
+            "部署时指定了站主的 GitHub 账号，站主本人登录之前，其他账号暂时进不来。如果你就是站主，请换成部署时填写的那个 GitHub 账号登录，或检查 GITHUB_ALLOWED_LOGIN 有没有填对。"
+          )
+        );
+        return;
+      }
       sendHtml(
         response,
         403,
@@ -3254,7 +3266,8 @@ export function startWebServerFromEnvironment(): Server {
       .map((host) => host.trim().toLowerCase())
       .filter(Boolean),
     authentication: {
-      allowedLogin: required("GITHUB_ALLOWED_LOGIN"),
+      // 可选：填了就只有这个账号能成为首位站主，留空则谁先登录谁是站主
+      allowedLogin: process.env.GITHUB_ALLOWED_LOGIN?.trim() ?? "",
       sessionSecret: required("SESSION_SECRET"),
       githubOAuth: createGitHubOAuthClient({
         clientId: required("GITHUB_CLIENT_ID"),

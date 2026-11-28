@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
 import { request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
@@ -23,7 +24,7 @@ import {
   type ImageGeneratorConfiguration,
 } from "../../covers/index.ts";
 import { GitHubRepositoryError } from "../../github/index.ts";
-import { createWebServer } from "../index.ts";
+import { createWebServer, startWebServerFromEnvironment } from "../index.ts";
 
 const temporaryDirectory = await mkdtemp(path.join(tmpdir(), "hotgithub-"));
 const databasePath = path.join(temporaryDirectory, "hotgithub.sqlite");
@@ -104,7 +105,8 @@ const serverOptions: Parameters<typeof createWebServer>[0] = {
   backupDirectory: path.join(temporaryDirectory, "backups"),
   aiModelName: "test-model",
   authentication: {
-    allowedLogin: "owner",
+    // 留空：整套用例跑的是“谁先登录谁是站主、默认开放注册”；指定站主账号的情况另起一个站点测
+    allowedLogin: "",
     sessionSecret: "test-secret-that-is-long-enough-for-authentication",
     githubOAuth: {
       authorizationUrl(input) {
@@ -457,6 +459,108 @@ test("开放注册时新账号进来是自己的空收藏库，关闭注册后�
   });
   githubLogin = "owner";
   githubUserId = 42;
+});
+
+test("指定了站主账号的新站点：别人先登录被拒并看到原因，站主本人登录后注册是关着的", async () => {
+  const claimedDirectory = path.join(temporaryDirectory, "claimed");
+  const claimed = createWebServer({
+    ...serverOptions,
+    databasePath: path.join(claimedDirectory, "hotgithub.sqlite"),
+    backupDirectory: path.join(claimedDirectory, "backups"),
+    authentication: { ...serverOptions.authentication, allowedLogin: "Owner" },
+  });
+  await new Promise<void>((resolve) => claimed.listen(0, "127.0.0.1", resolve));
+  const address = claimed.address();
+  assert(address && typeof address !== "string");
+  const origin = `http://127.0.0.1:${address.port}`;
+  const signIn = async (login: string, id: number): Promise<Response> => {
+    githubLogin = login;
+    githubUserId = id;
+    const begin = await fetch(`${origin}/login/github`, { redirect: "manual" });
+    const state = new URL(begin.headers.get("location") ?? "").searchParams.get(
+      "state"
+    );
+    return fetch(
+      `${origin}/auth/github/callback?code=${login}&state=${state}`,
+      {
+        redirect: "manual",
+      }
+    );
+  };
+  try {
+    const early = await signIn("stranger", 99);
+    assert.equal(early.status, 403);
+    assert.match(await early.text(), /这个站点还在等站主首次登录/);
+    assert.equal(early.headers.get("set-cookie"), null);
+
+    const owner = await signIn("owner", 42);
+    assert.equal(owner.status, 303);
+    const settings = await (
+      await fetch(`${origin}/settings/data`, {
+        headers: { cookie: cookiePair(owner.headers.get("set-cookie")) },
+      })
+    ).text();
+    assert.match(settings, /注册开关/, "先登录的陌生人没有抢走站主");
+    assert.match(
+      settings,
+      /开放注册<\/button>/,
+      "注册默认关闭，站主可以手动开放"
+    );
+
+    const late = await signIn("stranger", 99);
+    assert.equal(late.status, 403);
+    assert.match(await late.text(), /这是一个私有项目，暂不开放注册/);
+  } finally {
+    githubLogin = "owner";
+    githubUserId = 42;
+    await new Promise<void>((resolve, reject) =>
+      claimed.close((error) => (error ? reject(error) : resolve()))
+    );
+  }
+});
+
+test("不配置站主账号也能从环境变量正常启动", async () => {
+  const names = [
+    "GITHUB_ALLOWED_LOGIN",
+    "APP_BASE_URL",
+    "GITHUB_CLIENT_ID",
+    "GITHUB_CLIENT_SECRET",
+    "SESSION_SECRET",
+    "DATABASE_PATH",
+    "BACKUP_DIRECTORY",
+    "PORT",
+    "HOST",
+  ];
+  const saved = names.map((name) => [name, process.env[name]] as const);
+  const blankDirectory = path.join(temporaryDirectory, "blank-owner");
+  Object.assign(process.env, {
+    APP_BASE_URL: "http://127.0.0.1:3000",
+    GITHUB_CLIENT_ID: "client-id",
+    GITHUB_CLIENT_SECRET: "client-secret",
+    SESSION_SECRET: "blank-owner-session-secret-at-least-32-characters",
+    DATABASE_PATH: path.join(blankDirectory, "hotgithub.sqlite"),
+    BACKUP_DIRECTORY: path.join(blankDirectory, "backups"),
+    PORT: "0",
+    HOST: "127.0.0.1",
+  });
+  delete process.env.GITHUB_ALLOWED_LOGIN;
+  let started: ReturnType<typeof startWebServerFromEnvironment> | undefined;
+  try {
+    started = startWebServerFromEnvironment();
+    if (!started.listening) await once(started, "listening");
+    const address = started.address();
+    assert(address && typeof address !== "string");
+    const health = await fetch(`http://127.0.0.1:${address.port}/health`);
+    assert.equal(health.status, 200);
+  } finally {
+    for (const [name, value] of saved) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+    await new Promise<void>((resolve) =>
+      started ? started.close(() => resolve()) : resolve()
+    );
+  }
 });
 
 test("取消授权、状态失效和 GitHub 故障分别给出反馈", async () => {

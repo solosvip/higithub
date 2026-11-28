@@ -611,6 +611,94 @@ test("关闭注册后新账号进不来，已注册账号仍可登录", () => {
   store.setRegistrationOpen(true);
 });
 
+const visitor = (githubId: number, login: string) => ({
+  githubId,
+  login,
+  name: null,
+  avatarUrl: null,
+});
+
+test("指定了站主账号的新站点：别人先到进不来也当不了站主，站主本人进来后注册默认关闭", () => {
+  const claimed = openCatalog(path.join(directory, "claimed.sqlite"), {
+    ownerLogin: " Site-Owner ",
+  });
+  assert.equal(
+    claimed.resolveUser(visitor(900, "stranger")).status,
+    "awaiting_owner"
+  );
+  assert.equal(claimed.listUsers().length, 0, "被拒的人不留下任何账号");
+
+  // GitHub 账号名不区分大小写
+  const owner = claimed.resolveUser(visitor(901, "site-OWNER"));
+  assert.equal(owner.status === "ok" && owner.user.isOwner, true);
+  assert.equal(claimed.isRegistrationOpen(), false, "注册默认关闭");
+  assert.equal(
+    claimed.resolveUser(visitor(900, "stranger")).status,
+    "registration_closed"
+  );
+
+  // 站主手动开放后朋友能进来，但不是站主；重启后开关保持站主改的样子
+  claimed.setRegistrationOpen(true);
+  claimed.close();
+  const reopened = openCatalog(path.join(directory, "claimed.sqlite"), {
+    ownerLogin: "Site-Owner",
+  });
+  const friend = reopened.resolveUser(visitor(902, "friend"));
+  assert.equal(friend.status === "ok" && friend.user.isOwner, false);
+  assert.equal(reopened.isRegistrationOpen(), true);
+  reopened.close();
+});
+
+test("没指定站主账号的新站点：谁先登录谁是站主，注册默认开放", () => {
+  const open = openCatalog(path.join(directory, "unclaimed.sqlite"));
+  const first = open.resolveUser(visitor(910, "whoever"));
+  assert.equal(first.status === "ok" && first.user.isOwner, true);
+  assert.equal(open.isRegistrationOpen(), true);
+  const second = open.resolveUser(visitor(911, "friend"));
+  assert.equal(second.status === "ok" && second.user.isOwner, false);
+  open.close();
+});
+
+test("已经有站主的站点，升级后再指定别的站主账号：站主、注册开关和现有用户都不变", () => {
+  for (const closedBefore of [false, true]) {
+    const sitePath = path.join(directory, `running-${closedBefore}.sqlite`);
+    const before = openCatalog(sitePath);
+    const owner = resolveUserOrThrow(before, 920, "veteran");
+    resolveUserOrThrow(before, 921, "old-friend");
+    // 没碰过开关的老站点库里根本没有这一项，靠读取时的默认值算“开放”
+    if (closedBefore) before.setRegistrationOpen(false);
+    before.close();
+
+    const after = openCatalog(sitePath, { ownerLogin: "someone-else" });
+    assert.deepEqual(
+      after
+        .listUsers()
+        .filter((user) => user.isOwner)
+        .map((user) => user.id),
+      [owner.id],
+      "站主还是原来那位"
+    );
+    assert.equal(after.isRegistrationOpen(), !closedBefore, "开关保持原样");
+    assert.equal(
+      after.resolveUser(visitor(921, "old-friend")).status,
+      "ok",
+      "现有用户照常登录"
+    );
+    const newcomer = after.resolveUser(visitor(922, "someone-else"));
+    if (closedBefore) {
+      assert.equal(newcomer.status, "registration_closed");
+    } else {
+      assert.equal(
+        newcomer.status === "ok" && newcomer.user.isOwner,
+        false,
+        "新配置的账号进来也只是普通用户"
+      );
+    }
+    assert.equal(after.isRegistrationOpen(), !closedBefore);
+    after.close();
+  }
+});
+
 function saveCollectionFor(target: Catalog, input: CollectionInput): void {
   const draft = target.createDraft({
     id: input.id,
@@ -695,6 +783,9 @@ test("单人版数据库升级后原有收藏全部归到站主名下", () => {
               'cli', 'active', '2026-07-01T00:00:00Z', '2026-07-01T00:00:00Z');
   `);
   legacy.close();
+
+  // 没指定站主账号时旧数据没法归属，拒绝启动且不动数据
+  assert.throws(() => openCatalog(legacyPath), /GITHUB_ALLOWED_LOGIN/);
 
   const upgraded = openCatalog(legacyPath, { ownerLogin: "owner" });
   const owner = upgraded.listUsers();

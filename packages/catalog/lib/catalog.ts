@@ -177,12 +177,18 @@ export interface Catalog {
 
 export type UserResolution =
   | { status: "ok"; user: User; created: boolean }
-  | { status: "registration_closed" };
+  | { status: "registration_closed" }
+  /** 部署时指定了站主账号，而站主本人还没登录过：别的账号先到也进不来 */
+  | { status: "awaiting_owner" };
 
 export interface CatalogStore {
   close(): void;
   isHealthy(): boolean;
-  /** 按 GitHub 身份找人；找不到时按注册开关决定是新建用户还是拒绝。 */
+  /**
+   * 按 GitHub 身份找人；找不到时按注册开关决定是新建用户还是拒绝。
+   * 全站还没有任何用户时，第一个进来的人是站主：指定了站主账号就只认这个账号，
+   * 没指定就谁先到算谁的。
+   */
   resolveUser(input: {
     githubId: number;
     login: string;
@@ -343,15 +349,17 @@ function ensureCollectionSource(database: DatabaseSync): void {
 
 export function openCatalog(
   databasePath: string,
+  /** ownerLogin：部署时指定的站主 GitHub 登录名，留空表示不指定 */
   options: { ownerLogin?: string } = {}
 ): CatalogStore {
+  const ownerLogin = options.ownerLogin?.trim() ?? "";
   if (databasePath !== ":memory:") {
     mkdirSync(path.dirname(databasePath), { recursive: true });
   }
 
   const database = new DatabaseSync(databasePath, { timeout: 5_000 });
   database.exec("PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;");
-  migrateToMultiUser(database, options.ownerLogin ?? "owner");
+  migrateToMultiUser(database, ownerLogin);
   database.exec(schemaSql);
   ensureCollectionSource(database);
   ensureCategoryAppearance(database);
@@ -400,6 +408,21 @@ export function openCatalog(
           status: "ok",
           user: store.getUser(user.id) as User,
           created: false,
+        };
+      }
+      // 指定了站主账号的新站点：站主本人登录前谁也进不来，免得先到的陌生人成了站主。
+      // 只看“全站还没有用户”这一刻，已经有站主的站点不走这里。
+      if (ownerLogin && countUsers(database) === 0) {
+        if (
+          input.login.toLocaleLowerCase("en-US") !==
+          ownerLogin.toLocaleLowerCase("en-US")
+        ) {
+          return { status: "awaiting_owner" };
+        }
+        return {
+          status: "ok",
+          user: createUser(database, input, { closeRegistration: true }),
+          created: true,
         };
       }
       if (!store.isRegistrationOpen()) return { status: "registration_closed" };
@@ -1037,6 +1060,12 @@ function migrateToMultiUser(database: DatabaseSync, ownerLogin: string): void {
     .prepare("PRAGMA table_info(categories)")
     .all() as Array<{ name: string }>;
   if (columns.some((column) => column.name === "user_id")) return;
+  // 没有登录名就没法把旧数据归给谁，也没法让站主日后凭登录名认领，宁可不启动
+  if (!ownerLogin) {
+    throw new Error(
+      "检测到旧版单人库：请先配置 GITHUB_ALLOWED_LOGIN（站主的 GitHub 用户名）再启动，原有收藏才能归到站主名下"
+    );
+  }
 
   const ownerId = randomUUID();
   const timestamp = new Date().toISOString();
@@ -1085,6 +1114,12 @@ function migrateToMultiUser(database: DatabaseSync, ownerLogin: string): void {
   }
 }
 
+function countUsers(database: DatabaseSync): number {
+  return Number(
+    database.prepare("SELECT COUNT(*) AS value FROM users").get()?.value ?? 0
+  );
+}
+
 function createUser(
   database: DatabaseSync,
   input: {
@@ -1092,13 +1127,11 @@ function createUser(
     login: string;
     name: string | null;
     avatarUrl: string | null;
-  }
+  },
+  options: { closeRegistration?: boolean } = {}
 ): User {
   const id = randomUUID();
-  const isOwner =
-    Number(
-      database.prepare("SELECT COUNT(*) AS value FROM users").get()?.value ?? 0
-    ) === 0;
+  const isOwner = countUsers(database) === 0;
   database.exec("BEGIN IMMEDIATE");
   try {
     database
@@ -1115,6 +1148,13 @@ function createUser(
         isOwner ? 1 : 0,
         new Date().toISOString()
       );
+    // 注册开关没存过就按“开放”读，老站点靠的就是这个默认值，所以默认值不能动；
+    // 新站点要默认关闭，只能在站主产生的这一刻写一次，站主之后再改就以他改的为准。
+    if (options.closeRegistration) {
+      database.exec(
+        "INSERT INTO app_metadata (key, value) VALUES ('registration_open', '0') ON CONFLICT(key) DO NOTHING"
+      );
+    }
     // 每个人从同一套默认分类起步，之后各改各的
     const insertCategory = database.prepare(
       "INSERT INTO categories (user_id, id, name, parent_id, position, enabled, color, icon) VALUES (?, ?, ?, NULL, ?, 1, ?, ?)"

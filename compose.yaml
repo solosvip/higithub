@@ -12,7 +12,9 @@ services:
       APP_REDIRECT_HOSTS: ${APP_REDIRECT_HOSTS:-}
       BACKUP_DIRECTORY: /backups
       DATABASE_PATH: /data/hotgithub.sqlite
-      GITHUB_ALLOWED_LOGIN: ${GITHUB_ALLOWED_LOGIN:?请配置 GITHUB_ALLOWED_LOGIN}
+      # 可选。填了：只有这个 GitHub 账号能成为首位站主，注册默认关闭；
+      # 留空：谁先登录谁是站主，注册默认开放。只对还没有站主的新站点生效。
+      GITHUB_ALLOWED_LOGIN: ${GITHUB_ALLOWED_LOGIN:-}
       GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:?请配置 GITHUB_CLIENT_ID}
       GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:?请配置 GITHUB_CLIENT_SECRET}
       HOST: 0.0.0.0
