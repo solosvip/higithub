@@ -4234,7 +4234,7 @@ test(
     await save("broken-model");
     assert.doesNotMatch(
       await settings(),
-      /cover-test-image|可以用/u,
+      /cover-test-image|可以用：这张用了/u,
       "改了配置，上一次的测试结果就清掉"
     );
     assert.equal((await startTest()).status, 303);
@@ -4705,7 +4705,7 @@ test("分类说明：在分类设置里写、保存后看得到；整理新收�
 });
 
 test(
-  "封面提示词放在设置里：默认是通用模板；改了保存后，重新生成和测试生成都按自己的画；少了占位符不让存、刚写的不丢；能恢复默认",
+  "封面提示词放在设置里：默认是作者在用的第 3 版；改了保存后，重新生成和测试生成都按自己的画；少了占位符不让存、刚写的不丢；能恢复默认",
   { timeout: 15_000 },
   async () => {
     const cookie = await login();
