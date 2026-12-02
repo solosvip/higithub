@@ -98,7 +98,7 @@ npm run dev
 2. 复制 `scripts/deploy.env.example` 为 `.local/deploy.env`，改成自己的服务器地址、目录和对外网址。`.local/` 不会进入 git。
 3. 先运行 `scripts/deploy.sh --check`，只检查、不改服务器；没问题再运行 `scripts/deploy.sh`。
 
-脚本只部署已经推送到 GitHub、检查全绿的 `main`。每次部署前先给数据库拍一张快照，存在备份目录里的 `pre-deploy-提交号.sqlite`，拍不成就不部署；这类快照不会被自动清理，需要时自己删。新版没能健康启动、或对外网址检查没通过时，会自动换回上一版。部署后发现不对劲，运行 `scripts/deploy.sh --rollback` 换回上一版，数据库保持当前状态。
+脚本只部署已经推送到 GitHub、检查全绿的 `main`。每次部署前先给数据库拍一张快照，存在备份目录里的 `pre-deploy-提交号.sqlite`，拍不成就不部署；这类快照不会被自动清理，需要时自己删。拉基础镜像和构建都有时限，镜像站卡住时会在动线上服务之前中止，稍后重新运行即可。新版没能健康启动、或对外网址检查没通过时，会自动换回上一版。部署后发现不对劲，运行 `scripts/deploy.sh --rollback` 换回上一版，数据库保持当前状态。
 
 ## 数据与备份
 

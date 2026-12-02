@@ -20,7 +20,8 @@
 #   2. 服务器确认：能连上、共用的 .env 在、.env 里写了 TZ（时区）
 #   3. 给数据库拍一张上线前快照，放进备份目录（pre-deploy-<提交号>.sqlite）；拍不成就不部署
 #   4. 把这个提交的文件（只含 git 管着的文件，不带 .env）传到 releases/<提交号>/
-#   5. 在服务器构建镜像、启动、等健康检查通过；不通过自动换回上一版
+#   5. 在服务器构建镜像（基础镜像本机没有就先限时重试拉取，构建限时 15 分钟；这两步卡住或失败时
+#      线上服务还没动，直接中止），再启动、等健康检查通过；不通过自动换回上一版
 #   6. 通过后 current 指向新版、previous 指向旧版，再检查对外网址；对外检查不通过也自动换回上一版
 
 set -euo pipefail
@@ -76,10 +77,12 @@ set -euo pipefail
 env_file="$PROJECT_DIR/shared/.env"
 
 # 用法：compose_in <版本目录> <提交号> <docker compose 的参数…>
+# 设了环境变量 COMPOSE_TIMEOUT（秒）就限时，超时当作失败
 compose_in() {
   local dir="$1" sha="$2"
   shift 2
-  APP_IMAGE="hotgithub:$sha" docker compose --project-name "$COMPOSE_PROJECT" \
+  APP_IMAGE="hotgithub:$sha" ${COMPOSE_TIMEOUT:+timeout "$COMPOSE_TIMEOUT"} \
+    docker compose --project-name "$COMPOSE_PROJECT" \
     --env-file "$env_file" -f "$dir/compose.yaml" "$@"
 }
 
@@ -110,10 +113,18 @@ sha=""
 if [ "$mode" = rollback ]; then
   echo "== 换回上一版 =="
   run_remote <<'REMOTE'
-current="$(readlink -f "$PROJECT_DIR/current")"
-previous="$(readlink -f "$PROJECT_DIR/previous" 2>/dev/null || true)"
+current="$(readlink -e "$PROJECT_DIR/current" 2>/dev/null || true)"
+previous="$(readlink -e "$PROJECT_DIR/previous" 2>/dev/null || true)"
+if [ -z "$current" ]; then
+  echo "现在没有在跑的版本（current 不存在），没法换回" >&2
+  exit 1
+fi
 if [ -z "$previous" ]; then
   echo "没有上一版可以换回" >&2
+  exit 1
+fi
+if [ "$previous" = "$current" ]; then
+  echo "上一版就是现在这版（$(basename "$current")），没有别的版本可以换回" >&2
   exit 1
 fi
 echo "现在这版：$(basename "$current")"
@@ -166,8 +177,8 @@ env_file="$PROJECT_DIR/shared/.env"
 echo "docker=$(docker --version >/dev/null 2>&1 && echo yes || echo no)"
 echo "env_exists=$([ -f "$env_file" ] && echo yes || echo no)"
 echo "tz_set=$(grep -qE '^TZ=.+' "$env_file" 2>/dev/null && echo yes || echo no)"
-echo "current=$(basename "$(readlink -f "$PROJECT_DIR/current" 2>/dev/null)" 2>/dev/null || true)"
-echo "previous=$(basename "$(readlink -f "$PROJECT_DIR/previous" 2>/dev/null)" 2>/dev/null || true)"
+echo "current=$(basename "$(readlink -e "$PROJECT_DIR/current" 2>/dev/null)" 2>/dev/null || true)"
+echo "previous=$(basename "$(readlink -e "$PROJECT_DIR/previous" 2>/dev/null)" 2>/dev/null || true)"
 REMOTE
 )" || fail "连不上服务器 $DEPLOY_USER@$DEPLOY_HOST"
 
@@ -191,7 +202,7 @@ git archive --format=tar "$sha" | remote "mkdir -p '$release_dir' && tar -x -C '
 echo "== 构建并启动 =="
 run_remote <<'REMOTE'
 release_dir="$PROJECT_DIR/releases/$RELEASE_SHA"
-previous="$(readlink -f "$PROJECT_DIR/current" 2>/dev/null || true)"
+previous="$(readlink -e "$PROJECT_DIR/current" 2>/dev/null || true)"
 
 rollback() {
   if [ -n "$previous" ]; then
@@ -222,7 +233,30 @@ else
   echo "没有正在运行的旧容器，跳过快照"
 fi
 
-compose_in "$release_dir" "$RELEASE_SHA" build hotgithub
+# 构建要用的基础镜像：本机没有就先拉，限时重试。镜像站偶尔会让一条连接挂着不动，
+# 不设时限整个部署就会卡死；这里失败时线上容器还没动过，直接中止、稍后重试即可
+node_image="$(sed -n 's/^NODE_IMAGE=//p' "$env_file" | tail -n 1 | tr -d "\"'")"
+node_image="${node_image:-node:24-bookworm-slim}"
+if ! docker image inspect "$node_image" >/dev/null 2>&1; then
+  pulled=no
+  for attempt in 1 2 3; do
+    if timeout 300 docker pull "$node_image"; then
+      pulled=yes
+      break
+    fi
+    echo "第 $attempt 次拉取基础镜像 $node_image 没成功" >&2
+  done
+  if [ "$pulled" != yes ]; then
+    echo "基础镜像拉不下来；服务器上线上的服务没动，稍后重试即可" >&2
+    exit 1
+  fi
+fi
+
+# 构建最多 15 分钟；超时同样发生在线上容器动之前
+if ! COMPOSE_TIMEOUT=900 compose_in "$release_dir" "$RELEASE_SHA" build hotgithub; then
+  echo "构建没有成功（或超过 15 分钟被中止）；线上的服务没动，稍后重试即可" >&2
+  exit 1
+fi
 if ! compose_in "$release_dir" "$RELEASE_SHA" up -d hotgithub; then
   rollback
   exit 1
@@ -248,12 +282,12 @@ if ! curl --fail --silent --show-error --max-time 10 --retry 5 --retry-delay 3 -
   echo
   echo "对外网址检查没通过，换回上一版" >&2
   run_remote <<'REMOTE' || true
-previous="$(readlink -f "$PROJECT_DIR/previous" 2>/dev/null || true)"
+previous="$(readlink -e "$PROJECT_DIR/previous" 2>/dev/null || true)"
 if [ -n "$previous" ]; then
   compose_in "$previous" "$(basename "$previous")" up -d hotgithub
   ln -sfn "$previous" "$PROJECT_DIR/current"
 else
-  current="$(readlink -f "$PROJECT_DIR/current")"
+  current="$(readlink -e "$PROJECT_DIR/current")"
   compose_in "$current" "$(basename "$current")" stop hotgithub
 fi
 REMOTE
