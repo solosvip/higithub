@@ -128,7 +128,7 @@
 - 命名约定：项目名叫 HiGitHub。给人看的地方——页面文字、提示语、GitHub 授权页上的应用名、文档、文件名——一律写 HiGitHub，不写旧名；代码和部署环境里的内部代号沿用全小写 `hotgithub`（包名、数据库文件、备份文件、容器与 Compose 服务名、登录凭证名、页面与服务器之间的通信标记），不改，也不要顺手改，原因见 docs/adr/0003。提交前由 `npm run lint:name`（scripts/check-product-name.mjs）检查，给人看的地方写了旧名就拦下；历史记录（版本管理.md、docs/adr/）不查。
 - 重启与验证方式：改完运行 `npm run check`（格式、脚本语法、类型、依赖边界、令牌、样式字面量、命名、测试）；容器相关改动另运行 `npm run test:container`；`npm run test:live` 会访问真实服务，须由使用者自行配置并决定是否运行。提交时 husky 钩子会自动跑检查。
 - 界面与视觉规范：见项目根 `DESIGN.md`。改令牌后运行 `npm run generate:tokens`，页面和组件只引用令牌；`npm run check:tokens` 与 `npm run lint:styles` 拦截字面量样式值。
-- 部署与上线细节：部署者用 Docker Compose 自行部署（步骤见 README.md），GitHub OAuth 和 AI 配置用自己的，示例文件只放占位值。升级与迁移时保留数据、备份和对应的 `SESSION_SECRET`，不得用示例配置覆盖真实配置。公共自动化只做代码检查和容器验收；个人服务器的参数、密钥和发布流程由部署者放在本机（如 `.local/`）自行维护，不进仓库。
+- 部署与上线细节：部署者用 Docker Compose 自行部署（步骤见 README.md），GitHub OAuth 和 AI 配置用自己的，示例文件只放占位值。升级与迁移时保留数据、备份和对应的 `SESSION_SECRET`，不得用示例配置覆盖真实配置。公共自动化只做代码检查和容器验收；发布到自己的服务器可用通用脚本 `scripts/deploy.sh`（用法见 README.md），服务器地址、目录等参数放在本机 `.local/deploy.env`，密钥和个人服务器的其他细节同样只放本机，不进仓库。
 - 本项目禁令与前置条件：
   - `.env`、数据库、备份、个人部署说明和试验数据不得提交。
   - 示例与测试里一律使用占位值，不写真实的账号、域名、服务器地址或邮箱。

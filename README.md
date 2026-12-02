@@ -90,6 +90,16 @@ npm run dev
 
 `APP_PORT` 只控制 Docker 映射到宿主机的端口；Node.js 直接运行使用 `HOST` 和 `PORT`。
 
+## 用脚本部署到自己的服务器（可选）
+
+适合已经有一台装好 Docker 的服务器、想在自己电脑上用一条命令发布新版本的人。需要电脑能免密码 SSH 登录这台服务器，并装有 `gh`（GitHub 官方命令行）且已登录。
+
+1. 在服务器上选一个目录（下文以 `/opt/hotgithub` 为例），把填好的 `.env` 放到 `/opt/hotgithub/shared/.env`。`.env` 里要写 `TZ`，不写会按 UTC 计时，每日备份的日期会差一天，脚本发现没写会拒绝部署。
+2. 复制 `scripts/deploy.env.example` 为 `.local/deploy.env`，改成自己的服务器地址、目录和对外网址。`.local/` 不会进入 git。
+3. 先运行 `scripts/deploy.sh --check`，只检查、不改服务器；没问题再运行 `scripts/deploy.sh`。
+
+脚本只部署已经推送到 GitHub、检查全绿的 `main`。每次部署前先给数据库拍一张快照，存在备份目录里的 `pre-deploy-提交号.sqlite`，拍不成就不部署；这类快照不会被自动清理，需要时自己删。新版没能健康启动、或对外网址检查没通过时，会自动换回上一版。部署后发现不对劲，运行 `scripts/deploy.sh --rollback` 换回上一版，数据库保持当前状态。
+
 ## 数据与备份
 
 Docker 默认把数据和备份分别保存在宿主机的 `./data`、`./backups`，通过 Compose 挂载到容器；升级时应保留这两个目录及 `.env`。
