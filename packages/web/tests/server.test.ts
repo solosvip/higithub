@@ -4110,6 +4110,82 @@ test("封面生成配置：每人一份，保存后显示已配置；密钥不�
   );
 });
 
+test("封面生成的额外参数：可选，存成 JSON；写错的不收、刚填的放回表单；测试生成带着它", async () => {
+  const cookie = await loginAs("cover-extra-user", 195);
+  const settings = async () =>
+    (await fetch(serverUrl("/settings/data"), { headers: { cookie } })).text();
+  const section = async () =>
+    requiredMatch(
+      await settings(),
+      /(<section class="settings-section" id="cover-generation">[\s\S]*?<\/section>)/u
+    );
+  const extraBox = (html: string) =>
+    (
+      /<textarea name="extraParameters"[^>]*>([\s\S]*?)<\/textarea>/u.exec(
+        html
+      )?.[1] ?? "<<没有额外参数框>>"
+    ).replaceAll("&quot;", '"');
+  const save = (extraParameters: string) =>
+    fetch(serverUrl("/settings/data/cover"), {
+      method: "POST",
+      headers: {
+        cookie,
+        "content-type": "application/x-www-form-urlencoded",
+      },
+      body: new URLSearchParams({
+        baseUrl: "https://img.example.com/v1",
+        model: "extra-params-model",
+        apiKey: "extra-image-key",
+        concurrency: "2",
+        extraParameters,
+      }),
+      redirect: "manual",
+    });
+
+  const before = await section();
+  assert.equal(extraBox(before), "", "一开始是空的");
+  assert.match(before, /2:1/u, "设置页写明封面是 2:1，要选支持 2:1 的模型");
+
+  assert.equal(
+    (await save('{ "quality": "high", "resolution": "1k" }')).status,
+    303
+  );
+  const saved = extraBox(await section());
+  assert.equal(saved, '{"quality":"high","resolution":"1k"}');
+
+  for (const [typed, message] of [
+    ["quality: high", /额外参数要写成 JSON/u],
+    ['{"model": "别的模型"}', /额外参数里不能写 model、prompt、n/u],
+  ] as const) {
+    const rejected = await save(typed);
+    assert.equal(rejected.status, 400, typed);
+    const page = await rejected.text();
+    assert.match(page, message);
+    assert.equal(extraBox(page), typed, "刚填的放回表单，不让人重打");
+  }
+  assert.equal(extraBox(await section()), saved, "写错的不收，原来那份还在");
+
+  await save(saved);
+  const started = await fetch(serverUrl("/settings/data/cover/test"), {
+    method: "POST",
+    headers: { cookie },
+    redirect: "manual",
+  });
+  assert.equal(started.status, 303);
+  for (let attempt = 0; attempt < 200; attempt += 1) {
+    if (!(await settings()).includes("正在生成测试封面")) break;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  assert.deepEqual(
+    imageGenerations.at(-1)?.configuration.extraParameters,
+    { quality: "high", resolution: "1k" },
+    "测试生成带着额外参数"
+  );
+
+  assert.equal((await save("")).status, 303);
+  assert.equal(extraBox(await section()), "", "留空就是不加额外参数");
+});
+
 test(
   "测试生成：后台用示例项目生成，页面先显示正在生成并自动刷新，好了显示压缩好的图片和用时；失败时显示服务商原话",
   { timeout: 10_000 },

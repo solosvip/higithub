@@ -2071,6 +2071,19 @@ details[open] > summary > .chevron {
   width: 100%;
 }
 
+/* 额外参数是几行 JSON，框的外观跟上面的输入框保持一致 */
+.ai-config-form textarea {
+  border: calc(var(--spacing-xxs) / 4) solid var(--colors-hairline);
+  border-radius: var(--rounded-md);
+  color: var(--colors-ink);
+  display: block;
+  font: inherit;
+  margin-top: var(--spacing-xs);
+  padding: var(--spacing-sm) var(--spacing-md);
+  resize: vertical;
+  width: 100%;
+}
+
 /* 字段名是给输入框做说明的，不该比里面填的值还重 */
 .ai-config-form label {
   color: var(--colors-muted);

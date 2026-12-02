@@ -12,7 +12,18 @@ export interface ImageGeneratorConfiguration {
   baseUrl: string;
   model: string;
   apiKey: string;
+  /**
+   * 使用者在设置里加的额外请求参数（比如 quality、resolution）。
+   * 可以改写默认的 size（有的服务商只认像素写法），但顶替不了 model、prompt、n。
+   */
+  extraParameters?: Record<string, unknown> | undefined;
 }
+
+/**
+ * 封面固定是 2:1 的横图，请求里一律要 2:1，不让服务商默认出方图再由我们裁。
+ * 服务商的模型不支持 2:1 时，它会报错，页面照原话显示，使用者换一个支持的模型。
+ */
+const coverSize = "2:1";
 
 export interface ImageGenerator {
   generate(prompt: string): Promise<Uint8Array>;
@@ -136,6 +147,8 @@ export function createImageGenerator(
         {
           method: "POST",
           body: JSON.stringify({
+            size: coverSize,
+            ...configuration.extraParameters,
             model: configuration.model,
             prompt,
             n: 1,

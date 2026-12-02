@@ -76,6 +76,8 @@ export interface ImageConfiguration {
   apiKey: string;
   /** 同时生成几张 */
   concurrency: number;
+  /** 额外塞进生图请求里的参数（比如 quality、resolution），没有就是空对象 */
+  extraParameters: Record<string, unknown>;
 }
 
 export type CompleteLoginResult =
@@ -108,7 +110,10 @@ export interface Authentication {
   /** 单人版留下的那份 AI 配置归给站主，只在站主名下还没有配置时生效。 */
   claimLegacyAiConfiguration(userId: string): void;
   getImageConfiguration(userId: string): ImageConfiguration | null;
-  /** 密钥不填时沿用原来的；第一次配置必须填。同时生成数量只能是 1 到 8。 */
+  /**
+   * 密钥不填时沿用原来的；第一次配置必须填。同时生成数量只能是 1 到 8。
+   * 额外参数是一段 JSON 对象文字，留空就是没有；不是对象、写了 model/prompt/n、太长都不收。
+   */
   saveImageConfiguration(
     userId: string,
     input: {
@@ -116,6 +121,7 @@ export interface Authentication {
       model: string;
       apiKey?: string;
       concurrency: number;
+      extraParameters?: string;
     }
   ): ImageConfiguration;
   logout(cookieHeader: string | undefined, secureCookie: boolean): string;
@@ -170,10 +176,12 @@ export function openAuthentication(
       model TEXT NOT NULL,
       api_key_ciphertext TEXT NOT NULL,
       concurrency INTEGER NOT NULL,
+      extra_parameters TEXT NOT NULL DEFAULT '',
       updated_at INTEGER NOT NULL
     ) STRICT;
   `);
   migrateAiConfigurationToPerUser(database);
+  ensureImageExtraParameters(database);
 
   return {
     beginLogin(redirectUri) {
@@ -392,7 +400,7 @@ export function openAuthentication(
     getImageConfiguration(userId) {
       const row = database
         .prepare(
-          "SELECT base_url, model, api_key_ciphertext, concurrency FROM image_configuration WHERE user_id = ?"
+          "SELECT base_url, model, api_key_ciphertext, concurrency, extra_parameters FROM image_configuration WHERE user_id = ?"
         )
         .get(userId) as
         | {
@@ -400,6 +408,7 @@ export function openAuthentication(
             model: string;
             api_key_ciphertext: string;
             concurrency: number;
+            extra_parameters: string;
           }
         | undefined;
       if (!row) return null;
@@ -409,6 +418,7 @@ export function openAuthentication(
           model: row.model,
           apiKey: decrypt(row.api_key_ciphertext, encryptionKey),
           concurrency: row.concurrency,
+          extraParameters: storedExtraParameters(row.extra_parameters),
         };
       } catch {
         return null;
@@ -426,6 +436,7 @@ export function openAuthentication(
       ) {
         throw new Error("同时生成的数量要在 1 到 8 之间");
       }
+      const extra = parseExtraParameters(input.extraParameters ?? "");
       const existing = database
         .prepare(
           "SELECT api_key_ciphertext FROM image_configuration WHERE user_id = ?"
@@ -438,13 +449,14 @@ export function openAuthentication(
       database
         .prepare(
           `INSERT INTO image_configuration (
-             user_id, base_url, model, api_key_ciphertext, concurrency, updated_at
-           ) VALUES (?, ?, ?, ?, ?, ?)
+             user_id, base_url, model, api_key_ciphertext, concurrency, extra_parameters, updated_at
+           ) VALUES (?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT(user_id) DO UPDATE SET
              base_url = excluded.base_url,
              model = excluded.model,
              api_key_ciphertext = excluded.api_key_ciphertext,
              concurrency = excluded.concurrency,
+             extra_parameters = excluded.extra_parameters,
              updated_at = excluded.updated_at`
         )
         .run(
@@ -453,6 +465,7 @@ export function openAuthentication(
           model,
           apiKeyCiphertext,
           input.concurrency,
+          extra.text,
           now()
         );
       return {
@@ -460,6 +473,7 @@ export function openAuthentication(
         model,
         apiKey: decrypt(apiKeyCiphertext, encryptionKey),
         concurrency: input.concurrency,
+        extraParameters: extra.value,
       };
     },
 
@@ -623,6 +637,66 @@ function serializeSessionCookie(
   ];
   if (secure) attributes.push("Secure");
   return attributes.join("; ");
+}
+
+const maxExtraParametersLength = 2_000;
+// 这三样由上面的设置和程序决定：模型、提示词、张数（封面只取一张）
+const reservedExtraParameters = ["model", "prompt", "n"];
+
+/**
+ * 使用者在设置里写的「额外参数」：留空就是没有；否则必须是一个 JSON 对象，
+ * 存的是去掉多余空白、规整后的 JSON 文字。
+ */
+function parseExtraParameters(input: string): {
+  text: string;
+  value: Record<string, unknown>;
+} {
+  const raw = input.trim();
+  if (!raw) return { text: "", value: {} };
+  if (raw.length > maxExtraParametersLength) {
+    throw new Error(`额外参数最多 ${maxExtraParametersLength} 个字符`);
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new Error(
+      '额外参数要写成 JSON，例如 {"resolution":"1k","quality":"high"}'
+    );
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    throw new Error("额外参数必须是一个 JSON 对象（用大括号括起来）");
+  }
+  const value = parsed as Record<string, unknown>;
+  if (reservedExtraParameters.some((key) => key in value)) {
+    throw new Error(
+      `额外参数里不能写 ${reservedExtraParameters.join("、")}，它们由上面的设置和程序决定`
+    );
+  }
+  return Object.keys(value).length === 0
+    ? { text: "", value: {} }
+    : { text: JSON.stringify(value), value };
+}
+
+/** 库里存的是已经检查过的 JSON 文字；万一读不出来，当作没有，不让生图整个失败 */
+function storedExtraParameters(text: string): Record<string, unknown> {
+  try {
+    return parseExtraParameters(text).value;
+  } catch {
+    return {};
+  }
+}
+
+// 老库的生图配置没有「额外参数」这一列：补上，原来的配置当作没有额外参数
+function ensureImageExtraParameters(database: DatabaseSync): void {
+  const columns = database
+    .prepare("PRAGMA table_info(image_configuration)")
+    .all() as Array<{ name: string }>;
+  if (!columns.some((column) => column.name === "extra_parameters")) {
+    database.exec(
+      "ALTER TABLE image_configuration ADD COLUMN extra_parameters TEXT NOT NULL DEFAULT ''"
+    );
+  }
 }
 
 /**

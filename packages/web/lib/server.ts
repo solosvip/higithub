@@ -1365,6 +1365,7 @@ async function handleRequest(
       baseUrl: form.get("baseUrl")?.trim() ?? "",
       model: form.get("model")?.trim() ?? "",
       concurrency: form.get("concurrency")?.trim() ?? "",
+      extraParameters: form.get("extraParameters") ?? "",
     };
     try {
       authentication.saveImageConfiguration(appUser().id, {
@@ -1372,6 +1373,7 @@ async function handleRequest(
         model: imageForm.model,
         ...(form.get("apiKey") ? { apiKey: form.get("apiKey") as string } : {}),
         concurrency: Number(imageForm.concurrency),
+        extraParameters: imageForm.extraParameters,
       });
       // 配置改了，上一次的测试结果已经说明不了什么
       coverTests.clear(appUser().id);
@@ -3073,7 +3075,12 @@ interface DataSettingsNotice {
   /** 保存出错时把刚填的 AI 配置原样放回表单 */
   aiConfiguration?: AiConfiguration | null;
   /** 保存出错时把刚填的封面生成配置原样放回表单（密钥不回填） */
-  imageForm?: { baseUrl: string; model: string; concurrency: string };
+  imageForm?: {
+    baseUrl: string;
+    model: string;
+    concurrency: string;
+    extraParameters: string;
+  };
   /** 封面提示词没存成时把刚写的原样放回框里 */
   promptForm?: string;
   /**
@@ -3118,6 +3125,11 @@ function renderDataSettings(
     baseUrl: imageConfiguration?.baseUrl ?? "",
     model: imageConfiguration?.model ?? "",
     concurrency: String(imageConfiguration?.concurrency ?? 4),
+    extraParameters:
+      imageConfiguration &&
+      Object.keys(imageConfiguration.extraParameters).length > 0
+        ? JSON.stringify(imageConfiguration.extraParameters)
+        : "",
   };
   const savedMessage = saved ? savedMessages[saved] : undefined;
   const backupName = latestBackup?.backupPath.split("/").at(-1) ?? "";
@@ -3127,7 +3139,7 @@ function renderDataSettings(
       : `校验失败：${latestBackup.error ?? "未知原因"}`
     : "尚无备份";
   const coverTestRunning = coverTest?.status === "running";
-  const imageSection = `<section class="settings-section" id="cover-generation">${sectionHeading("封面生成", imageConfiguration ? "已配置" : "尚未配置")}<p>在收藏详情页的「⋯」里点「重新生成封面」时，用这里的生图接口画一张。填好后可以先点「测试生成」，用示例项目画一张看看效果。</p><form class="ai-config-form" action="/settings/data/cover" method="post"><label>接口地址（写到 /v1 为止，例如 https://api.example.com/v1）<input name="baseUrl" type="url" required placeholder="https://api.example.com/v1" value="${escapeHtml(imageFields.baseUrl)}"></label><label>模型<input name="model" required placeholder="填写服务商支持的生图模型" value="${escapeHtml(imageFields.model)}"></label><label>API 密钥<input name="apiKey" type="password" autocomplete="new-password" ${imageConfiguration ? "" : "required"} placeholder="${imageConfiguration ? "留空保持现有密钥" : "请输入 API 密钥"}"></label><label>同时生成的数量（1 到 8；一次点了好几个「重新生成」时最多同时画几张，太多服务商可能限流）<input name="concurrency" type="number" min="1" max="8" required value="${escapeHtml(imageFields.concurrency)}"></label><button class="button button-primary" type="submit">保存封面生成配置</button></form>${renderCoverPromptForm(promptForm ?? coverPrompt.template, coverPrompt.custom)}${imageConfiguration ? `<form action="/settings/data/cover/test" method="post"><button class="button button-secondary" type="submit"${coverTestRunning ? " disabled" : ""}>测试生成</button></form>` : ""}${renderCoverTest(coverTest, autoRefresh)}</section>`;
+  const imageSection = `<section class="settings-section" id="cover-generation">${sectionHeading("封面生成", imageConfiguration ? "已配置" : "尚未配置")}<p>在收藏详情页的「⋯」里点「重新生成封面」时，用这里的生图接口画一张。封面固定是 2:1 的横图，请选支持 2:1 的生图模型；模型不支持时服务商会报错，「测试生成」会显示它的原话。填好后可以先点「测试生成」，用示例项目画一张看看效果。</p><form class="ai-config-form" action="/settings/data/cover" method="post"><label>接口地址（写到 /v1 为止，例如 https://api.example.com/v1）<input name="baseUrl" type="url" required placeholder="https://api.example.com/v1" value="${escapeHtml(imageFields.baseUrl)}"></label><label>模型<input name="model" required placeholder="填写服务商支持的生图模型" value="${escapeHtml(imageFields.model)}"></label><label>API 密钥<input name="apiKey" type="password" autocomplete="new-password" ${imageConfiguration ? "" : "required"} placeholder="${imageConfiguration ? "留空保持现有密钥" : "请输入 API 密钥"}"></label><label>同时生成的数量（1 到 8；一次点了好几个「重新生成」时最多同时画几张，太多服务商可能限流）<input name="concurrency" type="number" min="1" max="8" required value="${escapeHtml(imageFields.concurrency)}"></label><label>额外参数（可选）：写成 JSON，会一起发给生图接口，例如 {"resolution":"1k","quality":"high"}。服务商只认像素写法时，可以写 {"size":"2048x1024"} 改掉默认的 2:1。不要把密钥写在这里。<textarea name="extraParameters" rows="3" maxlength="2000" spellcheck="false" placeholder="不需要就留空">${escapeHtml(imageFields.extraParameters)}</textarea></label><button class="button button-primary" type="submit">保存封面生成配置</button></form>${renderCoverPromptForm(promptForm ?? coverPrompt.template, coverPrompt.custom)}${imageConfiguration ? `<form action="/settings/data/cover/test" method="post"><button class="button button-secondary" type="submit"${coverTestRunning ? " disabled" : ""}>测试生成</button></form>` : ""}${renderCoverTest(coverTest, autoRefresh)}</section>`;
   return renderShell({
     user,
     nav,

@@ -77,11 +77,16 @@ test("先返回任务号的服务商：提交后轮询到完成再下载图片�
   const [submit, firstPoll, , download] = calls;
   assert.equal(submit?.url, "https://api.example.com/v1/images/generations");
   assert.equal(submit?.init?.method, "POST");
-  assert.deepEqual(JSON.parse(String(submit?.init?.body)), {
-    model: "test-image-model",
-    prompt: "提示词",
-    n: 1,
-  });
+  assert.deepEqual(
+    JSON.parse(String(submit?.init?.body)),
+    {
+      model: "test-image-model",
+      prompt: "提示词",
+      n: 1,
+      size: "2:1",
+    },
+    "封面固定要 2:1，不让服务商默认出方图再裁"
+  );
   assert.equal(firstPoll?.url, "https://api.example.com/v1/tasks/task_1");
   for (const call of [submit, firstPoll]) {
     assert.equal(
@@ -95,6 +100,39 @@ test("先返回任务号的服务商：提交后轮询到完成再下载图片�
     null,
     "密钥不能带给存图片的地方"
   );
+});
+
+test("额外参数：追加到请求里，可以改写 size（比如服务商只认像素写法），但顶替不了模型、提示词和张数", async () => {
+  const { calls, fetch } = fakeFetch([
+    () =>
+      Response.json({
+        data: [{ b64_json: Buffer.from(png).toString("base64") }],
+      }),
+  ]);
+  const generator = createImageGenerator(
+    {
+      ...configuration,
+      extraParameters: {
+        resolution: "1k",
+        quality: "high",
+        size: "2048x1024",
+        model: "别的模型",
+        prompt: "别的提示词",
+        n: 5,
+      },
+    },
+    { fetch }
+  );
+
+  assert.deepEqual(await generator.generate("提示词"), png);
+  assert.deepEqual(JSON.parse(String(calls[0]?.init?.body)), {
+    model: "test-image-model",
+    prompt: "提示词",
+    n: 1,
+    size: "2048x1024",
+    resolution: "1k",
+    quality: "high",
+  });
 });
 
 test("直接返回图片的服务商：图片数据或图片地址都能用", async () => {

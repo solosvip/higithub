@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { DatabaseSync } from "node:sqlite";
 
 import {
   createGitHubOAuthClient,
@@ -160,5 +164,107 @@ test("生图并发数必须是 1 到 8 的整数，非法修改保留原配置",
       /同时生成的数量要在 1 到 8 之间/
     );
   }
-  assert.deepEqual(auth.getImageConfiguration("owner"), configuration);
+  assert.deepEqual(auth.getImageConfiguration("owner"), {
+    ...configuration,
+    extraParameters: {},
+  });
+});
+
+test("生图额外参数：可选，存成 JSON 对象；留空就是没有；写错的不收，原配置保留", (t) => {
+  const auth = openTestAuth(t);
+  const configuration = {
+    baseUrl: "https://images.example.com/v1",
+    model: "demo",
+    apiKey: "test-key",
+    concurrency: 4,
+  };
+
+  const saved = auth.saveImageConfiguration("owner", {
+    ...configuration,
+    extraParameters: ' { "quality": "high",\n "resolution": "1k" } ',
+  });
+  assert.deepEqual(saved.extraParameters, {
+    quality: "high",
+    resolution: "1k",
+  });
+  assert.deepEqual(auth.getImageConfiguration("owner")?.extraParameters, {
+    quality: "high",
+    resolution: "1k",
+  });
+
+  const bad: Array<[string, RegExp]> = [
+    ["quality: high", /额外参数要写成 JSON/],
+    ["[1, 2]", /额外参数必须是一个 JSON 对象/],
+    ["null", /额外参数必须是一个 JSON 对象/],
+    ['{"model": "x"}', /额外参数里不能写 model、prompt、n/],
+    ['{"prompt": "x"}', /额外参数里不能写 model、prompt、n/],
+    ['{"n": 2}', /额外参数里不能写 model、prompt、n/],
+    [`{"note": "${"a".repeat(2_000)}"}`, /额外参数最多 2000 个字符/],
+  ];
+  for (const [extraParameters, message] of bad) {
+    assert.throws(
+      () =>
+        auth.saveImageConfiguration("owner", {
+          ...configuration,
+          extraParameters,
+        }),
+      message,
+      extraParameters.slice(0, 30)
+    );
+  }
+  assert.deepEqual(
+    auth.getImageConfiguration("owner")?.extraParameters,
+    { quality: "high", resolution: "1k" },
+    "写错的不收，原来那份还在"
+  );
+
+  auth.saveImageConfiguration("owner", {
+    ...configuration,
+    extraParameters: "  ",
+  });
+  assert.deepEqual(
+    auth.getImageConfiguration("owner")?.extraParameters,
+    {},
+    "留空就是不加额外参数"
+  );
+  auth.saveImageConfiguration("owner", {
+    ...configuration,
+    extraParameters: "{}",
+  });
+  assert.deepEqual(auth.getImageConfiguration("owner")?.extraParameters, {});
+});
+
+test("老库升级：没有额外参数这一列的生图配置，启动时补上，原来的配置照常用", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "hotgithub-auth-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const databasePath = join(directory, "app.sqlite");
+  const configuration = {
+    baseUrl: "https://images.example.com/v1",
+    model: "demo",
+    apiKey: "test-key",
+    concurrency: 3,
+  };
+
+  const first = openAuthentication({ ...options, databasePath });
+  first.saveImageConfiguration("owner", configuration);
+  first.close();
+
+  // 退回成没有这一列的老样子
+  const old = new DatabaseSync(databasePath);
+  old.exec("ALTER TABLE image_configuration DROP COLUMN extra_parameters");
+  old.close();
+
+  const upgraded = openAuthentication({ ...options, databasePath });
+  t.after(() => upgraded.close());
+  assert.deepEqual(upgraded.getImageConfiguration("owner"), {
+    ...configuration,
+    extraParameters: {},
+  });
+  assert.deepEqual(
+    upgraded.saveImageConfiguration("owner", {
+      ...configuration,
+      extraParameters: '{"quality":"high"}',
+    }).extraParameters,
+    { quality: "high" }
+  );
 });
