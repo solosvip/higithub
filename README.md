@@ -9,8 +9,8 @@
 需要 Git、Docker 和 Docker Compose。
 
 ```bash
-git clone https://github.com/solosvip/higithub-public.git
-cd higithub-public
+git clone https://github.com/solosvip/higithub.git
+cd higithub
 cp .env.example .env
 ```
 
@@ -66,8 +66,8 @@ docker compose up --build -d
 需要 Node.js 24.15 或更高版本，以及 npm。
 
 ```bash
-git clone https://github.com/solosvip/higithub-public.git
-cd higithub-public
+git clone https://github.com/solosvip/higithub.git
+cd higithub
 npm ci
 cp .env.example .env
 ```
