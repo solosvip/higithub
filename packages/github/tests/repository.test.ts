@@ -56,6 +56,75 @@ test("Stars 分页循环会明确失败而不是静默返回不完整列表", as
   );
 });
 
+test("读星标列表时带上每个项目在 GitHub 上的点星时间", async () => {
+  const accepts: string[] = [];
+  const reader = createGitHubRepositoryReader({
+    fetch: async (_input, init) => {
+      accepts.push(new Headers(init?.headers).get("accept") ?? "");
+      return Response.json([
+        {
+          starred_at: "2024-12-03T10:15:00Z",
+          repo: {
+            id: 11,
+            full_name: "public/eleven",
+            html_url: "https://github.com/public/eleven",
+            private: false,
+          },
+        },
+        {
+          starred_at: "2023-01-02T03:04:05Z",
+          repo: {
+            id: 12,
+            full_name: "private/twelve",
+            html_url: "https://github.com/private/twelve",
+            private: true,
+          },
+        },
+        // 万一 GitHub 回了不带时间的普通格式，仓库照认，点星时间记空
+        {
+          id: 13,
+          full_name: "public/thirteen",
+          html_url: "https://github.com/public/thirteen",
+          private: false,
+        },
+        {
+          starred_at: "不是时间",
+          repo: {
+            id: 14,
+            full_name: "public/fourteen",
+            html_url: "https://github.com/public/fourteen",
+            private: false,
+          },
+        },
+      ]);
+    },
+  });
+
+  const result = await reader.listStarred("token");
+  assert.deepEqual(accepts, ["application/vnd.github.star+json"]);
+  assert.deepEqual(result.repositories, [
+    {
+      id: 11,
+      fullName: "public/eleven",
+      canonicalUrl: "https://github.com/public/eleven",
+      starredAt: "2024-12-03T10:15:00.000Z",
+    },
+    {
+      id: 13,
+      fullName: "public/thirteen",
+      canonicalUrl: "https://github.com/public/thirteen",
+      starredAt: null,
+    },
+    {
+      id: 14,
+      fullName: "public/fourteen",
+      canonicalUrl: "https://github.com/public/fourteen",
+      starredAt: null,
+    },
+  ]);
+  assert.equal(result.unavailableCount, 1);
+});
+
 test("仓库读取返回稳定快照并允许缺少 README", async () => {
   const requestedUrls: string[] = [];
   const reader = createGitHubRepositoryReader({

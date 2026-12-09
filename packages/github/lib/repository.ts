@@ -82,6 +82,8 @@ export interface StarredRepository {
   id: number;
   fullName: string;
   canonicalUrl: string;
+  /** 在 GitHub 上点星的时间（ISO 字符串）；GitHub 没给时是 null */
+  starredAt: string | null;
 }
 
 export interface StarredRepositories {
@@ -177,8 +179,12 @@ export function createGitHubRepositoryReader(input?: {
             );
           }
           visitedUrls.add(nextUrl);
+          // 要这种格式，GitHub 才会在每一项外面包上点星时间：{ starred_at, repo }
           const response = await fetchImplementation(nextUrl, {
-            headers: githubHeaders(accessToken),
+            headers: {
+              ...githubHeaders(accessToken),
+              accept: "application/vnd.github.star+json",
+            },
             signal: AbortSignal.timeout(15_000),
           });
           ensureSuccessful(response);
@@ -194,7 +200,9 @@ export function createGitHubRepositoryReader(input?: {
               unavailableCount += 1;
               continue;
             }
-            const repository = item as Record<string, unknown>;
+            const { repository, starredAt } = unwrapStarredItem(
+              item as Record<string, unknown>
+            );
             if (
               repository.private === false &&
               typeof repository.id === "number" &&
@@ -205,6 +213,7 @@ export function createGitHubRepositoryReader(input?: {
                 id: repository.id,
                 fullName: repository.full_name,
                 canonicalUrl: repository.html_url,
+                starredAt,
               });
             } else {
               unavailableCount += 1;
@@ -517,6 +526,25 @@ function readNextLink(linkHeader: string | null): string | null {
     return url.toString();
   }
   return null;
+}
+
+/**
+ * 星标列表的一项：带点星时间的格式是 { starred_at, repo }；万一 GitHub 回的是不带时间的
+ * 普通格式（仓库本身），照样认出仓库，点星时间记成 null。
+ */
+function unwrapStarredItem(item: Record<string, unknown>): {
+  repository: Record<string, unknown>;
+  starredAt: string | null;
+} {
+  if (!item.repo || typeof item.repo !== "object") {
+    return { repository: item, starredAt: null };
+  }
+  const starredAt =
+    typeof item.starred_at === "string" &&
+    !Number.isNaN(Date.parse(item.starred_at))
+      ? new Date(item.starred_at).toISOString()
+      : null;
+  return { repository: item.repo as Record<string, unknown>, starredAt };
 }
 
 function githubHeaders(accessToken: string): Record<string, string> {
