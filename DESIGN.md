@@ -60,6 +60,45 @@ colors:
   category-indigo: "#4f46e5"
   category-teal: "#0f766e"
   category-gray: "#6b7280"
+  # 纸、墨、荧光笔：首页「找」和登录页的配色（见正文「纸、墨、荧光笔」一节）
+  paper: "#f6f5f2"
+  paper-raised: "#ffffff"
+  paper-frost: "rgba(246, 245, 242, 0.84)"
+  paper-glass: "rgba(255, 255, 255, 0.88)"
+  ink-1: "#18160f"
+  ink-2: "#4a473f"
+  ink-3: "#66635b"
+  ink-ghost: "#85827a"
+  ink-faint: "#a8a59c"
+  ink-pressed: "#34312a"
+  on-ink: "#ffffff"
+  on-ink-soft: "rgba(255, 255, 255, 0.76)"
+  on-ink-key: "rgba(255, 255, 255, 0.82)"
+  on-ink-fill: "rgba(255, 255, 255, 0.16)"
+  on-ink-fill-strong: "rgba(255, 255, 255, 0.28)"
+  fill-1: "rgba(24, 22, 15, 0.045)"
+  fill-2: "rgba(24, 22, 15, 0.075)"
+  fill-3: "rgba(24, 22, 15, 0.12)"
+  line-1: "rgba(24, 22, 15, 0.08)"
+  line-2: "rgba(24, 22, 15, 0.13)"
+  line-3: "rgba(24, 22, 15, 0.26)"
+  cover-edge: "rgba(24, 22, 15, 0.09)"
+  cover-edge-strong: "rgba(24, 22, 15, 0.16)"
+  cover-tint: "#ebe9e4"
+  bar: "rgba(24, 22, 15, 0.22)"
+  bar-quiet: "rgba(24, 22, 15, 0.11)"
+  bar-hover: "rgba(24, 22, 15, 0.42)"
+  star: "#efb11d"
+  marker: "rgba(255, 213, 46, 0.52)"
+  marker-soft: "rgba(255, 213, 46, 0.24)"
+  marker-wash: "rgba(245, 190, 20, 0.22)"
+  marker-wash-strong: "rgba(245, 190, 20, 0.34)"
+  marker-line: "rgba(196, 142, 0, 0.5)"
+  marker-ink: "#7a5200"
+  danger-ink: "#c62828"
+  mask: "#000000"
+  mask-half: "rgba(0, 0, 0, 0.5)"
+  mask-faint: "rgba(0, 0, 0, 0.4)"
 
 typography:
   display-xl:
@@ -140,6 +179,27 @@ typography:
     fontWeight: 500
     lineHeight: 1.4
     letterSpacing: 0
+  # 纸墨这一套的字体和字号阶梯
+  paper-family:
+    ui: '"Geist", -apple-system, BlinkMacSystemFont, "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif'
+    mono: '"Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace'
+    serif: '"Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", "STSong", serif'
+  paper-size:
+    xxs: 11px
+    xs: 12px
+    sm: 13px
+    base: 14px
+    md: 15px
+    lg: 16px
+    xl: 17px
+    xxl: 18px
+    title: 20px
+    display-sm: 24px
+    display-md: 28px
+    display: 30px
+    hero-min: 44px
+    hero-max: 92px
+    hero-fluid: 6.4vw
 
 rounded:
   xs: 4px
@@ -149,6 +209,12 @@ rounded:
   xl: 16px
   pill: 9999px
   full: 9999px
+  paper-xs: 2px
+  paper-sm: 6px
+  paper-md: 10px
+  paper-lg: 14px
+  paper-xl: 20px
+  paper-cover: 12px
 
 spacing:
   xxs: 4px
@@ -159,11 +225,78 @@ spacing:
   xl: 32px
   xxl: 48px
   section: 96px
+  # 纸墨这一套的间距阶梯：uN = N × 4 像素（同 Tailwind 的步长），也用于控件高度和行高
+  u0-25: 1px
+  u0-5: 2px
+  u0-75: 3px
+  u1: 4px
+  u1-25: 5px
+  u1-5: 6px
+  u1-75: 7px
+  u2: 8px
+  u2-25: 9px
+  u2-5: 10px
+  u2-75: 11px
+  u3: 12px
+  u3-25: 13px
+  u3-5: 14px
+  u3-75: 15px
+  u4: 16px
+  u4-25: 17px
+  u4-5: 18px
+  u4-75: 19px
+  u5: 20px
+  u5-25: 21px
+  u5-5: 22px
+  u6: 24px
+  u6-5: 26px
+  u7: 28px
+  u7-5: 30px
+  u8: 32px
+  u8-5: 34px
+  u9: 36px
+  u9-5: 38px
+  u10: 40px
+  u10-5: 42px
+  u11: 44px
+  u12: 48px
+  u13: 52px
+  u14: 56px
+  u15: 60px
+  u16: 64px
+  u18: 72px
+  u19: 76px
+  u22: 88px
+  u24: 96px
+  u30: 120px
 
 shadows:
   none: "none"
   subtle: "0 1px 2px rgba(0, 0, 0, 0.05)"
   elevated: "0 4px 12px rgba(0, 0, 0, 0.08)"
+  paper-raised: "0 1px 2px rgba(24, 22, 15, 0.07), 0 0 0 1px rgba(24, 22, 15, 0.08)"
+  paper-raised-hover: "0 1px 2px rgba(24, 22, 15, 0.07), 0 0 0 1px rgba(24, 22, 15, 0.26)"
+  paper-cover: "0 1px 2px rgba(24, 22, 15, 0.05), 0 8px 20px -12px rgba(24, 22, 15, 0.16)"
+  paper-cover-up: "0 2px 4px rgba(24, 22, 15, 0.06), 0 24px 40px -18px rgba(24, 22, 15, 0.3)"
+  paper-hero: "0 1px 2px rgba(24, 22, 15, 0.06), 0 16px 32px -16px rgba(24, 22, 15, 0.22)"
+  paper-sky: "0 1px 2px rgba(24, 22, 15, 0.05), 0 14px 30px -16px rgba(24, 22, 15, 0.2)"
+  paper-pop: "0 0 0 1px rgba(24, 22, 15, 0.08), 0 24px 56px -12px rgba(24, 22, 15, 0.22), 0 4px 12px rgba(24, 22, 15, 0.06)"
+  paper-button: "inset 0 0 0 1px rgba(24, 22, 15, 0.13), 0 1px 2px rgba(24, 22, 15, 0.05)"
+  paper-button-hover: "inset 0 0 0 1px rgba(24, 22, 15, 0.26), 0 1px 2px rgba(24, 22, 15, 0.05)"
+  paper-knob: "0 1px 2px rgba(24, 22, 15, 0.2)"
+  paper-arrow: "0 1px 3px rgba(24, 22, 15, 0.1), 0 0 0 1px rgba(24, 22, 15, 0.13)"
+  paper-arrow-hover: "0 1px 3px rgba(24, 22, 15, 0.1), 0 0 0 1px rgba(24, 22, 15, 0.26)"
+  paper-tip: "0 6px 14px -6px rgba(24, 22, 15, 0.35)"
+  paper-hints: "0 0 0 1px rgba(24, 22, 15, 0.08), 0 14px 32px -10px rgba(24, 22, 15, 0.24), 0 2px 6px rgba(24, 22, 15, 0.05)"
+  paper-toast: "0 16px 36px -10px rgba(24, 22, 15, 0.45)"
+  paper-dock: "-1px 0 0 rgba(24, 22, 15, 0.08), -24px 0 48px -28px rgba(24, 22, 15, 0.16)"
+  paper-cover-edge: "inset 0 0 0 1px rgba(24, 22, 15, 0.09)"
+  paper-cover-edge-strong: "inset 0 0 0 1px rgba(24, 22, 15, 0.16)"
+  paper-thumb-edge: "0 0 0 1px rgba(24, 22, 15, 0.09)"
+  paper-ring: "0 0 0 1px rgba(24, 22, 15, 0.13)"
+  paper-ring-hover: "0 0 0 1px rgba(24, 22, 15, 0.26), 0 0 0 4px rgba(24, 22, 15, 0.075)"
+  paper-inset-line: "inset 0 0 0 1px rgba(24, 22, 15, 0.08)"
+  paper-avatar-ring: "0 0 0 2px #ffffff, 0 1px 4px rgba(24, 22, 15, 0.28)"
 
 components:
   button-primary:
@@ -446,6 +579,106 @@ components:
     textColor: "{colors.on-dark-soft}"
     typography: "{typography.body-sm}"
     padding: 64px
+  # ---- 纸墨：首页「找」和登录页 ----
+  paper-motion:
+    fast: 120ms
+    base: 220ms
+    slow: 460ms
+    easeOut: "cubic-bezier(0.22, 1, 0.36, 1)"
+    easeInOut: "cubic-bezier(0.65, 0, 0.35, 1)"
+  paper-page:
+    padWide: 48px
+    padMid: 32px
+    padNarrow: 16px
+    dockWidth: 480px
+    dockWidthMid: 420px
+    topHeight: 60px
+    topHeightNarrow: 52px
+    contentMax: 1440px
+  paper-icon:
+    size: 16px
+    sizeSm: 14px
+    sizeLg: 18px
+    sizeXl: 20px
+    sizeXxl: 22px
+    glass: 28px
+  paper-control:
+    heightSm: 30px
+    height: 36px
+    heightLg: 44px
+    heightXl: 52px
+    switchWidth: 40px
+    switchHeight: 24px
+    switchKnob: 18px
+    switchTravel: 16px
+    keyHeight: 20px
+  finder:
+    height: 96px
+    stuckHeight: 60px
+    fieldNarrow: 60px
+    fieldStuckNarrow: 56px
+    countMin: 132px
+  timeline:
+    plotHeight: 64px
+    plotHeightNarrow: 48px
+    barMax: 56px
+    barMin: 3px
+    axisHeight: 22px
+    markSize: 5px
+  wall:
+    top: 46px
+    headingSpace: 62px
+    groupGap: 44px
+    labelOffset: 24px
+    sMin: 296px
+    sGapX: 24px
+    sGapY: 36px
+    sText: 58px
+    sText2: 80px
+    sWide: 300px
+    mMin: 400px
+    mGapX: 28px
+    mGapY: 40px
+    mText: 94px
+    lMin: 400px
+    lGapX: 28px
+    lGapY: 44px
+    lText: 176px
+    xCoverMax: 560px
+    xWidthMax: 1160px
+    twoColumnMin: 464px
+    phoneGapX: 12px
+    phoneGapY: 24px
+    phoneText: 70px
+    rowGapY: 18px
+    rowCover: 136px
+    rowHeight: 68px
+    phoneLargeGapY: 32px
+    stageMinHeight: 60vh
+    emptyMax: 720px
+  inspector:
+    menuWidth: 264px
+    menuWidthNarrow: 300px
+    relatedCoverWidth: 112px
+    relatedCoverHeight: 56px
+    factLabelWidth: 64px
+    contentMaxNarrow: 560px
+    goMaxNarrow: 456px
+    glowBlur: 44px
+    glowToneBlur: 36px
+    menuOffset: 150px
+  paper-pop:
+    width: 400px
+    toastMax: 520px
+  login:
+    skyWidth: 1560px
+    skyWidthNarrow: 1100px
+    skyPerspective: 1600px
+    skyPerspectiveNarrow: 1200px
+    skyDrift: 90s
+    factWidth: 212px
+    titleHeight: 1.12
+    topSpaceNarrow: 200px
 ---
 
 ## HiGitHub 项目标注
@@ -499,34 +732,38 @@ HiGitHub 在黑白基础上加一套分类色彩，用来给「这个项目属�
 - 图片封面盖在色块封面上面、铺满 2:1 的框；图片打不开时自动藏起来，露出下面的色块。
 - 色块封面（项目还没有图片封面时的兜底）：分类色从右上浅到左下深的渐变（`{components.card-cover.lightMix}` / `{components.card-cover.darkMix}`），右下角一个淡化的大分类图标，左下角白字写项目名和作者。白字落在深色一端，对比度不低于分类色本身。
 
-### 收藏卡片
+### 首页「找」：纸、墨、荧光笔
+
+首页和登录页用这一套（令牌在 `colors.paper*`、`colors.ink*`、`colors.marker*`、`typography.paper-*`、`rounded.paper-*`、`shadows.paper-*`，以及 `components.finder`、`timeline`、`wall`、`inspector`、`login` 等）；其余页面暂时还是上面那套，按体验重构的后续任务逐页换过来。
+
+- 纸：整页是一张暖白的纸（`{colors.paper}`），浮起来的东西用更白的纸（`{colors.paper-raised}`）加柔和投影，不用描边框出区域。不做整页深色，紫色不当主色。
+- 墨：文字分三档墨色（`{colors.ink-1}` 正文和标题、`{colors.ink-2}` 说明、`{colors.ink-3}` 弱提示）；主按钮是墨色实底白字。
+- 荧光笔：全站唯一的强调色是荧光黄（`{colors.marker}`）。只用在「对上了」：搜索命中的字底下一道荧光笔、「对上了哪里」的淡黄条、时间小块、登录页标题的一笔。不拿它做按钮或大面积底色。
+- 分类色只出现在分类图标、分类条的小图标和兜底封面上，不给文字和按钮上色。
+- 严禁给矩形单侧加彩色粗边（边框、内阴影、伪元素都不行）；选中用整块淡底、加深的投影或四边一样的细圈表示。
+
+首页自上而下：顶栏（品牌、「我的 / 朋友」、头像菜单）→ 一个大输入框（滚下去后贴顶变矮）→ 分类条（按在用数量从多到少排，鼠标停上去墙上先预看，点了才筛；有子分类时下面再出一行）→ 时间轴（每月一根柱子，点一根或拖一段就是时间条件，打字说的时间也画在这里）→ 封面墙。
+
+- 封面墙：封面一律 2:1。候选多时一排放几块（1440 宽 4 块、1920 宽 5 块，每块不小于 `{components.wall.sMin}`），候选越少块越大、说明越多，只剩一个时横着放大。块的位置变化有过渡；系统开了「减少动态效果」时一律不动。
+- 搜索结果分「对得上」和「沾一点边」两组，后一组默认收起；名字和一句话里看不到命中时，另起一行写「对上了哪里」。一个都没有时给出放宽的办法（去掉时间、换分类、全部清空）。
+- 预览栏：宽屏停在右边（`{components.paper-page.dockWidth}` 宽），墙让出位置重排；窄于 900 像素从下面升起盖住整页。里面是大封面、分类和点星时间、名字、作者事实、一句话、对上了哪里、是什么、能做什么、什么时候用得上、标签、相近的项目；底部唯一的主按钮「打开 GitHub」，旁边复制链接和「⋯」（改简介和标签、上传 / 恢复 / 重新生成 / 换回封面、移到别的分类、让 AI 重新整理、归档）。不再显示 README 全文。
+- 「怎么用上」「别人会怎么叫它」两块留了位置，数据里没有时整块不出现。
+- 键盘：打字即找；↓ 进墙，方向键挪，空格开关预览栏，⌘↵（Windows 上 Ctrl+Enter）去 GitHub，Esc 一层层退回、最后清空。底部一条小提示跟着当前能做的事变。
+- 手机（窄于 768 像素）：输入框和计数一行，时间小块另起一行；墙两列，候选少了一行一个、再少一列大图。
+
+登录页：左边一句「星标过的，都找得到。」和唯一的「用 GitHub 登录」按钮，右边一面慢慢漂的星图墙（减少动态效果时不漂）。站主关了「允许新朋友加入」时，说明改成「这里现在不接受新朋友加入。已经加入的朋友，照常用 GitHub 登录。」，按钮下写「还没加入过？请联系这个站的主人。」
+
+### 收藏卡片（好朋友、归档等页面）
 
 - 自上而下：2:1 封面 → 分类图标、项目名（卡片上最醒目的文字）、作者、Stars → 中文用途（正文色、最多两行）→ 最多 3 个可点标签，同一行最右边是主要语言。不显示收藏日期，没有底部单独一行。
-- 整张卡片可点进详情：标题链接铺满整卡，标签链接浮在上面单独可点；键盘聚焦到标题时整张卡片出现聚焦框。悬停只加深投影、标题加下划线。
 - 卡片标签用 `{components.card-tag}` 小一号胶囊；一行放不下时末尾渐隐。触屏上胶囊看起来不变，能点的区域撑到 `{components.card-tag.touchTarget}`。
-- 首页顶部「最近收藏」是一排 `{components.recent-card.width}` 宽的封面卡片，可横向滑动；有任何搜索、筛选或非默认排序时整排隐藏。
-- 首页、详情页底部的「相关收藏」、好朋友的收藏、归档用同一种卡片；归档卡片不能点进详情，标签只显示不链接。相关收藏最多 3 张（电脑上正好一排），卡片顶上一行小字写「共同点：」和推荐理由。
+- 好朋友的收藏、归档用同一种卡片；归档卡片点不进去，标签只显示不链接。首页不再用卡片，换成上面的封面墙。
 
-### 手机端（窄于 768 像素）
+### 手机端（窄于 768 像素，首页以外的页面）
 
 - 侧栏收成一条细顶栏：左边品牌，右边搜索按钮和「+」收藏按钮（都至少 44 像素）；下面一排可横滑的彩色分类标签。
 - 主要页面（收藏库、好朋友、同步、归档、设置）放到屏幕底部一排（`{components.mobile-tabbar.height}` 高，避开手机底部横条）；当前页的图标衬一块胶囊底、字加粗，不只靠颜色。页面底部留出同样的空位，最后的内容不被挡住。
 - 退出登录放在「设置」页顶部的「账号」一栏。
-
-### 详情页
-
-- 上面左边是 2:1 大封面，右边依次是分类（浅色底胶囊带分类图标）、项目名（全页最大的字）、作者、中文用途、事实信息一行小字，以及唯一的主按钮「打开 GitHub」和一个「⋯」菜单（移到其他分类、让 AI 重新整理、归档）；窄屏上下堆叠。
-- 下面是详细说明、可点的标签、「核心能力」「适合什么时候用」两块分类色淡底（`{components.detail-panel.tintStrength}`）、README、GitHub 原始信息、相关收藏。
-- README 是项目当前在 GitHub 上渲染好的版本，页面主体显示后再取；默认折叠到 `{components.readme.collapsedHeight}` 高，底部渐隐，点「展开全文」展开；宽表格和代码块在自己的区域里横向滚动；视频带播放控件、不自动播放，宽度不超过正文。正文链接用正文色加下划线（强调蓝衬白底对比不够）。
-
-### 收藏库首页的筛选
-
-- 工具条里有「卡片 / 紧凑列表」两个图标按钮，当前视图按钮整块深一档。紧凑列表一行一个、不带封面：分类图标、项目名和用途（各一行）、最多 2 个标签（`{components.collection-row.tagsWidth}` 宽）、语言、Stars；窄屏只留分类图标、名字用途和 Stars。
-- 「标签」按钮打开一个面板：上面是搜标签的输入框，下面分「用途标签」「技术标签」两组列出常用标签和次数；已选的排在最前、深色底。面板宽 `{components.tag-filter.width}`，窄屏不超出屏幕。
-
-- 改条件不刷新页面：页面向服务器要筛好的结果区换上，结果在等待时整体变淡（`{components.library-results.busyOpacity}`）。
-- 当前条件显示成一排深色小块（`{components.condition-chip}`），每块带「×」只去掉自己；后面跟「清空全部条件」文字链接。
-- 先显示 30 张，结果下方是「再显示 30 个」次要按钮，滚到附近自动加载；标题旁写「已显示多少 / 共多少」。
 
 ### 无障碍覆盖规则
 

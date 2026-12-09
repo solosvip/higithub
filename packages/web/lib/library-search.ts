@@ -31,24 +31,6 @@ export function searchFromUrl(url: URL): CollectionSearch {
   return search;
 }
 
-/** 网址里要显示多少张：不写就是一批，写了按整批往上取 */
-export function limitFromUrl(url: URL): number {
-  const value = Number.parseInt(url.searchParams.get("limit") ?? "", 10);
-  return Number.isFinite(value) && value > pageSize
-    ? Math.ceil(value / pageSize) * pageSize
-    : pageSize;
-}
-
-export function layoutFromUrl(url: URL): LibraryLayout {
-  return url.searchParams.get("view") === "list" ? "list" : "cards";
-}
-
-/** 分批加载时从第几张接着给 */
-export function batchStartFromUrl(url: URL): number {
-  const value = Number.parseInt(url.searchParams.get("from") ?? "", 10);
-  return Number.isFinite(value) && value > 0 ? value : 0;
-}
-
 export function hasSearchConditions(search: CollectionSearch): boolean {
   return Boolean(
     search.query ||

@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import {
   createServer,
   type IncomingMessage,
@@ -22,7 +22,6 @@ import {
   maxUploadBytes,
   createImageGenerator,
   openCovers,
-  type CoverInfo,
   type CoverSource,
   type CoverStore,
   type CoverTask,
@@ -66,11 +65,7 @@ import {
   renderCategoryIcon,
   toneClass,
 } from "./category-appearance.ts";
-import {
-  renderCollectionCard,
-  renderCover,
-  renderLanguage,
-} from "./collection-card.ts";
+import { renderCollectionCard } from "./collection-card.ts";
 import {
   createCoverTestRunner,
   type CoverTestRunner,
@@ -79,17 +74,7 @@ import {
 import { createCoverWorker, type CoverOwner } from "./cover-worker.ts";
 import { escapeHtml } from "./html.ts";
 import {
-  renderLibraryCard,
-  renderLibraryMore,
-  renderLibraryResults,
-  type LibraryView,
-} from "./library-results.ts";
-import {
-  batchStartFromUrl,
-  pageSize,
   hasSearchConditions,
-  layoutFromUrl,
-  limitFromUrl,
   searchConditions,
   searchFromUrl,
   searchHref,
@@ -98,7 +83,13 @@ import {
   type TagKind,
 } from "./library-search.ts";
 import { renderTagFilter, renderTagFilterList } from "./library-tags.ts";
-import { createReadmeCache, type ReadmeCache } from "./readme-cache.ts";
+import {
+  coverUrl,
+  homeCoverState,
+  homeItem,
+  renderHomePage,
+  renderLoginPage,
+} from "./home-page.ts";
 import { createStarredTimesBackfill } from "./starred-times.ts";
 
 export interface WebServerOptions {
@@ -140,15 +131,28 @@ const appScript = readFileSync(
   new URL("../public/app.js", import.meta.url),
   "utf8"
 );
-// 只在某一页加载的脚本：首页的即时筛选、详情页的 README
-const pageScripts = {
-  library: readFileSync(
-    new URL("../public/library.js", import.meta.url),
-    "utf8"
-  ),
-  detail: readFileSync(new URL("../public/detail.js", import.meta.url), "utf8"),
-} as const;
-type PageScript = keyof typeof pageScripts;
+// 首页「找」和登录页用的样式：纸、墨、荧光笔
+const paperStyles: Record<string, string> = Object.fromEntries(
+  ["paper", "home", "login"].map((name) => [
+    name,
+    readFileSync(new URL(`../public/${name}.css`, import.meta.url), "utf8"),
+  ])
+);
+// 首页的脚本拆成几个小模块，互相按相对路径引用；地址里带版本号，部署后整套一起换
+const homeScripts = new Map(
+  readdirSync(new URL("../public/home/", import.meta.url))
+    .filter((name) => name.endsWith(".js"))
+    .map((name) => [
+      name.slice(0, -3),
+      readFileSync(new URL(`../public/home/${name}`, import.meta.url), "utf8"),
+    ])
+);
+const fonts = new Map(
+  ["Geist-latin", "GeistMono-latin"].map((name) => [
+    name,
+    readFileSync(new URL(`../public/fonts/${name}.woff2`, import.meta.url)),
+  ])
+);
 const tokenCss = readFileSync(
   new URL("../public/tokens.css", import.meta.url),
   "utf8"
@@ -334,7 +338,6 @@ export function createWebServer(options: WebServerOptions): Server {
       closeStoresWhenIdle();
     });
   };
-  const readmes = createReadmeCache(options.repositories);
   const coverTests = createCoverTestRunner(
     options.imageGeneratorFor ??
       ((configuration) => createImageGenerator(configuration))
@@ -351,7 +354,6 @@ export function createWebServer(options: WebServerOptions): Server {
       backfillStarredTimes,
       runCoverWorker,
       previews,
-      readmes,
       covers,
       coverTests,
     }).catch(() => {
@@ -399,7 +401,6 @@ interface Services {
   backfillStarredTimes: (userId?: string) => void;
   runCoverWorker: () => void;
   previews: PreviewCoordinator;
-  readmes: ReadmeCache;
   covers: CoverStore;
   coverTests: CoverTestRunner;
 }
@@ -421,7 +422,6 @@ async function handleRequest(
     backfillStarredTimes,
     runCoverWorker,
     previews,
-    readmes,
     covers,
     coverTests,
   } = services;
@@ -482,19 +482,46 @@ async function handleRequest(
     return;
   }
 
-  const scriptRoute = /^\/assets\/([a-z]+)\.js$/u.exec(pathname)?.[1];
-  if (
-    request.method === "GET" &&
-    scriptRoute &&
-    (scriptRoute === "app" || scriptRoute in pageScripts)
-  ) {
+  const paperRoute = /^\/assets\/([a-z]+)\.css$/u.exec(pathname)?.[1];
+  if (request.method === "GET" && paperRoute && paperStyles[paperRoute]) {
+    sendCss(response, paperStyles[paperRoute]);
+    return;
+  }
+
+  const homeScriptRoute = /^\/assets\/[a-z0-9]+\/home\/([a-z]+)\.js$/u.exec(
+    pathname
+  )?.[1];
+  const homeScript = homeScriptRoute && homeScripts.get(homeScriptRoute);
+  if (request.method === "GET" && homeScript) {
     response.writeHead(200, {
       "cache-control": assetCacheControl,
       "content-type": "text/javascript; charset=utf-8",
     });
-    response.end(
-      scriptRoute === "app" ? appScript : pageScripts[scriptRoute as PageScript]
-    );
+    response.end(homeScript);
+    return;
+  }
+
+  const fontRoute = /^\/assets\/fonts\/([A-Za-z-]+)\.woff2$/u.exec(
+    pathname
+  )?.[1];
+  const font = fontRoute && fonts.get(fontRoute);
+  if (request.method === "GET" && font) {
+    response.writeHead(200, {
+      "cache-control": assetCacheControl,
+      "content-length": font.byteLength,
+      "content-type": "font/woff2",
+    });
+    response.end(font);
+    return;
+  }
+
+  const scriptRoute = /^\/assets\/([a-z]+)\.js$/u.exec(pathname)?.[1];
+  if (request.method === "GET" && scriptRoute === "app") {
+    response.writeHead(200, {
+      "cache-control": assetCacheControl,
+      "content-type": "text/javascript; charset=utf-8",
+    });
+    response.end(appScript);
     return;
   }
 
@@ -603,6 +630,12 @@ async function handleRequest(
     return;
   }
 
+  const renderLogin = (): string =>
+    renderLoginPage({
+      registrationOpen: store.isRegistrationOpen(),
+      assetVersion,
+    });
+
   const user = authentication.getUser(request.headers.cookie);
   let account: AccountUser | null = null;
   const appUser = (): AccountUser => {
@@ -667,108 +700,73 @@ async function handleRequest(
       )
     );
 
-  // 详情页：这条收藏自己的封面，加上相关收藏和它们的封面
-  const detailPage = (
-    viewer: AuthenticatedUser,
-    collection: Collection,
-    page: {
-      notice?: string;
-      live?: boolean;
-      edit?: { form?: URLSearchParams };
-    } = {}
-  ): string => {
-    // 详情页那一栏一排正好放 3 张卡片
-    const related = catalog().listRelated(collection.id, 3);
-    return renderCollectionDetail(
-      viewer,
-      navData("library", collection.category.id),
-      collection,
-      {
-        items: related,
-        coverUrls: coverUrls(related.map((item) => item.collection)),
-      },
-      {
-        cover: covers.current([collection.id]).get(collection.id),
-        coverState: {
-          task: covers.getTask(collection.id),
-          sources: covers.storedSources(collection.id),
-          canGenerate: Boolean(
-            authentication.getImageConfiguration(appUser().id)
-          ),
-        },
-        ...page,
-      }
-    );
+  // 首页「找」：本人在用的收藏整份嵌进页面，找、筛、预览都在浏览器里做
+  const homePage = (viewer: AuthenticatedUser, notice?: string): string => {
+    const collections = catalog().listCollections();
+    return renderHomePage({
+      user: viewer,
+      account: appUser(),
+      categories: catalog().listCategories(),
+      collections,
+      archivedCount: catalog().searchCollections({
+        status: "archived",
+        sort: "recent",
+      }).length,
+      covers: covers.current(collections.map((item) => item.id)),
+      assetVersion,
+      notice,
+    });
   };
 
-  // 收藏库首页要的数据：没有条件时结果就是全部收藏，省一次查询
-  const libraryView = (
-    search: CollectionSearch = { sort: "recent" },
-    layout: LibraryLayout = "cards"
-  ): LibraryView => {
-    const all = catalog().listCollections();
-    const results = hasSearchConditions(search)
-      ? catalog().searchCollections(search)
-      : all;
-    return {
-      categories: catalog().listCategories(),
-      allCollections: all,
-      results,
-      search,
-      layout,
-      // 结果和最近收藏都在全部收藏里，按全部收藏查一次就够
-      coverUrls: coverUrls(all),
-    };
+  // 预览栏里做完一件事后要的：这条收藏的新样子，和「⋯」菜单要的封面情况
+  const collectionState = (collection: Collection) => ({
+    item: homeItem(
+      collection,
+      covers.current([collection.id]).get(collection.id)
+    ),
+    cover: homeCoverState(
+      covers.storedSources(collection.id),
+      covers.getTask(collection.id),
+      Boolean(authentication.getImageConfiguration(appUser().id))
+    ),
+  });
+
+  // 预览栏的按钮用脚本提交，带着这个请求头，要的是 JSON，不要整页跳转
+  const wantsJson = request.headers["x-hotgithub-json"] === "1";
+  if (wantsJson && !user) {
+    sendJson(response, 401, { error: "登录已过期，刷新页面重新登录。" });
+    return;
+  }
+  const collectionMissing = (message = "它可能已经被归档或移除。"): void => {
+    if (wantsJson) sendJson(response, 404, { error: `收藏不存在，${message}` });
+    else sendHtml(response, 404, renderStatusPage("收藏不存在", message));
+  };
+  // 预览栏的一件事办成了：脚本要新数据，没脚本的回首页并打开这一条
+  const collectionChanged = (collection: Collection, notice = ""): void => {
+    if (wantsJson) {
+      sendJson(response, 200, collectionState(collection));
+      return;
+    }
+    response.writeHead(303, {
+      location: `/?open=${collection.id}${notice ? `&${notice}=1` : ""}`,
+    });
+    response.end();
+  };
+  const collectionRefused = (
+    viewer: AuthenticatedUser,
+    status: number,
+    message: string
+  ): void => {
+    if (wantsJson) sendJson(response, status, { error: message });
+    else sendHtml(response, status, homePage(viewer, message));
   };
 
   if (request.method === "GET" && pathname === "/") {
-    // 页面脚本改条件时只要结果区那一段，换上去就行，不用整页刷新
-    const partial = request.headers["x-hotgithub-partial"];
     if (!user) {
-      if (partial) sendHtml(response, 401, "");
-      else sendHtml(response, 200, renderLogin());
+      sendHtml(response, 200, renderLogin());
       return;
     }
-    const search = searchFromUrl(requestUrl);
-    const view = libraryView(search, layoutFromUrl(requestUrl));
-    if (partial === "tags") {
-      sendHtml(
-        response,
-        200,
-        renderTagFilterList({
-          path: "/",
-          search,
-          layout: view.layout,
-          collections: view.allCollections,
-          query: requestUrl.searchParams.get("tagQuery") ?? "",
-        })
-      );
-      return;
-    }
-    if (partial === "results") {
-      sendHtml(
-        response,
-        200,
-        renderLibraryResults(view, limitFromUrl(requestUrl))
-      );
-      return;
-    }
-    if (partial === "more") {
-      sendHtml(
-        response,
-        200,
-        renderLibraryMore(view, batchStartFromUrl(requestUrl))
-      );
-      return;
-    }
-    sendHtml(
-      response,
-      200,
-      renderLibrary(user, navData("library", search.categoryId), view, {
-        saved: requestUrl.searchParams.has("saved"),
-        limit: limitFromUrl(requestUrl),
-      })
-    );
+    sendHtml(response, 200, homePage(user));
     return;
   }
 
@@ -785,17 +783,15 @@ async function handleRequest(
         user.accessToken
       );
       const existing = catalog().findByRepositoryId(snapshot.id);
+      // 收藏过的不再调 AI：回首页打开它；已经归档的去归档页找
       if (existing) {
-        sendHtml(
-          response,
-          200,
-          renderExistingCollection(
-            user,
-            navData("library"),
-            existing,
-            coverUrls([existing]).get(existing.id)
-          )
-        );
+        response.writeHead(303, {
+          location:
+            existing.status === "active"
+              ? `/?open=${existing.id}&exists=1`
+              : "/archive",
+        });
+        response.end();
         return;
       }
       const draft =
@@ -818,14 +814,7 @@ async function handleRequest(
               : repositoryError.code === "invalid_url"
                 ? 400
                 : 502;
-      sendHtml(
-        response,
-        status,
-        renderLibrary(user, navData("library"), libraryView(), {
-          errorMessage: repositoryError.message,
-          repositoryUrl,
-        })
-      );
+      sendHtml(response, status, homePage(user, repositoryError.message));
     }
     return;
   }
@@ -1088,11 +1077,7 @@ async function handleRequest(
       Number.parseInt(coverActionRoute[1] ?? "", 10)
     );
     if (!collection || collection.status !== "active") {
-      sendHtml(
-        response,
-        404,
-        renderStatusPage("收藏不存在", "它可能已经被归档或移除。")
-      );
+      collectionMissing();
       return;
     }
     const action = coverActionRoute[2];
@@ -1108,11 +1093,7 @@ async function handleRequest(
             ? null
             : "还没配置生图接口，先在数据设置的「封面生成」里填好。";
       if (refusal) {
-        sendHtml(
-          response,
-          409,
-          detailPage(user, collection, { notice: refusal })
-        );
+        collectionRefused(user, 409, refusal);
         return;
       }
       covers.queueRegenerate(collection.id, appUser().id);
@@ -1128,95 +1109,51 @@ async function handleRequest(
           new Uint8Array(await file.arrayBuffer())
         );
       } catch (error) {
-        sendHtml(
-          response,
+        collectionRefused(
+          user,
           400,
-          detailPage(user, collection, {
-            notice:
-              error instanceof CoverError
-                ? error.message
-                : "上传没成功，请重新选一次图片",
-          })
-        );
-        return;
-      }
-    }
-    response.writeHead(303, { location: `/collections/${collection.id}` });
-    response.end();
-    return;
-  }
-
-  // 详情页打开后再来取 README：现取 GitHub 渲染好的版本，只在内存里短时间记一份
-  const readmeRoute = /^\/collections\/(\d+)\/readme$/u.exec(pathname);
-  if (request.method === "GET" && readmeRoute) {
-    if (!user) {
-      sendHtml(
-        response,
-        401,
-        renderReadmeStatus("登录已过期，刷新页面重新登录后就能看到 README。")
-      );
-      return;
-    }
-    const collection = catalog().getCollection(
-      Number.parseInt(readmeRoute[1] ?? "", 10)
-    );
-    if (!collection || collection.status !== "active") {
-      sendHtml(response, 404, renderReadmeStatus("收藏不存在。"));
-      return;
-    }
-    const { repository } = collection;
-    try {
-      const html = await readmes.read(
-        { owner: repository.owner, name: repository.name },
-        user.accessToken
-      );
-      if (html === null) {
-        sendHtml(
-          response,
-          404,
-          renderReadmeStatus("这个项目没有 README。", repository.canonicalUrl)
-        );
-        return;
-      }
-      sendHtml(response, 200, `<div class="markdown-body">${html}</div>`);
-    } catch (error) {
-      sendHtml(
-        response,
-        502,
-        renderReadmeStatus(
-          error instanceof GitHubRepositoryError
+          error instanceof CoverError
             ? error.message
-            : "暂时取不到 README，请稍后重试。",
-          `${repository.canonicalUrl}#readme`
-        )
-      );
+            : "上传没成功，请重新选一次图片"
+        );
+        return;
+      }
     }
+    collectionChanged(collection);
     return;
   }
 
+  // 旧的详情页地址（书签、别处的链接）：回首页并打开这一条的预览栏
   const collectionDetailRoute = /^\/collections\/(\d+)$/u.exec(pathname);
   if (request.method === "GET" && collectionDetailRoute) {
     if (!user) {
       sendHtml(response, 401, renderLogin());
       return;
     }
-    const collection = catalog().getCollection(
-      Number.parseInt(collectionDetailRoute[1] ?? "", 10)
-    );
-    if (!collection || collection.status !== "active") {
-      sendHtml(
-        response,
-        404,
-        renderStatusPage("收藏不存在", "它可能已经被归档或移除。")
-      );
+    response.writeHead(302, {
+      location: `/?open=${Number.parseInt(collectionDetailRoute[1] ?? "", 10)}`,
+    });
+    response.end();
+    return;
+  }
+
+  // 预览栏要的这一条的最新情况：封面在画的时候，隔一会儿来问一次画好了没有
+  const collectionStateRoute = /^\/collections\/(\d+)\/state$/u.exec(pathname);
+  if (request.method === "GET" && collectionStateRoute) {
+    if (!user) {
+      sendJson(response, 401, { error: "登录已过期，刷新页面重新登录。" });
       return;
     }
-    const editing = requestUrl.searchParams.get("edit") === "1";
-    sendHtml(
-      response,
-      200,
-      detailPage(user, collection, editing ? { edit: {} } : { live: true })
+    const collection = catalog().getCollection(
+      Number.parseInt(collectionStateRoute[1] ?? "", 10)
     );
+    if (!collection || collection.status !== "active") {
+      sendJson(response, 404, {
+        error: "收藏不存在，它可能已经被归档或移除。",
+      });
+      return;
+    }
+    sendJson(response, 200, collectionState(collection));
     return;
   }
 
@@ -1228,34 +1165,28 @@ async function handleRequest(
     }
     const collection = catalog().getCollection(Number(collectionEditRoute[1]));
     if (collection?.status !== "active") {
-      sendHtml(
-        response,
-        404,
-        renderStatusPage("收藏不存在", "它可能已经被归档或移除。")
-      );
+      collectionMissing();
       return;
     }
-    let form: URLSearchParams | undefined;
     try {
-      form = await readForm(request);
+      const form = await readForm(request);
       catalog().setCollectionDetails(collection.id, {
         oneLine: form.get("oneLine") ?? "",
         usageTags: submittedTags(form, "usageTag"),
         techTags: submittedTags(form, "techTag"),
       });
     } catch (error) {
-      sendHtml(
-        response,
+      collectionRefused(
+        user,
         400,
-        detailPage(user, collection, {
-          notice: error instanceof Error ? error.message : "保存失败",
-          edit: form ? { form } : {},
-        })
+        error instanceof Error ? error.message : "保存失败"
       );
       return;
     }
-    response.writeHead(303, { location: `/collections/${collection.id}` });
-    response.end();
+    collectionChanged(
+      catalog().getCollection(collection.id) ?? collection,
+      "saved"
+    );
     return;
   }
 
@@ -1274,18 +1205,34 @@ async function handleRequest(
         collectionId,
         action === "archive" ? "archived" : "active"
       );
+      if (wantsJson) {
+        const changed = catalog().getCollection(collectionId);
+        sendJson(
+          response,
+          200,
+          changed?.status === "active"
+            ? collectionState(changed)
+            : { archived: collectionId }
+        );
+        return;
+      }
       response.writeHead(303, {
         location:
           action === "archive" ? "/?archived=1" : "/archive?changed=restored",
       });
       response.end();
     } catch (error) {
+      const message = error instanceof Error ? error.message : "收藏不存在";
+      if (wantsJson) {
+        sendJson(response, 404, { error: message });
+        return;
+      }
       sendHtml(
         response,
         404,
         renderStatusPage(
           action === "archive" ? "归档失败" : "恢复失败",
-          error instanceof Error ? error.message : "收藏不存在"
+          message
         )
       );
     }
@@ -1322,13 +1269,7 @@ async function handleRequest(
         error instanceof GitHubRepositoryError
           ? error.message
           : "无法读取当前仓库";
-      sendHtml(
-        response,
-        502,
-        renderLibrary(user, navData("library"), libraryView(), {
-          errorMessage: `${message}，原收藏没有变化。`,
-        })
-      );
+      sendHtml(response, 502, homePage(user, `${message}，原收藏没有变化。`));
     }
     return;
   }
@@ -1615,20 +1556,20 @@ async function handleRequest(
         form.get("categoryId") ?? ""
       );
     } catch (error) {
-      sendHtml(
-        response,
+      collectionRefused(
+        user,
         400,
-        renderLibrary(user, navData("library"), libraryView(), {
-          notice: error instanceof Error ? error.message : "移动收藏失败",
-        })
+        error instanceof Error ? error.message : "移动收藏失败"
       );
       return;
     }
+    const moved = catalog().getCollection(collectionId);
+    if (moved && form.get("returnTo") !== "/") {
+      collectionChanged(moved, "moved");
+      return;
+    }
     response.writeHead(303, {
-      location:
-        form.get("returnTo") === "/"
-          ? libraryLocation(form.get("returnQuery") ?? "")
-          : `/collections/${collectionId}?moved=1`,
+      location: libraryLocation(form.get("returnQuery") ?? ""),
     });
     response.end();
     return;
@@ -1712,13 +1653,7 @@ async function handleRequest(
     } catch (error) {
       const message = error instanceof Error ? error.message : "分类操作失败";
       if (form.get("returnTo") === "/") {
-        sendHtml(
-          response,
-          400,
-          renderLibrary(user, navData("library"), libraryView(), {
-            notice: message,
-          })
-        );
+        sendHtml(response, 400, homePage(user, message));
         return;
       }
       sendHtml(
@@ -1850,7 +1785,7 @@ async function handleRequest(
     // 收藏已经存好；排封面放在出错处理外面，它出问题也不会让页面说「保存失败」
     queueCover(collection.id, appUser().id);
     previews.takeError(draft.id);
-    response.writeHead(303, { location: "/?saved=1" });
+    response.writeHead(303, { location: `/?open=${collection.id}&saved=1` });
     response.end();
     return;
   }
@@ -2012,18 +1947,6 @@ function organizeRepository(
   });
 }
 
-function renderLogin(): string {
-  return renderDocument(`
-    <main class="centered-content">
-      <section class="login-card" aria-labelledby="login-title">
-        <p class="eyebrow">你的开源项目库</p>
-        <h1 id="login-title">登录 HiGitHub</h1>
-        <p class="empty-description">用你自己的 GitHub 账号登录，进来就是你自己的收藏空间。</p>
-        <a class="button button-primary" href="/login/github">使用 GitHub 登录</a>
-      </section>
-    </main>`);
-}
-
 interface NavData {
   categories: Category[];
   collections: Collection[];
@@ -2091,7 +2014,6 @@ function renderShell(input: {
   header?: string | undefined;
   capture?: CaptureState | undefined;
   refreshSeconds?: number | undefined;
-  pageScript?: PageScript | undefined;
 }): string {
   return renderDocument(
     `<div class="app-shell">
@@ -2102,7 +2024,7 @@ function renderShell(input: {
       </div>
       ${renderMobileTabbar(input.nav)}
     </div>`,
-    { refreshSeconds: input.refreshSeconds, pageScript: input.pageScript }
+    { refreshSeconds: input.refreshSeconds }
   );
 }
 
@@ -2212,42 +2134,6 @@ function renderPageHeader(
     <a class="control-button back-link" href="${options.backHref ?? "/"}">← ${escapeHtml(options.backLabel ?? "收藏库")}</a>
     ${title ? `<h1 class="page-title">${escapeHtml(title)}</h1>` : ""}
   </header>`;
-}
-
-function renderLibrary(
-  user: AuthenticatedUser,
-  nav: NavData,
-  view: LibraryView,
-  options: {
-    saved?: boolean;
-    errorMessage?: string | undefined;
-    notice?: string | undefined;
-    repositoryUrl?: string | undefined;
-    limit?: number;
-  } = {}
-): string {
-  return renderShell({
-    user,
-    nav,
-    capture: {
-      open: Boolean(options.errorMessage || options.repositoryUrl),
-      repositoryUrl: options.repositoryUrl,
-      errorMessage: options.errorMessage,
-    },
-    header: view.allCollections.length
-      ? renderSearchControls(view.search, nav, {
-          showConditions: false,
-          layout: view.layout,
-        })
-      : "",
-    pageScript: "library",
-    content: `
-      ${options.saved ? '<p class="success-message" role="status">收藏成功，项目已加入收藏库。</p>' : ""}
-      ${options.notice ? `<p class="form-error" role="alert">${escapeHtml(options.notice)}</p>` : ""}
-      <h1 class="visually-hidden">收藏库</h1>
-      ${renderLibraryResults(view, options.limit ?? pageSize)}
-      <p class="visually-hidden" role="status" aria-live="polite" data-results-status></p>`,
-  });
 }
 
 function renderCategoryTree(nav: NavData): string {
@@ -2627,22 +2513,6 @@ function renderOrganizationPreview(
   });
 }
 
-function renderExistingCollection(
-  user: AuthenticatedUser,
-  nav: NavData,
-  collection: Collection,
-  coverSrc: string | undefined
-): string {
-  return renderShell({
-    user,
-    nav,
-    header: renderPageHeader("已经收藏过了"),
-    content: `
-        <p class="success-message" role="status">这个项目已经收藏过了，没有再次调用 AI。</p>
-        <section class="collection-grid">${renderLibraryCard(collection, { sort: "recent" }, coverSrc)}</section>`,
-  });
-}
-
 function renderFriends(
   user: AuthenticatedUser,
   nav: NavData,
@@ -2679,199 +2549,6 @@ function renderFriends(
       <p class="empty-description">这里只显示别人公开出来、而你还没有收藏过的项目。</p>
       ${cards ? `<section class="collection-grid">${cards}</section>` : `<section class="no-results"><h2>${hasConditions ? "当前条件没有匹配项目" : "还没有人公开收藏"}</h2><p>${emptyText}</p>${hasConditions ? '<a class="button button-secondary" href="/friends">清空全部条件</a>' : ""}</section>`}`,
   });
-}
-
-function renderCollectionDetail(
-  user: AuthenticatedUser,
-  nav: NavData,
-  collection: Collection,
-  related: { items: RelatedCollection[]; coverUrls: Map<number, string> },
-  options: {
-    cover?: CoverInfo | undefined;
-    /** 封面任务的情况：在不在找、失败原因；存着哪几种封面；能不能让 AI 画 */
-    coverState?: {
-      task: CoverTask | null;
-      sources: CoverSource[];
-      canGenerate: boolean;
-    };
-    notice?: string;
-    edit?: { form?: URLSearchParams };
-    /** 直接打开的详情页：封面还在找时自动刷新，好了自动换上 */
-    live?: boolean;
-  } = {}
-): string {
-  const categories = nav.categories;
-  const coverTask = options.coverState?.task;
-  const coverDrawing = coverTask?.status === "processing";
-  const coverPending = coverDrawing || coverTask?.status === "waiting";
-  // 正在画的那一会儿（半分钟左右）页面自动刷新；排队的可能要等很久，只写一句，不一直刷
-  const coverStatus = coverDrawing
-    ? `<p class="pending-status" role="status">${coverTask?.regenerate ? "正在让 AI 画封面" : "正在找封面：先看作者设置的封面，没有就用 README 里的第一张图"}，好了本页会自动换上…</p>`
-    : coverPending
-      ? '<p class="pending-status" role="status">封面在排队，前面还有别的收藏，轮到了会自动画好。</p>'
-      : coverTask?.status === "failed"
-        ? `<p class="form-error" role="status">封面没生成成功：${escapeHtml(coverTask.errorMessage ?? "原因不明")}</p>`
-        : "";
-  const sources = options.coverState?.sources ?? [];
-  const uploaded = sources[0] === "upload";
-  // 「重新生成」：用的是自己上传的封面时不显示（画了也被盖住）；正在排队或在画时不显示（免得画两张）；
-  // 没配生图接口时告诉他去哪里填
-  const regenerateItem =
-    uploaded || coverPending
-      ? ""
-      : options.coverState?.canGenerate
-        ? `<form action="/collections/${collection.id}/cover/regenerate" method="post"><button class="detail-menu-item" type="submit">${icon("image")}<span>重新生成封面</span></button></form>`
-        : `<a class="detail-menu-item" href="/settings/data#cover-generation">${icon("image")}<span>重新生成封面要先填好生图接口</span></a>`;
-  const { repository, organization, category } = collection;
-  const form = options.edit?.form;
-  const edit = options.edit
-    ? `<form id="collection-edit" action="/collections/${collection.id}/edit" method="post">
-        <label class="field-label" for="collection-one-line">简介</label>
-        <input class="collection-edit-input" id="collection-one-line" name="oneLine" type="text" required maxlength="${Math.max(maxCollectionOneLineLength, organization.oneLine.length)}" value="${escapeHtml(form?.get("oneLine") ?? organization.oneLine)}">
-        ${renderTagFields("usageTag", "用途标签", organization.usageTags, form)}
-        ${renderTagFields("techTag", "技术标签", organization.techTags, form)}
-        <div class="preview-actions">
-          <button class="button button-secondary" type="submit">保存修改</button>
-          <a class="button button-secondary" href="/collections/${collection.id}">取消</a>
-        </div>
-      </form>`
-    : '<div><a class="button button-secondary" href="?edit=1#collection-edit">编辑简介和标签</a></div>';
-  // 标签点了回收藏库首页，按这个标签筛选
-  const libraryTagHref = (kind: TagKind, tag: string) =>
-    searchHref("/", withTag({ sort: "recent" }, kind, tag));
-  const tagLink = (kind: TagKind, tag: string) =>
-    `<li><a class="tag" href="${escapeHtml(libraryTagHref(kind, tag))}">${escapeHtml(tag)}</a></li>`;
-  const tags = [
-    ...organization.usageTags.map((tag) => tagLink("usageTag", tag)),
-    ...organization.techTags.map((tag) => tagLink("techTag", tag)),
-  ].join("");
-  const topics = repository.topics.length
-    ? repository.topics
-        .map((topic) => `<li class="tag">${escapeHtml(topic)}</li>`)
-        .join("")
-    : '<li class="muted-value">暂无 Topics</li>';
-  // 语言、星数这些客观事实压成名字下面的一行小字
-  const facts = [
-    `<span class="fact"><span class="star-icon" aria-hidden="true">★</span>${repository.stars.toLocaleString("zh-CN")}</span>`,
-    repository.primaryLanguage
-      ? `<span class="fact">${renderLanguage(repository.primaryLanguage)}</span>`
-      : "",
-    repository.license
-      ? `<span class="fact">${escapeHtml(repository.license.spdxId)}</span>`
-      : "",
-    `<span class="fact">GitHub 更新于 ${escapeHtml(repository.updatedAt.slice(0, 10))}</span>`,
-    `<span class="fact">收藏于 ${escapeHtml(collection.collectedAt.slice(0, 10))}</span>`,
-    // 正常状态不值得说；只有仓库被 GitHub 归档这种异常才提醒
-    repository.archived
-      ? `<span class="fact fact-warning">GitHub 已归档</span>`
-      : "",
-  ]
-    .filter(Boolean)
-    .join('<span class="fact-divider" aria-hidden="true">·</span>');
-  const avatar = repository.ownerAvatarUrl
-    ? `<img class="detail-avatar" src="${escapeHtml(repository.ownerAvatarUrl)}" alt="" loading="lazy" data-hide-when-broken>`
-    : "";
-  const moveOptions = categories
-    .filter((item) => item.enabled)
-    .map(
-      (item) =>
-        `<option value="${escapeHtml(item.id)}"${item.id === category.id ? " selected" : ""}>${escapeHtml(categoryPath(item, categories))}</option>`
-    )
-    .join("");
-  // 主按钮只有「打开 GitHub」一个，别的操作收进「⋯」
-  const menu = `<details class="detail-menu">
-    <summary class="button button-secondary detail-menu-trigger" title="更多操作" aria-label="更多操作">${icon("more")}</summary>
-    <div class="detail-menu-body">
-      <form class="detail-move" action="/collections/${collection.id}/category" method="post">
-        <label for="move-category">移到其他分类</label>
-        <div class="detail-move-row"><select id="move-category" name="categoryId">${moveOptions}</select><button class="button button-secondary" type="submit">移动</button></div>
-      </form>
-      <form class="detail-move" action="/collections/${collection.id}/cover" method="post" enctype="multipart/form-data">
-        <span class="detail-move-label">换封面</span>
-        <div class="detail-move-row"><label class="button button-secondary file-picker">${icon("image")}<span>选择图片</span><input class="file-picker-input" id="cover-file" type="file" name="cover" accept="${coverUpload.accept}" required data-file-name-target="cover-file-name"></label><button class="button button-secondary" type="submit">上传</button></div>
-        <span class="file-name" id="cover-file-name" data-empty-text="还没选图片。支持 ${coverUpload.hint}">还没选图片。支持 ${coverUpload.hint}</span>
-      </form>
-      ${options.cover?.source === "upload" ? `<form action="/collections/${collection.id}/cover/remove" method="post"><button class="detail-menu-item" type="submit">${icon("image")}<span>恢复默认封面</span></button></form>` : ""}
-      ${regenerateItem}
-      ${sources[0] === "ai" && sources.length > 1 ? `<form action="/collections/${collection.id}/cover/use-original" method="post"><button class="detail-menu-item" type="submit">${icon("image")}<span>换回原来的封面</span></button></form>` : ""}
-      <form action="/collections/${collection.id}/reorganize" method="post"><button class="detail-menu-item" type="submit">${icon("refresh")}<span>让 AI 重新整理</span></button></form>
-      <form action="/collections/${collection.id}/archive" method="post"><button class="detail-menu-item" type="submit">${icon("archive")}<span>归档</span></button></form>
-    </div>
-  </details>`;
-  const panel = (
-    title: string,
-    iconName: "bolt" | "lightbulb",
-    items: string[]
-  ) =>
-    `<section class="detail-panel"><h2>${icon(iconName)}${title}</h2>${renderTextList(items)}</section>`;
-  // 相关收藏用首页那种卡片，顶上的小字写它和这条的共同点
-  const relatedSection = related.items.length
-    ? `<section class="detail-related" aria-labelledby="related-title">
-        <h2 id="related-title">相关收藏</h2>
-        <div class="collection-grid">${related.items
-          .map((item) =>
-            renderCollectionCard(item.collection, {
-              link: { href: `/collections/${item.collection.id}` },
-              tagHref: libraryTagHref,
-              coverSrc: related.coverUrls.get(item.collection.id),
-              ...(item.reasons.length
-                ? { note: `共同点：${item.reasons.join(" · ")}` }
-                : {}),
-            })
-          )
-          .join("")}</div>
-      </section>`
-    : "";
-  return renderShell({
-    user,
-    nav,
-    header: renderPageHeader(""),
-    pageScript: "detail",
-    refreshSeconds: options.live && coverDrawing ? 10 : undefined,
-    content: `
-        ${options.notice ? `<p class="form-error" role="alert">${escapeHtml(options.notice)}</p>` : ""}
-        <article class="collection-detail ${toneClass(category.color)}">
-          <div class="detail-hero">
-            ${renderCover(collection, "detail-cover", options.cover && coverUrl(options.cover))}
-            <div class="detail-head">
-              <a class="detail-category" href="/?categoryId=${encodeURIComponent(category.id)}">${renderCategoryIcon(category)}<span>${escapeHtml(categoryPath(category, categories))}</span></a>
-              <h1 class="detail-name">${escapeHtml(repository.name)}</h1>
-              <p class="detail-owner">${avatar}<span>${escapeHtml(repository.owner)}</span></p>
-              <p class="detail-one-line">${escapeHtml(organization.oneLine)}</p>
-              <p class="detail-facts">${facts}</p>
-              <div class="detail-actions">
-                <a class="button button-primary" href="${escapeHtml(repository.canonicalUrl)}" target="_blank" rel="noreferrer">${icon("link")}打开 GitHub</a>
-                ${menu}
-              </div>
-              ${coverStatus}
-            </div>
-          </div>
-          <p class="detail-summary">${escapeHtml(organization.detailedSummary)}</p>
-          <ul class="tag-list detail-tags">${tags}</ul>
-          ${edit}
-          <div class="detail-columns">
-            ${panel("核心能力", "bolt", organization.capabilities)}
-            ${panel("适合什么时候用", "lightbulb", organization.scenarios)}
-          </div>
-          <section class="readme" data-readme-src="/collections/${collection.id}/readme" aria-labelledby="readme-title">
-            <div class="readme-head"><h2 id="readme-title">README</h2><a href="${escapeHtml(repository.canonicalUrl)}#readme" target="_blank" rel="noreferrer">在 GitHub 上看</a></div>
-            <div class="readme-body" data-readme-body><p class="readme-status"><span class="readme-loading">正在从 GitHub 取 README…</span><span class="readme-nojs">点右上角「在 GitHub 上看」阅读 README。</span></p></div>
-            <button class="readme-toggle" type="button" data-readme-toggle aria-expanded="false" hidden>展开全文</button>
-          </section>
-          <details class="source-details"><summary>${chevronIcon}查看 GitHub 原始信息</summary><h3>原始描述</h3><p>${escapeHtml(repository.description ?? "GitHub 没有提供项目描述")}</p><h3>Topics</h3><ul class="tag-list">${topics}</ul></details>
-          ${relatedSection}
-        </article>`,
-  });
-}
-
-/** 封面图片的地址，带上版本号 */
-function coverUrl(cover: CoverInfo): string {
-  return `/covers/${cover.collectionId}?v=${cover.version}`;
-}
-
-/** README 取不到时放在原位的说明：原因，加一个去 GitHub 看的链接 */
-function renderReadmeStatus(message: string, githubHref?: string): string {
-  return `<div class="readme-status"><p>${escapeHtml(message)}</p>${githubHref ? `<a href="${escapeHtml(githubHref)}" target="_blank" rel="noreferrer">在 GitHub 上看</a>` : ""}</div>`;
 }
 
 function renderArchive(
@@ -3262,8 +2939,6 @@ function renderDocument(
   content: string,
   options: {
     refreshSeconds?: number | undefined;
-    /** 只有这个页面才要的脚本，比如首页的 library */
-    pageScript?: PageScript | undefined;
   } = {}
 ): string {
   return `<!doctype html>
@@ -3277,7 +2952,6 @@ function renderDocument(
     <link rel="stylesheet" href="/assets/tokens.css?v=${assetVersion}">
     <link rel="stylesheet" href="/assets/app.css?v=${assetVersion}">
     <script src="/assets/app.js?v=${assetVersion}" defer></script>
-    ${options.pageScript ? `<script src="/assets/${options.pageScript}.js?v=${assetVersion}" defer></script>` : ""}
   </head>
   <body>${content}</body>
 </html>`;
@@ -3302,6 +2976,17 @@ function sendHtml(
   response.end(html);
 }
 
+function sendJson(
+  response: ServerResponse,
+  status: number,
+  body: unknown
+): void {
+  response.writeHead(status, {
+    "content-type": "application/json; charset=utf-8",
+  });
+  response.end(JSON.stringify(body));
+}
+
 // 资源地址都带 assetVersion（每次部署重启就换），旧地址永远不会再被引用，
 // 所以让浏览器和 CDN 永久缓存；公网回源要绕海外一整圈，能省一趟是一趟。
 const assetCacheControl = "public, max-age=31536000, immutable";
@@ -3314,14 +2999,12 @@ function sendCss(response: ServerResponse, css: string): void {
   response.end(css);
 }
 
-// 详情页会把 GitHub 渲染好的 README 放进页面：脚本仍然只许本站自己的（script-src 'self'），
-// 图片和视频放宽为任意 https —— README 里的图片散在 GitHub 各个图片域名和第三方徽章服务上，
-// 视频多放在 GitHub 的附件地址上。只放宽了这两项。README 本身在 GitHub 模块里按白名单过滤过。
+// 脚本和样式只许本站自己的；图片放宽为任意 https，收藏主人的头像在 GitHub 的图片域名上
 function setSecurityHeaders(response: ServerResponse): void {
   response.setHeader("cache-control", "no-store");
   response.setHeader(
     "content-security-policy",
-    "default-src 'self'; img-src 'self' https: data:; media-src 'self' https:; style-src 'self'; script-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' https://github.com"
+    "default-src 'self'; img-src 'self' https: data:; style-src 'self'; script-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' https://github.com"
   );
   response.setHeader("referrer-policy", "strict-origin-when-cross-origin");
   response.setHeader("x-content-type-options", "nosniff");
