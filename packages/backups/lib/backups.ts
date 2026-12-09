@@ -141,7 +141,7 @@ export function verifyBackup(backupPath: string): {
               "SELECT value FROM app_metadata WHERE key = 'schema_version'"
             )
             .get() as { value?: string } | undefined;
-          if (schemaVersion?.value !== "6") {
+          if (schemaVersion?.value !== "7") {
             problems.push(
               `schema_version 不匹配：${schemaVersion?.value ?? "缺失"}`
             );

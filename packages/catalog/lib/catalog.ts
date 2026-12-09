@@ -81,6 +81,11 @@ export interface Collection {
   /** 这条收藏是从 Stars 同步来的，还是手动粘链接加的 */
   source: "stars" | "manual";
   collectedAt: string;
+  /**
+   * 点星时间：在 GitHub 上点星的时间，同步星标时顺带取。贴链接、「我也收藏」进来的
+   * 没有（null），要按时间排时用收藏时间顶上。取消星标被归档后保留原来的值。
+   */
+  starredAt: string | null;
 }
 
 export const maxCollectionOneLineLength = 40;
@@ -98,7 +103,8 @@ export interface CollectionSearch {
   language?: string;
   usageTags?: string[];
   techTags?: string[];
-  sort: "recent" | "stars" | "name";
+  /** starred：按点星时间从新到旧，没有点星时间的按收藏时间算 */
+  sort: "recent" | "starred" | "stars" | "name";
   status?: "active" | "archived";
 }
 
@@ -142,6 +148,8 @@ export interface Catalog {
     techTags: string[];
     /** 不传就是手动收藏；Stars 同步的后台导入传 "stars" */
     source?: "stars" | "manual" | undefined;
+    /** Stars 同步带来的点星时间；不传就不写（已有收藏保留原来的） */
+    starredAt?: string | null | undefined;
   }): Collection;
   findByRepositoryId(repositoryId: number): Collection | null;
   getCollection(id: number): Collection | null;
@@ -176,6 +184,15 @@ export interface Catalog {
    * 手动收藏一概不动；重新加星也不会自动恢复——归档列表随时可以手动恢复。
    */
   archiveUnstarred(starredRepositoryIds: number[]): Collection[];
+  /**
+   * 拿到完整的星标列表后，把点星时间写进对得上的收藏（不论来源和是否归档），
+   * 返回改了几条；别的数据都不动。写过一次就算这个人的老收藏补齐过了。
+   */
+  recordStarredTimes(
+    starred: Array<{ id: number; starredAt: string | null }>
+  ): number;
+  /** 这个人有来自 Stars 的收藏、而且还没补过点星时间（升级前收的老收藏） */
+  needsStarredTimes(): boolean;
   /** 和这条收藏最像的其他收藏，按标签重合度打分，没有相关项就返回空数组。 */
   listRelated(collectionId: number, limit?: number): RelatedCollection[];
   exportData(): {
@@ -313,6 +330,7 @@ const schemaSql = `
     source TEXT NOT NULL DEFAULT 'manual' CHECK (source IN ('stars', 'manual')),
     collected_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
+    starred_at TEXT,
     UNIQUE (user_id, github_repository_id),
     FOREIGN KEY (user_id, category_id) REFERENCES categories(user_id, id)
   ) STRICT;
@@ -374,11 +392,12 @@ export function openCatalog(
   ensureCollectionSource(database);
   ensureCategoryAppearance(database);
   ensureCategoryNote(database);
+  ensureCollectionStarredAt(database);
   database
     .prepare(
       "INSERT INTO app_metadata (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
     )
-    .run("schema_version", "6");
+    .run("schema_version", "7");
 
   const store: CatalogStore = {
     close: () => database.close(),
@@ -603,15 +622,16 @@ function createUserCatalog(database: DatabaseSync, userId: string): Catalog {
           .prepare(
             `INSERT INTO collections (
               user_id, github_repository_id, repository_json, organization_json,
-              category_id, status, source, collected_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?)
+              category_id, status, source, collected_at, updated_at, starred_at
+            ) VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, ?)
             ON CONFLICT(user_id, github_repository_id) DO UPDATE SET
               repository_json = excluded.repository_json,
               organization_json = excluded.organization_json,
               category_id = excluded.category_id,
               status = 'active',
               source = excluded.source,
-              updated_at = excluded.updated_at`
+              updated_at = excluded.updated_at,
+              starred_at = COALESCE(excluded.starred_at, collections.starred_at)`
           )
           .run(
             userId,
@@ -621,7 +641,8 @@ function createUserCatalog(database: DatabaseSync, userId: string): Catalog {
             category.id,
             input.source ?? "manual",
             timestamp,
-            timestamp
+            timestamp,
+            input.starredAt ?? null
           );
         database
           .prepare("DELETE FROM collection_drafts WHERE id = ? AND user_id = ?")
@@ -1051,6 +1072,46 @@ function createUserCatalog(database: DatabaseSync, userId: string): Catalog {
         status: "archived" as const,
       }));
     },
+    recordStarredTimes(starred) {
+      const update = database.prepare(
+        `UPDATE collections SET starred_at = ?
+          WHERE user_id = ? AND github_repository_id = ?
+            AND starred_at IS NOT ?`
+      );
+      let changed = 0;
+      database.exec("BEGIN IMMEDIATE");
+      try {
+        for (const item of starred) {
+          if (!item.starredAt) continue;
+          changed += Number(
+            update.run(item.starredAt, userId, item.id, item.starredAt).changes
+          );
+        }
+        database
+          .prepare(
+            "INSERT INTO app_metadata (key, value) VALUES (?, '1') ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+          )
+          .run(starredTimesRecordedKey(userId));
+        database.exec("COMMIT");
+      } catch (error) {
+        if (database.isTransaction) database.exec("ROLLBACK");
+        throw error;
+      }
+      return changed;
+    },
+    needsStarredTimes() {
+      const recorded = database
+        .prepare("SELECT 1 AS ok FROM app_metadata WHERE key = ?")
+        .get(starredTimesRecordedKey(userId));
+      if (recorded) return false;
+      return Boolean(
+        database
+          .prepare(
+            "SELECT 1 AS ok FROM collections WHERE user_id = ? AND source = 'stars' AND starred_at IS NULL LIMIT 1"
+          )
+          .get(userId)
+      );
+    },
     listRelated(collectionId, limit = 4) {
       const target = catalog.getCollection(collectionId);
       if (!target) return [];
@@ -1266,6 +1327,20 @@ function automaticAppearance(
 const maxCategoryNoteLength = 200;
 
 // 分类加上「分类说明」，老分类补成空的
+// v6 → v7：收藏记下点星时间。老收藏先空着，等拿到这个人的星标列表再补（recordStarredTimes）
+function ensureCollectionStarredAt(database: DatabaseSync): void {
+  const columns = database
+    .prepare("PRAGMA table_info(collections)")
+    .all() as Array<{ name: string }>;
+  if (!columns.some((column) => column.name === "starred_at")) {
+    database.exec("ALTER TABLE collections ADD COLUMN starred_at TEXT");
+  }
+}
+
+// 记在 app_metadata 里：这个人的点星时间已经按完整星标列表补过一次
+const starredTimesRecordedKey = (userId: string) =>
+  `starred_times_recorded:${userId}`;
+
 function ensureCategoryNote(database: DatabaseSync): void {
   const columns = database
     .prepare("PRAGMA table_info(categories)")
@@ -1323,7 +1398,8 @@ const collectionSelect = `
   SELECT collections.id, collections.repository_json,
          collections.organization_json, collections.status,
          collections.source,
-         collections.collected_at, categories.id AS category_id,
+         collections.collected_at, collections.starred_at,
+         categories.id AS category_id,
          categories.name AS category_name,
          categories.parent_id AS category_parent_id,
          categories.position AS category_position,
@@ -1348,6 +1424,7 @@ interface CollectionRow {
   status: "active" | "archived";
   source: "stars" | "manual";
   collected_at: string;
+  starred_at: string | null;
   category_id: string;
   category_name: string;
   category_parent_id: string | null;
@@ -1452,6 +1529,12 @@ function compareBySort(
       left.id - right.id
     );
   }
+  if (sort === "starred") {
+    // 没有点星时间的（贴链接、「我也收藏」进来的）用收藏时间顶上
+    const time = (collection: Collection) =>
+      collection.starredAt ?? collection.collectedAt;
+    return time(right).localeCompare(time(left)) || right.id - left.id;
+  }
   return (
     right.collectedAt.localeCompare(left.collectedAt) || right.id - left.id
   );
@@ -1513,6 +1596,7 @@ function collectionFromRow(row: CollectionRow): Collection {
     status: row.status,
     source: row.source,
     collectedAt: row.collected_at,
+    starredAt: row.starred_at,
   };
 }
 
