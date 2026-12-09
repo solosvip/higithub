@@ -199,7 +199,7 @@ mark {
   position: fixed;
   left: var(--spacing-u4);
   top: var(--spacing-u4);
-  z-index: 100;
+  z-index: var(--components-paper-layer-skip);
   padding: var(--spacing-u2) var(--spacing-u4);
   border-radius: var(--rounded-paper-sm);
   background: var(--colors-ink-1);
@@ -315,7 +315,7 @@ kbd {
   border-radius: 50%;
   border: var(--spacing-u0-5) solid var(--colors-line-3);
   border-top-color: var(--colors-ink-1);
-  animation: spin 0.8s linear infinite;
+  animation: spin var(--components-paper-motion-spin) linear infinite;
 }
 @keyframes spin {
   to {
@@ -345,8 +345,11 @@ kbd {
   *,
   *::before,
   *::after {
-    animation-duration: 0.001ms !important;
+    animation-duration: var(--components-paper-motion-instant) !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
+    transition-duration: var(--components-paper-motion-instant) !important;
+    transition-delay: 0s !important;
     scroll-behavior: auto !important;
   }
   .spinner {

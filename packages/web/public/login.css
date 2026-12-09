@@ -39,7 +39,7 @@ body {
   transform-origin: 0 50%;
 }
 .sky-drift {
-  animation: sky-drift 90s linear infinite;
+  animation: sky-drift var(--components-paper-motion-drift) linear infinite;
 }
 .sky-sheet {
   display: grid;
@@ -130,10 +130,11 @@ body {
 }
 .login-title span {
   display: block;
-  animation: rise 900ms var(--components-paper-motion-ease-out) both;
+  animation: rise var(--components-paper-motion-rise)
+    var(--components-paper-motion-ease-out) both;
 }
 .login-title span + span {
-  animation-delay: 110ms;
+  animation-delay: var(--components-paper-motion-rise-delay1);
 }
 /* 第二行：像用荧光笔划过一道 */
 .login-title span + span i {
@@ -154,7 +155,9 @@ body {
   font-size: var(--typography-paper-size-xl);
   line-height: var(--spacing-u7-5);
   color: var(--colors-ink-2);
-  animation: rise 900ms var(--components-paper-motion-ease-out) 220ms both;
+  animation: rise var(--components-paper-motion-rise)
+    var(--components-paper-motion-ease-out)
+    var(--components-paper-motion-rise-delay2) both;
 }
 .login-act {
   display: flex;
@@ -162,7 +165,9 @@ body {
   align-items: center;
   gap: var(--spacing-u3-5) var(--spacing-u5);
   margin-top: var(--spacing-u10);
-  animation: rise 900ms var(--components-paper-motion-ease-out) 320ms both;
+  animation: rise var(--components-paper-motion-rise)
+    var(--components-paper-motion-ease-out)
+    var(--components-paper-motion-rise-delay3) both;
 }
 .login-btn {
   height: var(--spacing-u13);
@@ -187,7 +192,9 @@ body {
   );
   gap: var(--spacing-u7);
   margin-top: var(--spacing-u22);
-  animation: rise 900ms var(--components-paper-motion-ease-out) 440ms both;
+  animation: rise var(--components-paper-motion-rise)
+    var(--components-paper-motion-ease-out)
+    var(--components-paper-motion-rise-delay4) both;
 }
 .login-facts li {
   padding-top: var(--spacing-u4);

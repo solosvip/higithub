@@ -1,6 +1,8 @@
 import type { AuthenticatedUser } from "../../auth/index.ts";
 import {
   maxCollectionOneLineLength,
+  maxTechTagLength,
+  maxUsageTagLength,
   type Category,
   type Collection,
   type User,
@@ -156,8 +158,8 @@ export function homeData(input: HomePageInput) {
     archivedCount: input.archivedCount,
     limits: {
       oneLine: maxCollectionOneLineLength,
-      usageTag: 12,
-      techTag: 20,
+      usageTag: maxUsageTagLength,
+      techTag: maxTechTagLength,
     },
     coverUpload: { accept: coverUpload.accept, hint: coverUpload.hint },
     notice: input.notice ?? null,

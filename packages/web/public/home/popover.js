@@ -30,8 +30,14 @@ export function openPopover({
       return;
     }
     const rect = anchor.getBoundingClientRect();
-    el.style.top = `${Math.round(rect.bottom + 10)}px`;
-    el.style.right = `${Math.max(16, Math.round(document.documentElement.clientWidth - rect.right))}px`;
+    const token = (name) =>
+      Number.parseFloat(
+        window
+          .getComputedStyle(document.documentElement)
+          .getPropertyValue(`--components-paper-pop-${name}`)
+      ) || 0;
+    el.style.top = `${Math.round(rect.bottom + token("offset"))}px`;
+    el.style.right = `${Math.max(token("edge"), Math.round(document.documentElement.clientWidth - rect.right))}px`;
   }
   place();
   void el.offsetWidth;

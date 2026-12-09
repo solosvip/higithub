@@ -372,7 +372,13 @@ function update({ animate = true, scroll = false, stagger = 6 } = {}) {
   // 已经滚到墙里面了，条件一变就回到墙的开头（输入框还贴在顶上）
   if (scroll) {
     const wallTop =
-      stageEl.getBoundingClientRect().top + window.scrollY - (mobile ? 56 : 60);
+      stageEl.getBoundingClientRect().top +
+      window.scrollY -
+      tokenPx(
+        mobile
+          ? "--components-finder-field-stuck-narrow"
+          : "--components-finder-stuck-height"
+      );
     if (window.scrollY > wallTop) window.scrollTo(0, Math.max(0, wallTop));
   }
   wall.render(
@@ -510,8 +516,10 @@ function reveal(id) {
   if (!box) return;
   const top = wallEl.getBoundingClientRect().top + box.y;
   const bottom = top + box.h;
-  const headroom = 60 + 32;
-  const footroom = 84;
+  const headroom =
+    tokenPx("--components-finder-stuck-height") +
+    tokenPx("--components-wall-reveal-gap");
+  const footroom = tokenPx("--components-wall-reveal-foot");
   let delta = 0;
   if (top < headroom) delta = top - headroom;
   else if (bottom > window.innerHeight - footroom)

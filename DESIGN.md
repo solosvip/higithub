@@ -586,6 +586,37 @@ components:
     slow: 460ms
     easeOut: "cubic-bezier(0.22, 1, 0.36, 1)"
     easeInOut: "cubic-bezier(0.65, 0, 0.35, 1)"
+    # 单项动效：淡出、退场、菜单、换内容、图片淡入、分区标签、转圈、登录页升起和天空漂移
+    quick: 160ms
+    menu: 180ms
+    leave: 200ms
+    swap: 280ms
+    fade: 320ms
+    label: 420ms
+    spin: 800ms
+    rise: 900ms
+    riseDelay1: 110ms
+    riseDelay2: 220ms
+    riseDelay3: 320ms
+    riseDelay4: 440ms
+    drift: 90s
+    # 「减少动态效果」打开时所有动画、过渡压成这么短，等于立即完成
+    instant: 0.001ms
+  # 叠放层级：数大的盖住数小的
+  paper-layer:
+    below: 0
+    bars: 1
+    hover: 2
+    selected: 3
+    menu: 3
+    tip: 5
+    hints: 25
+    finder: 30
+    dock: 40
+    shade: 60
+    pop: 61
+    toast: 70
+    skip: 100
   paper-page:
     padWide: 48px
     padMid: 32px
@@ -627,6 +658,9 @@ components:
     markSize: 5px
   wall:
     top: 46px
+    # 键盘选中一块时，把它滚到输入框下面留这么多空、底部提示条上面留这么多空
+    revealGap: 32px
+    revealFoot: 84px
     headingSpace: 62px
     groupGap: 44px
     labelOffset: 24px
@@ -669,6 +703,9 @@ components:
     menuOffset: 150px
   paper-pop:
     width: 400px
+    # 宽屏小浮层离按钮多远、离窗口右边至少多远
+    offset: 10px
+    edge: 16px
     toastMax: 520px
   login:
     skyWidth: 1560px

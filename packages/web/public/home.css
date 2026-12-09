@@ -118,7 +118,7 @@
 .finder {
   position: sticky;
   top: 0;
-  z-index: 30;
+  z-index: var(--components-paper-layer-finder);
   padding: 0 var(--page-pad);
   transition:
     background var(--motion-base) ease,
@@ -226,7 +226,7 @@
   font-weight: 400;
   letter-spacing: 0;
   color: var(--colors-ink-3);
-  transition: opacity 320ms ease;
+  transition: opacity var(--components-paper-motion-fade) ease;
 }
 .ghost-eg.is-swapping {
   opacity: 0;
@@ -522,7 +522,7 @@
   position: absolute;
   inset: 0;
   /* 柱子压在选中的黄色底上面，不被它染色 */
-  z-index: 1;
+  z-index: var(--components-paper-layer-bars);
 }
 .tl-col {
   position: absolute;
@@ -613,7 +613,7 @@
   font-size: var(--typography-paper-size-xs);
   white-space: nowrap;
   pointer-events: none;
-  z-index: 5;
+  z-index: var(--components-paper-layer-tip);
 }
 .tl-tip b {
   font-weight: 600;
@@ -640,7 +640,7 @@
   position: fixed;
   left: 50%;
   bottom: var(--spacing-u5);
-  z-index: 25;
+  z-index: var(--components-paper-layer-hints);
   display: flex;
   align-items: center;
   gap: var(--spacing-u4);
@@ -844,14 +844,14 @@
 }
 .tile.is-leaving {
   pointer-events: none;
-  z-index: 0;
+  z-index: var(--components-paper-layer-below);
 }
 .tile.is-leaving .tile-in {
   opacity: 0;
   transform: scale(0.94);
   transition:
-    opacity 160ms ease,
-    transform 200ms ease;
+    opacity var(--components-paper-motion-quick) ease,
+    transform var(--components-paper-motion-leave) ease;
 }
 .tile.is-dim .tile-in {
   opacity: 0.2;
@@ -885,7 +885,7 @@
   height: 100%;
   object-fit: cover;
   opacity: 0;
-  transition: opacity 320ms ease;
+  transition: opacity var(--components-paper-motion-fade) ease;
 }
 .tile-img.is-loaded {
   opacity: 1;
@@ -1158,7 +1158,7 @@
 /* 悬停、选中 */
 @media (hover: hover) {
   .tile:hover {
-    z-index: 2;
+    z-index: var(--components-paper-layer-hover);
   }
   .tile:hover .tile-cover {
     transform: translate3d(0, calc(var(--spacing-u0-75) * -1), 0);
@@ -1173,7 +1173,7 @@
   }
 }
 .tile.is-selected {
-  z-index: 3;
+  z-index: var(--components-paper-layer-selected);
 }
 .tile.is-selected .tile-cover {
   outline: var(--spacing-u0-5) solid var(--colors-ink-1);
@@ -1203,7 +1203,8 @@
   color: var(--colors-ink-2);
 }
 .wall-labels.is-fresh .wall-label {
-  animation: label-in 420ms var(--components-paper-motion-ease-out) both;
+  animation: label-in var(--components-paper-motion-label)
+    var(--components-paper-motion-ease-out) both;
 }
 @keyframes label-in {
   from {
@@ -1353,7 +1354,7 @@ body.has-sheet {
   top: 0;
   right: 0;
   bottom: 0;
-  z-index: 40;
+  z-index: var(--components-paper-layer-dock);
   display: flex;
   flex-direction: column;
   width: var(--page-dock-width);
@@ -1429,7 +1430,8 @@ body.has-sheet {
   outline: none;
 }
 .insp-content.is-swap {
-  animation: insp-swap 280ms var(--components-paper-motion-ease-out);
+  animation: insp-swap var(--components-paper-motion-swap)
+    var(--components-paper-motion-ease-out);
 }
 @keyframes insp-swap {
   from {
@@ -1761,7 +1763,7 @@ body.has-sheet {
   position: absolute;
   right: var(--spacing-u6);
   bottom: var(--spacing-u19);
-  z-index: 3;
+  z-index: var(--components-paper-layer-menu);
   width: var(--components-inspector-menu-width);
   max-height: calc(100% - var(--components-inspector-menu-offset));
   overflow-y: auto;
@@ -1769,7 +1771,8 @@ body.has-sheet {
   border-radius: var(--rounded-paper-lg);
   background: var(--colors-paper-raised);
   box-shadow: var(--shadows-paper-pop);
-  animation: menu-in 180ms var(--components-paper-motion-ease-out);
+  animation: menu-in var(--components-paper-motion-menu)
+    var(--components-paper-motion-ease-out);
 }
 @keyframes menu-in {
   from {
@@ -1898,11 +1901,11 @@ body.has-sheet {
 .pop-shade {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  z-index: var(--components-paper-layer-shade);
 }
 .pop {
   position: fixed;
-  z-index: 61;
+  z-index: var(--components-paper-layer-pop);
   width: var(--components-paper-pop-width);
   max-height: calc(100vh - var(--spacing-u22));
   max-height: calc(100dvh - var(--spacing-u22));
@@ -1915,7 +1918,7 @@ body.has-sheet {
   transform: translate3d(0, calc(var(--spacing-u1-5) * -1), 0) scale(0.98);
   transform-origin: 100% 0;
   transition:
-    opacity 160ms ease,
+    opacity var(--components-paper-motion-quick) ease,
     transform var(--motion-base) var(--components-paper-motion-ease-out);
 }
 .pop.is-in {
@@ -2073,7 +2076,7 @@ body.has-sheet {
   position: fixed;
   left: 50%;
   bottom: var(--spacing-u19);
-  z-index: 70;
+  z-index: var(--components-paper-layer-toast);
   display: grid;
   justify-items: center;
   width: max-content;
