@@ -120,6 +120,7 @@ export function openImportQueue(databasePath: string): ImportQueue {
       repository_id INTEGER NOT NULL,
       full_name TEXT NOT NULL,
       canonical_url TEXT NOT NULL,
+      starred_at TEXT,
       status TEXT NOT NULL CHECK (status IN ('waiting', 'processing', 'succeeded', 'failed')),
       failure_stage TEXT CHECK (failure_stage IN ('github', 'ai', 'save')),
       error_message TEXT,
@@ -136,6 +137,13 @@ export function openImportQueue(databasePath: string): ImportQueue {
     if (!columns.some((column) => column.name === "user_id")) {
       database.exec(`ALTER TABLE ${table} ADD COLUMN user_id TEXT`);
     }
+  }
+  // 导入条目记下点星时间，入库时写进收藏；升级前排进来的条目留空，同步星标时再补
+  const itemColumns = database
+    .prepare("PRAGMA table_info(import_items)")
+    .all() as Array<{ name: string }>;
+  if (!itemColumns.some((column) => column.name === "starred_at")) {
+    database.exec("ALTER TABLE import_items ADD COLUMN starred_at TEXT");
   }
 
   const queue: ImportQueue = {
@@ -231,9 +239,9 @@ export function openImportQueue(databasePath: string): ImportQueue {
           );
         const insertItem = database.prepare(
           `INSERT INTO import_items (
-            task_id, repository_id, full_name, canonical_url, status,
-            failure_stage, error_message, retry_count, updated_at
-          ) VALUES (?, ?, ?, ?, 'waiting', NULL, NULL, 0, ?)`
+            task_id, repository_id, full_name, canonical_url, starred_at,
+            status, failure_stage, error_message, retry_count, updated_at
+          ) VALUES (?, ?, ?, ?, ?, 'waiting', NULL, NULL, 0, ?)`
         );
         for (const repository of repositories) {
           insertItem.run(
@@ -241,6 +249,8 @@ export function openImportQueue(databasePath: string): ImportQueue {
             repository.id,
             repository.fullName,
             repository.canonicalUrl,
+            // 升级前生成的导入预览里没有这一项
+            repository.starredAt ?? null,
             timestamp
           );
         }
@@ -467,8 +477,8 @@ function taskFromRow(
 ): ImportTask {
   const items = database
     .prepare(
-      `SELECT id, task_id, repository_id, full_name, canonical_url, status,
-              failure_stage, error_message, retry_count
+      `SELECT id, task_id, repository_id, full_name, canonical_url, starred_at,
+              status, failure_stage, error_message, retry_count
          FROM import_items WHERE task_id = ? ORDER BY id`
     )
     .all(row.id)
@@ -492,7 +502,8 @@ function getItem(database: DatabaseSync, id: number): ImportItem | null {
     .prepare(
       `SELECT import_items.id, import_items.task_id, import_tasks.user_id,
               import_items.repository_id, import_items.full_name,
-              import_items.canonical_url, import_items.status,
+              import_items.canonical_url, import_items.starred_at,
+              import_items.status,
               import_items.failure_stage, import_items.error_message,
               import_items.retry_count
          FROM import_items
@@ -511,6 +522,7 @@ function itemFromRow(row: unknown): ImportItem {
     repository_id: number;
     full_name: string;
     canonical_url: string;
+    starred_at: string | null;
     status: ImportItemStatus;
     failure_stage: ImportFailureStage | null;
     error_message: string | null;
@@ -524,6 +536,7 @@ function itemFromRow(row: unknown): ImportItem {
       id: item.repository_id,
       fullName: item.full_name,
       canonicalUrl: item.canonical_url,
+      starredAt: item.starred_at,
     },
     status: item.status,
     failureStage: item.failure_stage,

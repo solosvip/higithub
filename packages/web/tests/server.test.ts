@@ -63,6 +63,9 @@ const defaultStarredRepositories = () => [
   },
 ];
 let starredRepositories = defaultStarredRepositories();
+// 假星标列表里每个项目的点星时间：按编号算，每次都一样
+const fakeStarredAt = (id: number) =>
+  new Date(Date.UTC(2020, 0, 1) + (id % 2000) * 86_400_000).toISOString();
 // 记下网站向 GitHub 要了哪些项目的 README，好验证缓存
 const readmeRequests: string[] = [];
 // 项目自带封面：名字以 own-cover 开头的有，no-cover 开头的没有，broken-cover 开头的下载失败
@@ -184,7 +187,12 @@ const serverOptions: Parameters<typeof createWebServer>[0] = {
     },
     async listStarred() {
       return {
-        repositories: [...starredRepositories, ...extraStarredRepositories],
+        repositories: [...starredRepositories, ...extraStarredRepositories].map(
+          (repository) => ({
+            ...repository,
+            starredAt: fakeStarredAt(repository.id),
+          })
+        ),
         unavailableCount: 1,
       };
     },
@@ -220,6 +228,13 @@ const serverOptions: Parameters<typeof createWebServer>[0] = {
             ? `${coverCase} 的 README 简介第一段\n\n第二段`
             : null,
         };
+      }
+      if (url.includes("starred-time-")) {
+        const id = Number.parseInt(
+          url.split("starred-time-").at(-1) ?? "0",
+          10
+        );
+        return repositorySnapshot(id, `starred-time-${id}`, "Go");
       }
       if (url.includes("stop-tool-")) {
         const id = Number.parseInt(url.split("stop-tool-").at(-1) ?? "0", 10);
@@ -5250,4 +5265,139 @@ test("分类停用后在设置页显示重新启用入口，支持恢复普通�
     githubLogin = "owner";
     githubUserId = 42;
   }
+});
+
+interface ExportedCollection {
+  repository: { id: number; name: string };
+  source: "stars" | "manual";
+  status: "active" | "archived";
+  starredAt: string | null;
+}
+
+async function exportedCollections(
+  cookie: string
+): Promise<ExportedCollection[]> {
+  const exported = (await (
+    await fetch(serverUrl("/exports/data.json"), { headers: { cookie } })
+  ).json()) as { collections: ExportedCollection[] };
+  return exported.collections;
+}
+
+async function waitUntil(
+  check: () => Promise<boolean> | boolean,
+  message: string
+): Promise<void> {
+  const deadline = Date.now() + 5_000;
+  while (!(await check())) {
+    if (Date.now() > deadline) assert.fail(message);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+}
+
+test("同步星标时记下点星时间：新收进来的、已经收着的都和 GitHub 上一致，数据导出里看得到", async () => {
+  const sessionCookie = await login();
+  await ensureMainCollection(sessionCookie);
+  const newIds = [960, 961];
+  let collections: ExportedCollection[] = [];
+  extraStarredRepositories = newIds.map((id) => ({
+    id,
+    fullName: `example/starred-time-${id}`,
+    canonicalUrl: `https://github.com/example/starred-time-${id}`,
+  }));
+  try {
+    const previewId = requiredMatch(
+      await (
+        await fetch(serverUrl("/imports/preview"), {
+          method: "POST",
+          headers: { cookie: sessionCookie },
+        })
+      ).text(),
+      /name="previewId" value="([^"]+)"/u
+    );
+    await fetch(serverUrl("/imports/start"), {
+      method: "POST",
+      headers: {
+        cookie: sessionCookie,
+        "content-type": "application/x-www-form-urlencoded",
+      },
+      body: new URLSearchParams({ previewId }),
+      redirect: "manual",
+    });
+    await waitUntil(async () => {
+      collections = await exportedCollections(sessionCookie);
+      return newIds.every((id) =>
+        collections.some((item) => item.repository.id === id)
+      );
+    }, "星标导入没有完成");
+  } finally {
+    extraStarredRepositories = [];
+  }
+  const byId = (id: number) =>
+    collections.find((item) => item.repository.id === id);
+  for (const id of newIds) {
+    assert.equal(byId(id)?.source, "stars");
+    assert.equal(byId(id)?.starredAt, fakeStarredAt(id), `${id} 的点星时间`);
+  }
+  // openai-node 是早先手动贴链接收的，但它也在 GitHub 星标列表里：同步时补上真实的点星时间
+  assert.equal(byId(815_989_61)?.source, "manual");
+  assert.equal(byId(815_989_61)?.starredAt, fakeStarredAt(815_989_61));
+});
+
+test("老库升级后网站启动时补上点星时间：只读 GitHub 星标列表，不调用 AI，不新增、不归档收藏", async () => {
+  const ownerCookie = await login();
+  const [kept, gone, pasted] = seedCollections("owner", "starred-backfill", 3);
+  const before = await exportedCollections(ownerCookie);
+  const repositoryIdOf = (name: string | undefined) =>
+    before.find((item) => item.repository.name === name)?.repository.id ?? 0;
+  const keptId = repositoryIdOf(kept);
+  const goneId = repositoryIdOf(gone);
+  const pastedId = repositoryIdOf(pasted);
+  // 退回升级前的样子：从 Stars 来、还没有点星时间，也没补过
+  const raw = new DatabaseSync(databasePath);
+  raw
+    .prepare(
+      "UPDATE collections SET source = 'stars', starred_at = NULL WHERE github_repository_id IN (?, ?)"
+    )
+    .run(keptId, goneId);
+  raw.exec(
+    "DELETE FROM app_metadata WHERE key LIKE 'starred_times_recorded:%'"
+  );
+  raw.close();
+  // 星标列表里有 kept（Stars 来的）和 pasted（手动收的，后来也点了星）；gone 已在 GitHub 上取消
+  extraStarredRepositories = [kept, pasted].map((name) => ({
+    id: repositoryIdOf(name),
+    fullName: `example/${name}`,
+    canonicalUrl: `https://github.com/example/${name}`,
+  }));
+  const aiCallsBefore = organizationNumber;
+  const upgraded = await exportedCollections(ownerCookie);
+
+  const restarted = createWebServer(serverOptions);
+  await new Promise<void>((resolve) =>
+    restarted.listen(0, "127.0.0.1", resolve)
+  );
+  let after: ExportedCollection[] = [];
+  try {
+    await waitUntil(async () => {
+      after = await exportedCollections(ownerCookie);
+      return (
+        after.find((item) => item.repository.id === keptId)?.starredAt !== null
+      );
+    }, "启动后没有补上点星时间");
+  } finally {
+    extraStarredRepositories = [];
+    await new Promise<void>((resolve, reject) =>
+      restarted.close((error) => (error ? reject(error) : resolve()))
+    );
+  }
+  const byId = (id: number) => after.find((item) => item.repository.id === id);
+  assert.equal(byId(keptId)?.starredAt, fakeStarredAt(keptId));
+  assert.equal(byId(pastedId)?.starredAt, fakeStarredAt(pastedId));
+  assert.equal(byId(goneId)?.starredAt, null, "不在星标列表里的留空");
+  assert.equal(byId(goneId)?.status, "active", "补点星时间不归档任何收藏");
+  assert.equal(organizationNumber, aiCallsBefore, "补齐过程没有调用 AI");
+  // 除了点星时间，每条收藏的导出数据和升级时一模一样，也没有多出或少掉收藏
+  const withoutStarredAt = (items: ExportedCollection[]) =>
+    items.map(({ starredAt: _ignored, ...rest }) => rest);
+  assert.deepEqual(withoutStarredAt(after), withoutStarredAt(upgraded));
 });

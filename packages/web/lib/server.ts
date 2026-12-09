@@ -99,6 +99,7 @@ import {
 } from "./library-search.ts";
 import { renderTagFilter, renderTagFilterList } from "./library-tags.ts";
 import { createReadmeCache, type ReadmeCache } from "./readme-cache.ts";
+import { createStarredTimesBackfill } from "./starred-times.ts";
 
 export interface WebServerOptions {
   databasePath: string;
@@ -237,7 +238,15 @@ export function createWebServer(options: WebServerOptions): Server {
   let importWork: Promise<void> | null = null;
   let storesClosed = false;
   const closeStoresWhenIdle = (): void => {
-    if (!stopped || importWork || coverWorker.running || storesClosed) return;
+    if (
+      !stopped ||
+      importWork ||
+      coverWorker.running ||
+      starredTimes.running ||
+      storesClosed
+    ) {
+      return;
+    }
     storesClosed = true;
     authentication.close();
     store.close();
@@ -274,6 +283,29 @@ export function createWebServer(options: WebServerOptions): Server {
     () => closeStoresWhenIdle()
   );
   const runCoverWorker = (): void => coverWorker.kick();
+  // 升级前收的老收藏补点星时间：只读 GitHub 星标列表，不调用 AI
+  const starredTimes = createStarredTimesBackfill(
+    {
+      repositories: options.repositories,
+      ownerOf: (userId) => {
+        const account = store.getUser(userId);
+        if (!account) return null;
+        const session = account.githubId
+          ? authentication.getServiceUser(account.githubId)
+          : null;
+        return {
+          catalog: store.forUser(userId),
+          accessToken: session?.accessToken ?? null,
+        };
+      },
+      shouldStop: () => stopped,
+    },
+    () => closeStoresWhenIdle()
+  );
+  const backfillStarredTimes = (userId?: string): void =>
+    starredTimes.kick(
+      userId ? [userId] : store.listUsers().map((account) => account.id)
+    );
   // 收藏入库后给它排封面任务，马上开始找；重新整理的老收藏已经查过，不会再排
   const queueCover = (collectionId: number, userId: string): void => {
     covers.queueTasks([{ collectionId, userId }]);
@@ -316,6 +348,7 @@ export function createWebServer(options: WebServerOptions): Server {
       runImportWorker,
       queueCover,
       queueMissingCovers,
+      backfillStarredTimes,
       runCoverWorker,
       previews,
       readmes,
@@ -341,6 +374,8 @@ export function createWebServer(options: WebServerOptions): Server {
     runImportWorker();
     // 还没有封面的收藏（比如封面功能上线前收的）在启动时补上
     queueMissingCovers();
+    // 升级前收的老收藏没有点星时间，有 GitHub 授权的人在启动时补上
+    backfillStarredTimes();
     void backupManager.runDailyBackup();
   });
   server.once("close", () => {
@@ -360,6 +395,8 @@ interface Services {
   runImportWorker: () => void;
   queueCover: (collectionId: number, userId: string) => void;
   queueMissingCovers: (userId?: string) => void;
+  /** 给这个人（不传就是所有人）补老收藏的点星时间 */
+  backfillStarredTimes: (userId?: string) => void;
   runCoverWorker: () => void;
   previews: PreviewCoordinator;
   readmes: ReadmeCache;
@@ -381,6 +418,7 @@ async function handleRequest(
     runImportWorker,
     queueCover,
     queueMissingCovers,
+    backfillStarredTimes,
     runCoverWorker,
     previews,
     readmes,
@@ -502,7 +540,11 @@ async function handleRequest(
       const account = store
         .listUsers()
         .find((candidate) => candidate.githubId === result.user.id);
-      if (account) queueMissingCovers(account.id);
+      if (account) {
+        queueMissingCovers(account.id);
+        // 启动时因为登录过期没补成点星时间的，现在补上
+        backfillStarredTimes(account.id);
+      }
       response.writeHead(303, {
         location: "/",
         "set-cookie": result.sessionCookie,
@@ -813,6 +855,8 @@ async function handleRequest(
       const archived = catalog().archiveUnstarred(
         starred.repositories.map((repository) => repository.id)
       );
+      // 已经收着的顺带记下（或更新成）GitHub 上的点星时间；新的在导入入库时记
+      catalog().recordStarredTimes(starred.repositories);
       const existingIds = new Set(
         [
           ...catalog().searchCollections({ status: "active", sort: "recent" }),
@@ -1895,6 +1939,7 @@ async function processImportQueue(
         usageTags: organization.usageTags,
         techTags: organization.techTags,
         source: "stars",
+        starredAt: item.repository.starredAt ?? null,
       });
       queue.markSucceeded(item.id);
     } catch (error) {
