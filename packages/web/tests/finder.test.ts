@@ -177,6 +177,22 @@ test("时间说法：上个月、去年冬天、2024年12月，认出来后从�
   );
 });
 
+test("时间说法后面跟个「的」：只按时间筛，「的」不当搜索词、不划荧光笔", () => {
+  const searchFor = createSearcher(library().items);
+  for (const text of ["上个月的", "去年冬天的", "去年12月的", "3月份的"]) {
+    const { range, rest } = parseTimeCue(text, today);
+    assert.ok(range, `「${text}」应该认出时间`);
+    assert.deepEqual(parseTerms(rest), [], `「${text}」剩下的不该有搜索词`);
+    assert.equal(searchFor(rest), null, `「${text}」不该按文字筛`);
+  }
+  assert.deepEqual(parseTerms("的"), [], "单打一个虚字不搜");
+  assert.deepEqual(
+    parseTerms("图"),
+    [{ type: "cjk", text: "图" }],
+    "单打一个实字照样能搜"
+  );
+});
+
 test("时间轴上拖出来的范围：从哪个月到哪个月，反着拖也一样", () => {
   const a = rangeFromMonths(2026 * 12 + 2, 2026 * 12 + 4);
   const b = rangeFromMonths(2026 * 12 + 4, 2026 * 12 + 2);

@@ -121,10 +121,10 @@ export function parseTerms(text) {
       }
     }
   }
-  // 整句话只有一个字（比如「图」）时也让它能搜
+  // 整句话只有一个字（比如「图」）时也让它能搜；虚字不算（「上个月的」拿掉时间后只剩「的」）
   if (!terms.length) {
     const only = norm(text).replace(new RegExp(SPLIT.source, "g"), "");
-    if (only.length === 1 && isCjk(only))
+    if (only.length === 1 && isCjk(only) && !TAIL.has(only) && !HEAD.has(only))
       terms.push({ type: "cjk", text: only });
   }
   return terms;
