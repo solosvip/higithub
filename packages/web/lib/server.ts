@@ -704,6 +704,8 @@ async function handleRequest(
         status: "archived",
         sort: "recent",
       }).length,
+      registrationOpen: store.isRegistrationOpen(),
+      friendCount: Math.max(0, store.listUsers().length - 1),
       covers: covers.current(collections.map((item) => item.id)),
       assetVersion,
       notice,

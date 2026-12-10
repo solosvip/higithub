@@ -2007,9 +2007,69 @@ body.has-sheet {
   padding-top: var(--spacing-u2-5);
   border-top: var(--spacing-u0-25) solid var(--colors-line-1);
 }
+.set-row {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-u4);
+  padding: var(--spacing-u2) 0;
+}
 .set-text {
   flex: 1;
   min-width: 0;
+}
+.set-text p {
+  font-size: var(--typography-paper-size-base);
+  font-weight: 500;
+  line-height: var(--spacing-u5);
+  color: var(--colors-ink-1);
+}
+/* 开关本身矮，点的范围往上下撑开一些 */
+.switch::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--spacing-u2-5) * -1) calc(var(--spacing-u0-5) * -1);
+}
+.acct-aside {
+  padding: var(--spacing-u1) 0 var(--spacing-u0-5);
+  font-size: var(--typography-paper-size-sm);
+  line-height: var(--spacing-u4-5);
+  color: var(--colors-ink-3);
+}
+.acct-capture-label {
+  display: block;
+  margin-bottom: var(--spacing-u2);
+  font-size: var(--typography-paper-size-sm);
+  line-height: var(--spacing-u4-5);
+  color: var(--colors-ink-3);
+}
+.acct-capture-row {
+  display: flex;
+  gap: var(--spacing-u2);
+}
+.acct-capture-input {
+  flex: 1;
+  min-width: 0;
+  height: var(--spacing-u10);
+  padding: 0 var(--spacing-u3);
+  border: 0;
+  border-radius: var(--rounded-paper-md);
+  background: var(--colors-paper-raised);
+  box-shadow: var(--shadows-paper-ring);
+  color: var(--colors-ink-1);
+  font: 400 var(--typography-paper-size-sm) / 1
+    var(--typography-paper-family-mono);
+}
+.acct-capture-input::placeholder {
+  color: var(--colors-ink-3);
+  opacity: 1;
+}
+.acct-capture-input:focus-visible {
+  outline: none;
+  box-shadow: var(--shadows-paper-ring-hover);
+}
+.acct-capture-row .btn {
+  flex: none;
+  height: var(--spacing-u10);
 }
 .set-text small {
   display: block;

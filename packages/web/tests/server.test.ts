@@ -1379,6 +1379,9 @@ interface HomeTestData {
   }>;
   items: HomeTestItem[];
   archivedCount: number;
+  share: boolean;
+  join: boolean | null;
+  friends: number | null;
   notice: string | null;
 }
 
@@ -4926,4 +4929,30 @@ test("删掉归档的收藏：只能删已归档、在 GitHub 上已经不是星
     "导出里也没有了"
   );
   assert.equal((await remove(id)).status, 404, "删过的再删说找不到");
+});
+
+test("首页头像菜单：两个开关的状态跟着设置走；「允许新朋友加入」和朋友人数只给管理员", async () => {
+  const ownerCookie = await login();
+  const before = await homeData(ownerCookie);
+  assert.equal(typeof before.share, "boolean");
+  assert.equal(typeof before.join, "boolean", "管理员看得到加入开关");
+  assert.equal(typeof before.friends, "number");
+  const flipped = await settingsPost(ownerCookie, "/settings/sharing", [
+    ["shared", before.share ? "0" : "1"],
+  ]);
+  assert.equal(flipped.status, 200, "菜单里拨开关拿到的是 JSON，不跳页");
+  assert.equal((await homeData(ownerCookie)).share, !before.share);
+  await settingsPost(ownerCookie, "/settings/sharing", [
+    ["shared", before.share ? "1" : "0"],
+  ]);
+
+  const friendCookie = await loginAs("menu-friend", 331);
+  const friend = await homeData(friendCookie);
+  assert.equal(friend.viewer.isOwner, false);
+  assert.equal(friend.join, null, "不是管理员的看不到加入开关");
+  assert.equal(friend.friends, null);
+  const refused = await settingsPost(friendCookie, "/settings/registration", [
+    ["open", "1"],
+  ]);
+  assert.equal(refused.status, 403);
 });

@@ -137,6 +137,9 @@ export interface HomePageInput {
   /** 本人在用的收藏（已归档的不上墙，只给个数） */
   collections: Collection[];
   archivedCount: number;
+  /** 头像菜单里的两个开关：允许新朋友加入（只有管理员看得到）、已经加入了几位 */
+  registrationOpen: boolean;
+  friendCount: number;
   covers: Map<number, CoverInfo>;
   assetVersion: string;
   /** 刚才的操作没办成时，一进页面就告诉他为什么 */
@@ -156,6 +159,9 @@ export function homeData(input: HomePageInput) {
       homeItem(collection, input.covers.get(collection.id))
     ),
     archivedCount: input.archivedCount,
+    share: input.account.sharesCollections,
+    join: input.account.isOwner ? input.registrationOpen : null,
+    friends: input.account.isOwner ? input.friendCount : null,
     limits: {
       oneLine: maxCollectionOneLineLength,
       usageTag: maxUsageTagLength,

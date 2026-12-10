@@ -61,4 +61,9 @@ export const api = {
   regenerateCover: (id) => send(`/collections/${id}/cover/regenerate`),
   removeUploadedCover: (id) => send(`/collections/${id}/cover/remove`),
   useOriginalCover: (id) => send(`/collections/${id}/cover/use-original`),
+  /** 头像菜单里的开关：收藏对朋友公开、允许新朋友加入（只有管理员能拨） */
+  share: (on) =>
+    send("/settings/sharing", { body: form([["shared", on ? "1" : "0"]]) }),
+  join: (on) =>
+    send("/settings/registration", { body: form([["open", on ? "1" : "0"]]) }),
 };
