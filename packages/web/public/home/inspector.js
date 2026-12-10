@@ -8,6 +8,7 @@ import { ago, dateLabel, previewTags, starsLabel } from "./data.js";
 import { categoryIcon, icon } from "./icons.js";
 import { api } from "./api.js";
 import { toast } from "./toast.js";
+import { isEnter } from "./keys.js";
 
 const COVER_POLL_MS = 4000;
 
@@ -376,11 +377,7 @@ export function createInspector(
     saveEdit(form);
   });
   root.addEventListener("keydown", (event) => {
-    if (
-      event.key === "Enter" &&
-      event.target.matches(".edit-add input") &&
-      !event.isComposing
-    ) {
+    if (isEnter(event) && event.target.matches(".edit-add input")) {
       event.preventDefault();
       addTag(event.target.closest("fieldset"));
     }
