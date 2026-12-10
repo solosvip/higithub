@@ -521,6 +521,32 @@ test("贴没收藏过的链接：确认以前不入库", async () => {
   assert.equal((await home()).items.length, before);
 });
 
+test("从「已归档」里恢复过的，下次看星标不再归档；重新点星又取消才归档", async () => {
+  const entry = stars.find((item) => item.name === "newest-tool");
+  assert.ok(entry);
+  const without = () => stars.filter((item) => item.name !== "newest-tool");
+  const archived = async () => names((await home()).archived);
+
+  stars = without();
+  await look();
+  assert.ok((await archived()).includes("newest-tool"));
+  const { id } = (await home()).archived.find(
+    (item: Json) => item.name === "newest-tool"
+  );
+  await post(`/collections/${id}/restore`);
+
+  await look();
+  await look();
+  assert.ok(names((await home()).items).includes("newest-tool"));
+  assert.ok(!(await archived()).includes("newest-tool"));
+
+  stars = [entry, ...stars];
+  await look();
+  stars = without();
+  await look();
+  assert.ok((await archived()).includes("newest-tool"), "照旧自动归档");
+});
+
 test("输入框里认网址：仓库认出项目，别的网址说收不进来，普通词照常搜", () => {
   const repo = {
     kind: "repo",

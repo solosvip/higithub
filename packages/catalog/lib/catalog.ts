@@ -239,6 +239,7 @@ export interface Catalog {
   /**
    * 同步 Stars 用：来自 Stars 的活跃收藏里，不在当前星标列表里的自动归档，返回被归档的那些。
    * 手动收藏一概不动；重新加星也不会自动恢复——归档列表随时可以手动恢复。
+   * 手动恢复过的也不动，直到它重新出现在星标列表里（那以后再取消星标照旧归档）。
    */
   archiveUnstarred(starredRepositoryIds: number[]): Collection[];
   /**
@@ -390,6 +391,7 @@ const schemaSql = `
     collected_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     starred_at TEXT,
+    keep_unstarred INTEGER NOT NULL DEFAULT 0,
     UNIQUE (user_id, github_repository_id),
     FOREIGN KEY (user_id, category_id) REFERENCES categories(user_id, id)
   ) STRICT;
@@ -456,6 +458,7 @@ export function openCatalog(
   ensureCategoryAppearance(database);
   ensureCategoryNote(database);
   ensureCollectionStarredAt(database);
+  ensureCollectionKeepUnstarred(database);
   database.exec(usageTagSchemaSql);
   if (needsUsageTagMigration(database)) {
     if (
@@ -1187,16 +1190,28 @@ function createUserCatalog(database: DatabaseSync, userId: string): Catalog {
     setCollectionStatus(id, status) {
       const result = database
         .prepare(
-          "UPDATE collections SET status = ?, updated_at = ? WHERE id = ? AND user_id = ?"
+          // 右边读到的都是改之前的值：只有「归档 → 在用」这一下记为恢复过
+          `UPDATE collections
+              SET keep_unstarred = CASE WHEN ?1 = 'active' AND status = 'archived' THEN 1 ELSE keep_unstarred END,
+                  status = ?1, updated_at = ?2
+            WHERE id = ?3 AND user_id = ?4`
         )
         .run(status, new Date().toISOString(), id, userId);
       if (result.changes !== 1) throw new Error("收藏不存在");
     },
     archiveUnstarred(starredRepositoryIds) {
       const starred = new Set(starredRepositoryIds);
+      // 又点上星了：当初「恢复」留下的那一笔到此为止
+      database
+        .prepare(
+          `UPDATE collections SET keep_unstarred = 0
+            WHERE user_id = ? AND keep_unstarred = 1
+              AND github_repository_id IN (SELECT value FROM json_each(?))`
+        )
+        .run(userId, JSON.stringify(starredRepositoryIds));
       const rows = database
         .prepare(
-          `${collectionSelect} WHERE collections.user_id = ? AND collections.status = 'active' AND collections.source = 'stars' ORDER BY collections.id`
+          `${collectionSelect} WHERE collections.user_id = ? AND collections.status = 'active' AND collections.source = 'stars' AND collections.keep_unstarred = 0 ORDER BY collections.id`
         )
         .all(userId) as unknown as CollectionRow[];
       const unstarred = rows
@@ -1488,6 +1503,18 @@ function ensureCollectionStarredAt(database: DatabaseSync): void {
     .all() as Array<{ name: string }>;
   if (!columns.some((column) => column.name === "starred_at")) {
     database.exec("ALTER TABLE collections ADD COLUMN starred_at TEXT");
+  }
+}
+
+// 从「已归档」里恢复过的记一笔，自动归档绕开它。只加列不升版本号：旧版不看这一列
+function ensureCollectionKeepUnstarred(database: DatabaseSync): void {
+  const columns = database
+    .prepare("PRAGMA table_info(collections)")
+    .all() as Array<{ name: string }>;
+  if (!columns.some((column) => column.name === "keep_unstarred")) {
+    database.exec(
+      "ALTER TABLE collections ADD COLUMN keep_unstarred INTEGER NOT NULL DEFAULT 0"
+    );
   }
 }
 
