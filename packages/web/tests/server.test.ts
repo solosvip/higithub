@@ -1355,6 +1355,7 @@ async function ensureMainCollection(sessionCookie: string): Promise<void> {
 /** 首页嵌在页面里的收藏数据（浏览器里的找、筛、预览都靠它） */
 interface HomeTestItem {
   id: number;
+  rid: number;
   owner: string;
   name: string;
   url: string;
@@ -2601,7 +2602,8 @@ test("好朋友的收藏和归档也用同一种卡片，各自原来的按钮�
   );
   assert.doesNotMatch(friendCard, /data-collection-id/u, "别人的收藏不能拖");
 
-  const collectionId = (await homeItem(ownerCookie, "archive-card-tool-1"))?.id;
+  const onWall = await homeItem(ownerCookie, "archive-card-tool-1");
+  const collectionId = onWall?.id;
   assert.ok(collectionId);
   const archived = await fetch(
     serverUrl(`/collections/${collectionId}/archive`),
@@ -2619,6 +2621,15 @@ test("好朋友的收藏和归档也用同一种卡片，各自原来的按钮�
   assert.ok(archivedItem, "归档的收藏出现在设置的「已归档」里");
   assert.equal(archivedItem.owner, "example");
   assert.ok(archivedItem.one, "一句话照样带上");
+  assert.equal(
+    archivedItem.rid,
+    onWall.rid,
+    "已归档按同一个仓库编号画星图，和首页是同一张"
+  );
+  const settingsHtml = await (
+    await fetch(serverUrl("/settings"), { headers: { cookie: ownerCookie } })
+  ).text();
+  assert.match(settingsHtml, /\/assets\/constellation\.css/u);
 });
 
 /** 结果网格里卡片的收藏编号，按页面上的先后顺序 */

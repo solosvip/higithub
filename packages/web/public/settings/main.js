@@ -6,6 +6,7 @@ import { createEditor } from "./editor.js";
 import { mountTopbar, HOME } from "./topbar.js";
 import { icon } from "./icons.js";
 import { closeLayers, toast } from "./kit.js";
+import { watchBrokenCovers } from "../home/cover.js";
 import overview from "./sections/overview.js";
 import categories from "./sections/categories.js";
 import tags from "./sections/tags.js";
@@ -177,6 +178,7 @@ function go(id) {
 
 paintHead();
 buildNav();
+watchBrokenCovers();
 
 const params = new URLSearchParams(window.location.search);
 const fromOpen = { cat: "categories", tag: "tags", if: "interfaces" }[

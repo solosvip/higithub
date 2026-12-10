@@ -69,11 +69,6 @@ export function categoryIcon(name, cls = "icon") {
   return glyph(name).replace('class="icon"', `class="${cls}"`);
 }
 
-/** 只要分类图标的线条（星图封面里自己摆位置用） */
-export function categoryShape(name) {
-  return glyph(name).replace(/^<svg[^>]*>|<\/svg>$/gu, "");
-}
-
 /** 分类色板和图标集：名字给人看，编号存进数据 */
 export const categoryColorNames = () =>
   Object.fromEntries(

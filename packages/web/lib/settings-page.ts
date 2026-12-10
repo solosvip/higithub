@@ -219,6 +219,8 @@ export function settingsData(input: SettingsPageInput) {
     backup: backupData(input.latestBackup),
     archived: input.archived.map((collection) => ({
       ...project(collection, input.covers),
+      // GitHub 上的仓库编号：星图按它画，和首页是同一张
+      rid: collection.repository.id,
       cat: collection.category.id,
       at: collection.starredAt ?? collection.collectedAt,
       atKind: collection.starredAt ? "star" : "collect",
@@ -244,7 +246,7 @@ export function renderSettingsPage(
 ): string {
   return paperDocument({
     title: "设置 · HiGitHub",
-    styles: ["settings"],
+    styles: ["settings", "constellation"],
     script: "settings/main",
     assetVersion,
     bodyClass: "is-booting",

@@ -6,9 +6,9 @@
 // 所以确认框里换成一句说明和「去 GitHub 取消星标」，取消后同步一次，它就变成「已取消星标」，可以删了。
 // 哪些还是星标，打开这一块时去 GitHub 问一次；问不到时照常显示，删的时候服务器会再核对。
 
-import { icon } from "../icons.js";
+import { icon, categoryIcon } from "../icons.js";
 import { escapeHtml, toast, dayLabel, openPopover, phone } from "../kit.js";
-import { constellation } from "../constellation.js";
+import { coverHtml } from "../../home/cover.js";
 import { state, store, send } from "../store.js";
 
 // 问过一次就记着，这一页里换块再回来不再问
@@ -45,12 +45,11 @@ export default {
 
     function tile(project) {
       const cat = catOf(project.cat);
-      const cover = project.cover
-        ? `<img src="${escapeHtml(project.cover)}" alt="" loading="lazy" decoding="async">`
-        : constellation(project, {
-            tone: `var(--colors-category-${cat.color})`,
-            icon: cat.icon,
-          });
+      // 和首页的墙同一份封面画法，同一个项目在两处是同一张星图
+      const cover = coverHtml({
+        ...project,
+        category: { color: cat.color, svg: categoryIcon(cat.icon) },
+      });
       return `<li class="arc" data-id="${project.id}">
   <span class="arc-cover">${cover}</span>
   <p class="arc-name">${escapeHtml(project.name)}</p>

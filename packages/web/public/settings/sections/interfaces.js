@@ -21,7 +21,7 @@ const kinds = [
     name: "生图",
     purpose: "点「重新生成封面」时用：让 AI 画一张 2:1 的封面",
     modelHint: "填服务商支持 2:1 的生图模型",
-    idle: "还没填。不填也能用：封面取项目自带的图、README 里的图，都没有就用色块。",
+    idle: "还没填。不填也能用：封面取项目自带的图、README 或仓库里的图，都没有就画一张星图。",
     path: "/settings/data/cover",
   },
   {
