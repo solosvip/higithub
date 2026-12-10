@@ -173,7 +173,13 @@
 .pop--sync .pop-aside {
   text-wrap: pretty;
 }
+.pop-name {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
 .pop-aside a {
+  white-space: nowrap;
   color: var(--colors-ink-1);
   text-decoration: underline;
   text-underline-offset: var(--spacing-u0-75);

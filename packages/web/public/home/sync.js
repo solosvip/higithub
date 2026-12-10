@@ -42,6 +42,7 @@ export function createSync({
   let timer = 0;
   let closePopover = null;
   let openKind = "";
+  let closeNotice = null;
   const known = new Set(rids);
   /** 封面还在找的先不记下，下次接着要 */
   const remember = (entries) => {
@@ -138,15 +139,18 @@ export function createSync({
     const [owner = "", name = ""] = full.split("/");
     return `<span class="pop-repo"><i>${escapeHtml(owner)}/</i>${escapeHtml(name)}</span>`;
   };
-  const archivedHtml = () =>
-    archived.length
-      ? `<p class="pop-aside">取消了星标的 ${archived.length} 个已经自动归档：${archived
-          .slice(0, 5)
-          .map((item) => escapeHtml(item.full))
-          .join(
-            "、"
-          )}${archived.length > 5 ? " 等" : ""}。<a href="/settings#/archive">去已归档看看</a></p>`
-      : "";
+  // 每个仓库名连着后面的标点是一整块，换行时整块挪，不从名字中间折开
+  const archivedHtml = () => {
+    if (!archived.length) return "";
+    const names = archived.slice(0, 5).map((item) => escapeHtml(item.full));
+    const end = `${archived.length > 5 ? " 等" : ""}。`;
+    return `<p class="pop-aside">取消了星标的 ${archived.length} 个已经自动归档：${names
+      .map(
+        (name, index) =>
+          `<span class="pop-name">${name}${index < names.length - 1 ? "、" : end}</span>`
+      )
+      .join("")}<a href="/settings#/archive">去已归档看看</a></p>`;
+  };
   const unavailableHtml = () =>
     unavailable
       ? `<p class="pop-aside">另有 ${unavailable} 个星标的仓库是私有的或已经从 GitHub 上消失，带不回来。</p>`
@@ -213,6 +217,8 @@ export function createSync({
     const content = popovers[kind]?.();
     if (!content) return;
     openKind = kind;
+    // 手机上浮层贴底，归档那条气泡会盖住它的按钮
+    closeNotice?.();
     closePopover = openPopover({
       anchor: button,
       className: `pop pop--sync pop--${kind}`,
@@ -307,11 +313,14 @@ export function createSync({
         const removed = onArchived(archived);
         // 提示自己正写着「归档了」时不再弹第二遍
         if (removed && (quiet() || kindNow().kind !== "archived"))
-          toast(`GitHub 上取消了星标的 ${removed} 个，已经自动归档`, {
-            action: "去看看",
-            onAction: () => window.location.assign("/settings#/archive"),
-            hold: 6000,
-          });
+          closeNotice = toast(
+            `GitHub 上取消了星标的 ${removed} 个，已经自动归档`,
+            {
+              action: "去看看",
+              onAction: () => window.location.assign("/settings#/archive"),
+              hold: 6000,
+            }
+          );
       }
       if (force && !news.length) toast("已经是最新");
     } catch (error) {
