@@ -10,8 +10,8 @@ export function createTimeline(
   root,
   { firstMonth, lastMonth, sizes, onSelect, onPreview }
 ) {
-  const count = lastMonth - firstMonth + 1;
-  root.innerHTML = `<div class="tl-plot" role="slider" tabindex="0" aria-label="按点星时间筛选" aria-valuemin="0" aria-valuemax="${count - 1}"><div class="tl-cols"></div><div class="tl-sel" hidden></div><div class="tl-tip" hidden></div></div><div class="tl-axis" aria-hidden="true"></div>`;
+  let count = lastMonth - firstMonth + 1;
+  root.innerHTML = `<div class="tl-plot" role="slider" tabindex="0" aria-label="按点星时间筛选" aria-valuemin="0"><div class="tl-cols"></div><div class="tl-sel" hidden></div><div class="tl-tip" hidden></div></div><div class="tl-axis" aria-hidden="true"></div>`;
   const plot = root.querySelector(".tl-plot");
   const colsEl = root.querySelector(".tl-cols");
   const sel = root.querySelector(".tl-sel");
@@ -19,13 +19,19 @@ export function createTimeline(
   const axis = root.querySelector(".tl-axis");
 
   const cols = [];
-  for (let i = 0; i < count; i += 1) {
-    const col = document.createElement("div");
-    col.className = "tl-col";
-    col.innerHTML =
-      '<i class="tl-bar tl-bar--all"></i><i class="tl-bar tl-bar--hit"></i>';
-    colsEl.append(col);
-    cols.push({ el: col, all: col.firstChild, hit: col.lastChild });
+  /** 一个月一根柱子；带回来更早的星标时月份会变多 */
+  function build() {
+    count = lastMonth - firstMonth + 1;
+    plot.setAttribute("aria-valuemax", String(count - 1));
+    while (cols.length < count) {
+      const col = document.createElement("div");
+      col.className = "tl-col";
+      col.innerHTML =
+        '<i class="tl-bar tl-bar--all"></i><i class="tl-bar tl-bar--hit"></i>';
+      colsEl.append(col);
+      cols.push({ el: col, all: col.firstChild, hit: col.lastChild });
+    }
+    while (cols.length > count) cols.pop().el.remove();
   }
 
   // 每根柱子的左边位置和宽度。第一根贴齐左边、最后一根贴齐右边，和墙、输入框的两边对齐；
@@ -214,8 +220,17 @@ export function createTimeline(
     else onSelect([clamp(current[0] + step), clamp(current[0] + step)]);
   });
 
+  build();
   measure();
   return {
+    setRange(first, last) {
+      if (first === firstMonth && last === lastMonth) return;
+      firstMonth = first;
+      lastMonth = last;
+      build();
+      measure();
+      paint();
+    },
     update(next) {
       data = { ...data, ...next };
       paint();

@@ -99,6 +99,16 @@ export interface StarredRepository {
   canonicalUrl: string;
   /** 在 GitHub 上点星的时间（ISO 字符串）；GitHub 没给时是 null */
   starredAt: string | null;
+  /** 星标列表里顺带给的简况：还没整理好的时候先拿它摆在墙上 */
+  about?: StarredAbout;
+}
+
+export interface StarredAbout {
+  description: string | null;
+  language: string | null;
+  license: string | null;
+  stars: number;
+  avatarUrl: string | null;
 }
 
 export interface StarredRepositories {
@@ -247,6 +257,7 @@ export function createGitHubRepositoryReader(input?: {
                 fullName: repository.full_name,
                 canonicalUrl: repository.html_url,
                 starredAt,
+                ...starredAbout(repository),
               });
             } else {
               unavailableCount += 1;
@@ -632,6 +643,31 @@ function readNextLink(linkHeader: string | null): string | null {
  * 星标列表的一项：带点星时间的格式是 { starred_at, repo }；万一 GitHub 回的是不带时间的
  * 普通格式（仓库本身），照样认出仓库，点星时间记成 null。
  */
+/** 简况里哪一项 GitHub 没给就当没有；一项都没给就不带这一栏 */
+function starredAbout(repository: Record<string, unknown>): {
+  about?: StarredAbout;
+} {
+  const text = (value: unknown): string | null =>
+    typeof value === "string" && value ? value : null;
+  const field = (value: unknown, key: string): unknown =>
+    value && typeof value === "object"
+      ? (value as Record<string, unknown>)[key]
+      : null;
+  const spdx = text(field(repository.license, "spdx_id"));
+  const about: StarredAbout = {
+    description: text(repository.description),
+    language: text(repository.language),
+    // GitHub 认不出的许可证写作 NOASSERTION，那不是给人看的名字
+    license: spdx === "NOASSERTION" ? null : spdx,
+    stars:
+      typeof repository.stargazers_count === "number"
+        ? repository.stargazers_count
+        : 0,
+    avatarUrl: text(field(repository.owner, "avatar_url")),
+  };
+  return Object.values(about).some(Boolean) ? { about } : {};
+}
+
 function unwrapStarredItem(item: Record<string, unknown>): {
   repository: Record<string, unknown>;
   starredAt: string | null;

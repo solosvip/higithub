@@ -9,9 +9,20 @@ import { icon } from "./icons.js";
 
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
+/** 还没整理好的那一块底下写的状态 */
+function stateHtml(item) {
+  const mark =
+    item.pending === "processing"
+      ? `<i class="spinner" aria-hidden="true"></i>`
+      : item.pending === "failed"
+        ? icon("warning")
+        : "";
+  return `<span class="tile-state${item.pending === "failed" ? " tile-state--failed" : ""}">${mark}${item.pendingWord}</span>`;
+}
+
 export function createWall(
   root,
-  { tiers, onActivate, onToggleGroup, onHover }
+  { tiers, onActivate, onToggleGroup, onGroupAction, onHover }
 ) {
   const tiles = new Map();
   const labelLayer = document.createElement("div");
@@ -87,7 +98,11 @@ export function createWall(
     entry.hit.innerHTML = snippet
       ? `${snippet.label ? `<b>${escapeHtml(snippet.label)}</b>` : ""}${highlight(snippet.text, pieces)}`
       : "";
-    entry.meta.innerHTML = `<span class="tile-cat tone-${item.category?.color ?? "gray"}"><i class="dot"></i>${escapeHtml(item.category?.name ?? "未分类")}</span>${item.lang ? `<i>·</i><span>${escapeHtml(item.lang)}</span>` : ""}<i>·</i><time>${dateLabel(item.date)}</time>`;
+    el.classList.toggle("is-pending", Boolean(item.pending));
+    // 还没整理好的没有分类和日期，那一行写现在到哪了
+    entry.meta.innerHTML = item.pending
+      ? stateHtml(item)
+      : `<span class="tile-cat tone-${item.category?.color ?? "gray"}"><i class="dot"></i>${escapeHtml(item.category?.name ?? "未分类")}</span>${item.lang ? `<i>·</i><span>${escapeHtml(item.lang)}</span>` : ""}<i>·</i><time>${dateLabel(item.date)}</time>`;
     entry.github.href = item.url;
     el.setAttribute("aria-label", `${item.name}：${item.one}`);
   }
@@ -131,16 +146,17 @@ export function createWall(
   function renderHeadings(headings) {
     headingLayer.replaceChildren(
       ...headings.map((heading) => {
-        const interactive = heading.collapsible || heading.action;
-        const el = document.createElement(interactive ? "button" : "div");
+        // 能折叠的整行都能点；带按钮的只有按钮能点，免得顺手一碰就收走了
+        const el = document.createElement(
+          heading.collapsible ? "button" : "div"
+        );
         el.className = `wall-heading${heading.collapsed ? " is-collapsed" : ""}`;
-        if (interactive) {
+        if (heading.collapsible) {
           el.type = "button";
           el.dataset.key = heading.key;
-          if (heading.collapsible)
-            el.setAttribute("aria-expanded", String(!heading.collapsed));
+          el.setAttribute("aria-expanded", String(!heading.collapsed));
         }
-        el.innerHTML = `<b>${escapeHtml(heading.text)}</b>${heading.note ? `<span>${escapeHtml(heading.note)}</span>` : ""}${heading.collapsible ? icon("chevronDown") : ""}<i class="wall-heading-line"></i>${heading.action ? `<em>${escapeHtml(heading.action)}</em>` : ""}`;
+        el.innerHTML = `<b>${escapeHtml(heading.text)}</b>${heading.note ? `<span>${escapeHtml(heading.note)}</span>` : ""}${heading.collapsible ? icon("chevronDown") : ""}<i class="wall-heading-line"></i>${heading.action ? `<button class="wall-heading-act" type="button" data-group-act="${heading.key}">${escapeHtml(heading.action)}</button>` : ""}`;
         el.style.transform = `translate3d(0, ${heading.y}px, 0)`;
         return el;
       })
@@ -214,6 +230,8 @@ export function createWall(
   }
 
   root.addEventListener("click", (event) => {
+    const groupAct = event.target.closest("[data-group-act]");
+    if (groupAct) return onGroupAction(groupAct.dataset.groupAct);
     const heading = event.target.closest("button.wall-heading");
     if (heading) return onToggleGroup(heading.dataset.key);
     const tile = event.target.closest(".tile");
@@ -257,6 +275,22 @@ export function createWall(
       if (!box || !view) return;
       renderText(entry, box, view.hits?.get(id));
       renderCover(entry);
+    },
+    /** 占位的那一块整理好了、换成正式编号：还是同一块，原地换内容 */
+    adopt(from, to) {
+      const entry = tiles.get(from);
+      if (!entry || tiles.has(to)) return;
+      tiles.delete(from);
+      tiles.set(to, entry);
+      entry.el.id = `tile-${to}`;
+      entry.el.dataset.id = to;
+      entry.sig = "";
+      entry.coverSig = "";
+      const box = layout.boxes.get(from);
+      if (!box) return;
+      layout.boxes.delete(from);
+      layout.boxes.set(to, box);
+      layout.order = layout.order.map((id) => (id === from ? to : id));
     },
     box: (id) => layout.boxes.get(id),
     order: () => layout.order,

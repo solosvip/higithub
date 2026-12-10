@@ -6,6 +6,7 @@ export {
   type RepositoryAddress,
   type RepositoryReader,
   type RepositorySnapshot,
+  type StarredAbout,
   type StarredRepository,
   type StarredRepositories,
 } from "./lib/repository.ts";

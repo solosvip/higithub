@@ -267,6 +267,35 @@ test("候选越少块越大：几十个时一排 3 个，十来个时一排 2 �
   assert.ok(perRow(1440, 8).width >= perRow(1440, 30).width);
 });
 
+test("手机上「刚带回来的」下面接按月排的墙时，月份字和上一行之间空得开", () => {
+  const px = tokens();
+  const tiers = readTiers((name: string) => px(`components-wall-${name}`));
+  const date = new Date(2026, 11, 1);
+  const { boxes, labels } = computeLayout({
+    width: 390,
+    pad: 16,
+    mobile: true,
+    groups: [
+      {
+        key: "new",
+        items: [{ id: -1 }],
+        tier: "r",
+        heading: "刚带回来的 1 个",
+      },
+      {
+        key: "main",
+        items: [{ id: 1, month: 1, date }],
+        tier: "s",
+        monthLabels: true,
+      },
+    ],
+    tiers,
+  });
+  const last = boxes.get(-1);
+  assert.ok(last && labels[0]);
+  assert.ok(labels[0].y - (last.y + last.h) >= 16);
+});
+
 test("首页的样式和脚本用到的设计令牌都存在（改了令牌名，这里会拦下）", () => {
   const read = (path: string) =>
     readFileSync(new URL(`../public/${path}`, import.meta.url), "utf8");
@@ -276,6 +305,7 @@ test("首页的样式和脚本用到的设计令牌都存在（改了令牌名�
   const sources = new Map<string, string>([
     ["paper.css", read("paper.css")],
     ["home.css", read("home.css")],
+    ["sync.css", read("sync.css")],
     ["login.css", read("login.css")],
     ["constellation.css", read("constellation.css")],
     ["home/main.js", read("home/main.js")],

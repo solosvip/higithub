@@ -1,0 +1,366 @@
+/* 带进来：顶栏右上角的新星标提示和它的浮层、第一次同步的进度横幅、贴链接和空墙时的说明、
+   预览栏里还没整理好的那一块。只引用 tokens.css 里的变量。 */
+
+/* ---------- 顶栏提示 ---------- */
+/* 顶栏窄下来（手机、或者预览栏开着）时提示只留记号和数字 */
+.top {
+  container: top / inline-size;
+}
+.sync {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--spacing-u1);
+  height: var(--spacing-u9);
+  padding: 0 var(--spacing-u3-5) 0 var(--spacing-u3);
+  border-radius: var(--rounded-full);
+  color: var(--colors-ink-2);
+  font-size: var(--typography-paper-size-base);
+  white-space: nowrap;
+  transition:
+    background var(--motion-fast) ease,
+    color var(--motion-fast) ease;
+  animation: sync-in var(--components-paper-motion-fade)
+    var(--components-paper-motion-ease-out);
+}
+@keyframes sync-in {
+  from {
+    opacity: 0;
+  }
+}
+.sync .icon {
+  width: var(--spacing-u4);
+  height: var(--spacing-u4);
+  margin-right: var(--spacing-u1);
+}
+.sync b {
+  font: 600 var(--typography-paper-size-base) / 1
+    var(--typography-paper-family-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--colors-ink-1);
+}
+.sync--new {
+  background: var(--colors-marker-wash);
+  color: var(--colors-marker-ink);
+  font-weight: 500;
+}
+.sync--new b {
+  color: var(--colors-marker-ink);
+}
+.sync-dot {
+  width: var(--spacing-u1-75);
+  height: var(--spacing-u1-75);
+  margin-right: var(--spacing-u1);
+  border-radius: 50%;
+  background: var(--colors-star);
+}
+.sync--working .icon {
+  animation: spin var(--components-paper-motion-spin) linear infinite;
+}
+.sync--failed,
+.sync--failed b,
+.sync--error {
+  color: var(--colors-danger-ink);
+}
+.sync--idle,
+.sync--idle .icon {
+  color: var(--colors-ink-3);
+}
+@media (hover: hover) {
+  .sync:hover {
+    background: var(--colors-fill-2);
+  }
+  .sync--new:hover {
+    background: var(--colors-marker-wash-strong);
+  }
+}
+@container top (width < 43.75rem) {
+  .sync {
+    justify-content: center;
+    min-width: var(--spacing-u9);
+    padding: 0 var(--spacing-u2-5);
+  }
+  .sync span {
+    display: none;
+  }
+  .sync .icon:last-child {
+    margin-right: 0;
+  }
+}
+@media (width < 48rem) {
+  /* 手指点的范围撑到 44 像素高 */
+  .sync::before {
+    content: "";
+    position: absolute;
+    inset: calc(var(--spacing-u1) * -1) calc(var(--spacing-u0-5) * -1);
+  }
+}
+
+/* ---------- 提示的浮层 ---------- */
+.pop-list {
+  max-height: min(var(--spacing-u80), 40vh);
+  margin-top: var(--spacing-u2-5);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.pop-repos li {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-u2-5);
+  height: var(--spacing-u8);
+}
+.pop-face {
+  flex: none;
+  width: var(--spacing-u5);
+  height: var(--spacing-u5);
+  border-radius: var(--spacing-u1-25);
+  background: var(--colors-fill-2);
+}
+.pop-repo {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 500 var(--typography-paper-size-base) / var(--spacing-u5)
+    var(--typography-paper-family-mono);
+  letter-spacing: -0.025em;
+  color: var(--colors-ink-1);
+}
+.pop-repos time {
+  flex: none;
+  font: 400 var(--typography-paper-size-xs) / var(--spacing-u5)
+    var(--typography-paper-family-mono);
+  color: var(--colors-ink-3);
+}
+.pop-failed li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-u3);
+  padding: var(--spacing-u2-5) 0;
+}
+.pop-failed li + li {
+  border-top: var(--spacing-u0-25) solid var(--colors-line-1);
+}
+.pop-failed li > div {
+  flex: 1;
+  min-width: 0;
+}
+.pop-failed .pop-repo {
+  display: block;
+}
+.pop-failed p {
+  margin-top: var(--spacing-u0-5);
+  font-size: var(--typography-paper-size-sm);
+  line-height: var(--spacing-u5);
+  color: var(--colors-ink-2);
+  overflow-wrap: anywhere;
+}
+.pop-failed .btn {
+  flex: none;
+  height: var(--spacing-u8);
+  padding: 0 var(--spacing-u3);
+  font-size: var(--typography-paper-size-sm);
+}
+.pop-failed small {
+  flex: none;
+  font-size: var(--typography-paper-size-sm);
+  line-height: var(--spacing-u5);
+  color: var(--colors-ink-3);
+}
+.pop--sync .pop-cost,
+.pop--sync .pop-aside {
+  text-wrap: pretty;
+}
+.pop-name {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.pop-aside a {
+  white-space: nowrap;
+  color: var(--colors-ink-1);
+  text-decoration: underline;
+  text-underline-offset: var(--spacing-u0-75);
+}
+
+/* ---------- 第一次同步 ---------- */
+.first-run {
+  margin-bottom: var(--spacing-u5-5);
+  padding: var(--spacing-u4-5);
+  border-radius: var(--rounded-paper-lg);
+  background: var(--colors-paper-raised);
+  box-shadow: var(--shadows-paper-raised);
+}
+.first-run-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--spacing-u4);
+}
+.first-run-title {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-u2-5);
+  min-width: 0;
+  font-size: var(--typography-paper-size-md);
+  font-weight: 500;
+  color: var(--colors-ink-1);
+}
+.first-run-title .icon {
+  color: var(--colors-success);
+}
+.first-run-count {
+  font-family: var(--typography-paper-family-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.first-run-count b {
+  line-height: 1;
+  font-size: var(--typography-paper-size-display-sm);
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  color: var(--colors-ink-1);
+}
+.first-run-count span {
+  margin-left: var(--spacing-u1-5);
+  font-size: var(--typography-paper-size-base);
+  color: var(--colors-ink-3);
+}
+.first-run-track {
+  height: var(--spacing-u0-75);
+  margin-top: var(--spacing-u3);
+  overflow: hidden;
+  border-radius: var(--spacing-u0-5);
+  background: var(--colors-fill-3);
+}
+.first-run-track i {
+  display: block;
+  height: 100%;
+  background: var(--colors-star);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform var(--motion-slow)
+    var(--components-paper-motion-ease-out);
+}
+.first-run-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-u4);
+  margin-top: var(--spacing-u2-5);
+}
+.first-run-tip {
+  min-width: 0;
+  font-size: var(--typography-paper-size-base);
+  line-height: var(--spacing-u5);
+  color: var(--colors-ink-2);
+  text-wrap: pretty;
+}
+/* 一句话里不该被折开的半句 */
+.clause {
+  white-space: nowrap;
+}
+.first-run-act {
+  flex: none;
+  height: var(--spacing-u8);
+  padding: 0 var(--spacing-u3);
+  font-size: var(--typography-paper-size-sm);
+}
+@media (width < 48rem) {
+  .first-run {
+    padding: var(--spacing-u3-5);
+  }
+  /* 手机上一行放不下标题和数字：数字另起一行 */
+  .first-run-row {
+    flex-wrap: wrap;
+    gap: var(--spacing-u1) var(--spacing-u4);
+  }
+  .first-run-count b {
+    font-size: var(--typography-paper-size-title);
+  }
+  .first-run-act {
+    height: var(--spacing-u11);
+  }
+}
+
+/* ---------- 空墙：贴链接、第一次进来 ---------- */
+/* 一个收藏都没有时，分类、时间轴和计数全是空的，先收起来 */
+.is-empty-library .cats,
+.is-empty-library .timeline,
+.is-empty-library .finder-count {
+  display: none;
+}
+.empty .empty-kicker {
+  margin: 0 0 var(--spacing-u1-5);
+  font-size: var(--typography-paper-size-base);
+  line-height: var(--spacing-u5);
+  color: var(--colors-ink-3);
+}
+.empty .empty-repo {
+  font-family: var(--typography-paper-family-mono);
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+.empty-ways form {
+  display: flex;
+}
+.empty-ways .btn small {
+  margin-left: var(--spacing-u0-5);
+}
+.empty .empty-wait {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-u2-5);
+  margin: 0;
+}
+
+/* ---------- 预览栏：还没整理好的 ---------- */
+.insp-one.insp-one--original {
+  color: var(--colors-ink-2);
+  text-wrap: pretty;
+}
+.insp-state {
+  margin-top: var(--spacing-u5);
+  padding: var(--spacing-u4);
+  border-radius: var(--rounded-paper-md);
+  background: var(--colors-fill-1);
+  font-size: var(--typography-paper-size-base);
+  line-height: var(--spacing-u5-5);
+  color: var(--colors-ink-2);
+  overflow-wrap: anywhere;
+}
+.insp-state p {
+  margin-top: var(--spacing-u2);
+  text-wrap: pretty;
+}
+.insp-state p:first-child {
+  margin-top: 0;
+}
+.insp-state .insp-state-head {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-u2);
+  font-weight: 600;
+  color: var(--colors-danger-ink);
+}
+.insp-state .insp-state-aside {
+  color: var(--colors-ink-3);
+}
+.insp-state .insp-wait {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-u2-5);
+}
+.insp-state .btn {
+  margin-top: var(--spacing-u3);
+}
+
+/* 手机上要点的按钮不小于 44 像素 */
+@media (width < 48rem) {
+  .pop-failed .btn,
+  .insp-state .btn {
+    height: var(--spacing-u11);
+  }
+}

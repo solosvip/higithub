@@ -47,6 +47,7 @@ import {
   createGitHubRepositoryReader,
   type RepositoryReader,
   type RepositorySnapshot,
+  type StarredRepositories,
 } from "../../github/index.ts";
 import {
   openImportQueue,
@@ -91,6 +92,15 @@ import {
   renderLoginPage,
 } from "./home-page.ts";
 import {
+  createStarCheck,
+  firstRunBatches,
+  newStars,
+  readStars,
+  syncState,
+  type StarCheck,
+  type SyncState,
+} from "./home-sync.ts";
+import {
   renderSettingsPage,
   settingsData,
   usageTagsByUse,
@@ -115,6 +125,8 @@ export interface WebServerOptions {
   ) => ImageGenerator;
   /** AI 画封面偶发失败后隔多久再试，测试里设得很短 */
   coverRetryDelayMs?: number;
+  /** 打开首页看过一次新星标后，多久以内不再去读 GitHub；测试里设成 0 */
+  starCheckTtlMs?: number;
 }
 
 /** 后台整理要知道这份草稿是谁的：用谁的 AI 配置、写进谁的收藏空间。 */
@@ -139,10 +151,12 @@ const appScript = readFileSync(
 );
 // 首页「找」和登录页用的样式：纸、墨、荧光笔；星图封面的样式朋友页、归档页也用
 const paperStyles: Record<string, string> = Object.fromEntries(
-  ["paper", "home", "login", "settings", "constellation"].map((name) => [
-    name,
-    readFileSync(new URL(`../public/${name}.css`, import.meta.url), "utf8"),
-  ])
+  ["paper", "home", "sync", "login", "settings", "constellation"].map(
+    (name) => [
+      name,
+      readFileSync(new URL(`../public/${name}.css`, import.meta.url), "utf8"),
+    ]
+  )
 );
 // 首页和设置页的脚本拆成几个小模块，互相按相对路径引用；地址里带版本号，部署后整套一起换
 const pageScripts = new Map(
@@ -350,6 +364,11 @@ export function createWebServer(options: WebServerOptions): Server {
       closeStoresWhenIdle();
     });
   };
+  const starCheck = createStarCheck(
+    options.repositories,
+    options.starCheckTtlMs,
+    (userId, starred) => dropUnstarredPlaceholders(importQueue, userId, starred)
+  );
   const coverTests = createCoverTestRunner(
     options.imageGeneratorFor ??
       ((configuration) => createImageGenerator(configuration))
@@ -368,6 +387,7 @@ export function createWebServer(options: WebServerOptions): Server {
       previews,
       covers,
       coverTests,
+      starCheck,
     }).catch(() => {
       if (!response.headersSent) {
         setSecurityHeaders(response);
@@ -415,6 +435,7 @@ interface Services {
   previews: PreviewCoordinator;
   covers: CoverStore;
   coverTests: CoverTestRunner;
+  starCheck: StarCheck;
 }
 
 async function handleRequest(
@@ -436,6 +457,7 @@ async function handleRequest(
     previews,
     covers,
     coverTests,
+    starCheck,
   } = services;
   const requestUrl = new URL(request.url ?? "/", "http://hotgithub.local");
   const pathname = requestUrl.pathname;
@@ -501,7 +523,7 @@ async function handleRequest(
   }
 
   const pageScriptRoute =
-    /^\/assets\/[a-z0-9]+\/((?:home|settings(?:\/sections)?)\/[a-z]+)\.js$/u.exec(
+    /^\/assets\/[a-z0-9]+\/((?:home|settings(?:\/sections)?)\/[a-z-]+)\.js$/u.exec(
       pathname
     )?.[1];
   const homeScript = pageScriptRoute && pageScripts.get(pageScriptRoute);
@@ -693,6 +715,30 @@ async function handleRequest(
       )
     );
 
+  // 带回星标要用这个人的基础分析接口；没填就没法开始
+  const aiReady = (): boolean =>
+    Boolean(
+      options.organizer || authentication.getAiConfiguration(appUser().id)
+    );
+  const coverPending = (collectionId: number): boolean => {
+    const status = covers.getTask(collectionId)?.status;
+    return status === "waiting" || status === "processing";
+  };
+  // 正在带回、刚带回的项目现在是什么样子；known 是页面手上已经有的仓库编号
+  const homeSync = (known: ReadonlySet<number>): SyncState =>
+    syncState({
+      open: importQueue.listOpen(appUser().id),
+      catalog: catalog(),
+      known,
+      describe: (collection) => ({
+        item: homeItem(
+          collection,
+          covers.current([collection.id]).get(collection.id)
+        ),
+        coverPending: coverPending(collection.id),
+      }),
+    });
+
   // 首页「找」：本人在用的收藏整份嵌进页面，找、筛、预览都在浏览器里做
   const homePage = (viewer: AuthenticatedUser, notice?: string): string => {
     const collections = catalog().listCollections();
@@ -701,10 +747,18 @@ async function handleRequest(
       account: appUser(),
       categories: catalog().listCategories(),
       collections,
-      archivedCount: catalog().searchCollections({
+      archived: catalog().searchCollections({
         status: "archived",
         sort: "recent",
-      }).length,
+      }),
+      sync: homeSync(
+        new Set(
+          collections
+            .filter((collection) => !coverPending(collection.id))
+            .map((collection) => collection.repository.id)
+        )
+      ),
+      aiReady: aiReady(),
       registrationOpen: store.isRegistrationOpen(),
       friendCount: Math.max(0, store.listUsers().length - 1),
       usageTags: usageTagsByUse(catalog().listUsageTags()).map(
@@ -889,14 +943,12 @@ async function handleRequest(
       return;
     }
     try {
-      const starred = await options.repositories.listStarred(user.accessToken);
-      // 同步的另一半：来自 Stars、但已经取消星标的收藏自动归档。
-      // 只有拿到完整星标列表才走到这里（分页不完整会抛错），不会误伤。
-      const archived = catalog().archiveUnstarred(
-        starred.repositories.map((repository) => repository.id)
+      const { starred, archived } = await readStars(
+        options.repositories,
+        catalog(),
+        user.accessToken
       );
-      // 已经收着的顺带记下（或更新成）GitHub 上的点星时间；新的在导入入库时记
-      catalog().recordStarredTimes(starred.repositories);
+      dropUnstarredPlaceholders(importQueue, appUser().id, starred);
       const existingIds = new Set(
         [
           ...catalog().searchCollections({ status: "active", sort: "recent" }),
@@ -959,7 +1011,7 @@ async function handleRequest(
     return;
   }
 
-  // 只作用于本人最近一次任务，所以不接收任务号，别人的任务碰不到
+  // 只作用于本人的任务（停下是全部在跑的，继续是最近一次），所以不接收任务号，别人的任务碰不到
   if (
     request.method === "POST" &&
     (pathname === "/imports/stop" || pathname === "/imports/resume")
@@ -968,11 +1020,11 @@ async function handleRequest(
       sendHtml(response, 401, renderLogin());
       return;
     }
-    const task = importQueue.getLatestTask(appUser().id);
-    if (task) {
-      if (pathname === "/imports/stop") {
-        importQueue.stop(task.id);
-      } else {
+    if (pathname === "/imports/stop") {
+      importQueue.stopAll(appUser().id);
+    } else {
+      const task = importQueue.getLatestTask(appUser().id);
+      if (task) {
         importQueue.resume(task.id);
         runImportWorker();
       }
@@ -1002,6 +1054,129 @@ async function handleRequest(
       settingsChanged("sync");
     } catch (error) {
       settingsRefused(400, error instanceof Error ? error.message : "重试失败");
+    }
+    return;
+  }
+
+  // 首页「带进来」的几个动作，只给页面脚本用：看新星标、带回、查进度、收进墙里、接着整理
+  if (
+    request.method === "POST" &&
+    (pathname === "/stars/check" ||
+      pathname === "/stars/bring" ||
+      pathname === "/imports/state" ||
+      pathname === "/imports/shelve" ||
+      pathname === "/imports/continue")
+  ) {
+    if (!user) {
+      sendHtml(response, 401, renderLogin());
+      return;
+    }
+    if (!wantsJson) {
+      response.writeHead(303, { location: "/" });
+      response.end();
+      return;
+    }
+    const userId = appUser().id;
+    // 几百个仓库编号放在表单里，比默认的表单大
+    const form = await readForm(request, 256 * 1024);
+    const numbers = (name: string): Set<number> =>
+      new Set(
+        (form.get(name) ?? "")
+          .split(",")
+          .map((value) => Number.parseInt(value, 10))
+          .filter((value) => Number.isFinite(value))
+      );
+    // banner 是第一次同步那几批，group 是其余几批，不说就是全部：
+    // 横幅和提示各写各的调用次数，接着整理时也各接各的
+    const batches = (scope: string | null): string[] => {
+      const open = importQueue.listOpen(userId);
+      const first = firstRunBatches(open, catalog());
+      return open
+        .filter((task) => !scope || first.has(task.id) === (scope === "banner"))
+        .map((task) => task.id);
+    };
+    const look = () =>
+      starCheck.look(
+        userId,
+        catalog(),
+        user.accessToken,
+        form.get("force") === "1"
+      );
+    try {
+      if (pathname === "/stars/check") {
+        const seen = await look();
+        sendJson(response, 200, {
+          aiReady: aiReady(),
+          news: {
+            items: newStars(
+              seen.starred.repositories,
+              catalog(),
+              importQueue.listOpen(userId)
+            ).map((repository) => ({
+              rid: repository.id,
+              full: repository.fullName,
+              at: repository.starredAt,
+              face: repository.about?.avatarUrl ?? null,
+            })),
+            unavailable: seen.starred.unavailableCount,
+            // 看完以后又恢复了的不算
+            archived: seen.archived
+              .filter(
+                (collection) =>
+                  catalog().getCollection(collection.id)?.status === "archived"
+              )
+              .map((collection) => ({
+                id: collection.id,
+                full: collection.repository.fullName,
+              })),
+          },
+        });
+        return;
+      }
+      if (pathname === "/stars/bring") {
+        if (!aiReady())
+          throw new Error("请先到设置的「接口」里填好基础分析接口");
+        const seen = await look();
+        // 从这里到开工之间没有等待：连点两下也只开一批
+        const open = importQueue.listOpen(userId);
+        if (open.some((task) => task.status === "running")) {
+          throw new Error("上一批还在整理，整理完再带这一批");
+        }
+        const wanted = numbers("ids");
+        const repositories = newStars(
+          seen.starred.repositories,
+          catalog(),
+          open
+        ).filter((repository) => wanted.has(repository.id));
+        if (repositories.length) {
+          const preview = importQueue.createPreview(
+            userId,
+            repositories,
+            new Set(),
+            0
+          );
+          importQueue.start(preview.id, importViewer());
+          runImportWorker();
+        }
+      } else if (pathname === "/imports/shelve") {
+        // 「知道了」收的是第一次同步那几批，「收进墙里」收的是其余几批
+        importQueue.shelve(userId, batches(form.get("scope") ?? "group"), [
+          ...numbers("known"),
+        ]);
+      } else if (pathname === "/imports/continue") {
+        if (!aiReady())
+          throw new Error("请先到设置的「接口」里填好基础分析接口");
+        importQueue.resumeOpen(userId, batches(form.get("scope")));
+        runImportWorker();
+      }
+      sendJson(response, 200, {
+        aiReady: aiReady(),
+        state: homeSync(numbers("known")),
+      });
+    } catch (error) {
+      sendJson(response, pathname === "/stars/check" ? 502 : 400, {
+        error: error instanceof Error ? error.message : "没有办成",
+      });
     }
     return;
   }
@@ -1912,6 +2087,18 @@ async function handleRequest(
 
   response.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
   response.end("页面不存在");
+}
+
+/** 读到最新星标以后：墙上没整理成、又取消了星标的占位一并撤掉 */
+function dropUnstarredPlaceholders(
+  queue: ImportQueue,
+  userId: string,
+  starred: StarredRepositories
+): void {
+  queue.dropUnstarred(
+    userId,
+    starred.repositories.map((repository) => repository.id)
+  );
 }
 
 async function processImportQueue(

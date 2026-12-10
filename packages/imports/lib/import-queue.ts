@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-import type { StarredRepository } from "../../github/index.ts";
+import type { StarredAbout, StarredRepository } from "../../github/index.ts";
 
 export type ImportFailureStage = "github" | "ai" | "save";
 export type ImportItemStatus =
@@ -36,7 +36,27 @@ export interface ImportItem {
   failureStage: ImportFailureStage | null;
   errorMessage: string | null;
   retryCount: number;
+  /**
+   * 首页上摆在哪儿。fresh：还在「刚带回来的」或第一次同步里；wall：收进墙里时还没
+   * 整理成，仍按点星时间摆着（后来整理好了也记在这一档）；history：首页不用再管它
+   */
+  shelf: ImportShelf;
+  /** 停下的那批里点了「再试一次」：只有这一个接着跑 */
+  solo: boolean;
 }
+
+export type ImportShelf = "fresh" | "wall" | "history";
+
+// 跑完了却还挂着 running 的任务
+const drained = `status = 'running'
+  AND NOT EXISTS (
+    SELECT 1 FROM import_items
+     WHERE import_items.task_id = import_tasks.id
+       AND import_items.status IN ('waiting', 'processing')
+  )`;
+
+// 库里 shelved 那一列的取值
+const shelves: ImportShelf[] = ["fresh", "wall", "history"];
 
 export interface ImportTask {
   id: string;
@@ -69,6 +89,17 @@ export interface ImportQueue {
   /** 不是这个人的任务就当不存在。 */
   getTask(id: string, viewer: ImportViewer): ImportTask | null;
   getLatestTask(userId: string): ImportTask | null;
+  /** 首页还要跟着的任务（里面有 history 以外的条目），早的在前。 */
+  listOpen(userId: string): ImportTask[];
+  /**
+   * 「收进墙里」：把这几批里还摆在墙顶上的收起来。正在跑的任务里还没轮到的留着，
+   * 停下的任务整个收起来。只是换个位置摆，没整理成的不会因此不见。
+   */
+  shelve(userId: string, taskIds: string[], knownRepositoryIds: number[]): void;
+  /** 取消了星标的，墙上那个没整理成的占位撤掉（和已收藏的自动归档对应）。 */
+  dropUnstarred(userId: string, starredRepositoryIds: number[]): void;
+  /** 这几批里停下的、首页上还摆着没轮到条目的接着跑。 */
+  resumeOpen(userId: string, taskIds: string[]): void;
   claimNext(): ImportItem | null;
   markSucceeded(itemId: number): void;
   markFailed(
@@ -78,8 +109,8 @@ export interface ImportQueue {
   ): void;
   /** 只能重试这个人自己任务里的导入项，别人的当不存在。 */
   retry(itemId: number, viewer: ImportViewer): void;
-  /** 停下这个任务，没轮到的条目原样留着，随时可以继续。 */
-  stop(taskId: string): void;
+  /** 把这个人在跑的任务都停下，没轮到的条目原样留着，随时可以继续。 */
+  stopAll(userId: string): void;
   /** 把停下的任务重新排进队列。 */
   resume(taskId: string): void;
   recoverInterrupted(): void;
@@ -128,6 +159,9 @@ export function openImportQueue(databasePath: string): ImportQueue {
       error_message TEXT,
       retry_count INTEGER NOT NULL,
       updated_at TEXT NOT NULL,
+      about_json TEXT,
+      shelved INTEGER NOT NULL DEFAULT 0,
+      solo INTEGER NOT NULL DEFAULT 0,
       UNIQUE(task_id, repository_id)
     ) STRICT;
   `);
@@ -146,6 +180,25 @@ export function openImportQueue(databasePath: string): ImportQueue {
     .all() as Array<{ name: string }>;
   if (!itemColumns.some((column) => column.name === "starred_at")) {
     database.exec("ALTER TABLE import_items ADD COLUMN starred_at TEXT");
+  }
+  if (!itemColumns.some((column) => column.name === "about_json")) {
+    database.exec("ALTER TABLE import_items ADD COLUMN about_json TEXT");
+  }
+  // 升级前跑完的导入不该突然摆到墙顶上；还在跑的照常显示
+  if (!itemColumns.some((column) => column.name === "shelved")) {
+    // 加列和回填一起成败：只加了列就中断的话，下次启动不会再补
+    database.exec(`
+      BEGIN IMMEDIATE;
+      ALTER TABLE import_items ADD COLUMN shelved INTEGER NOT NULL DEFAULT 0;
+      UPDATE import_items SET shelved = 2
+       WHERE task_id IN (SELECT id FROM import_tasks WHERE status = 'completed');
+      COMMIT;
+    `);
+  }
+  if (!itemColumns.some((column) => column.name === "solo")) {
+    database.exec(
+      "ALTER TABLE import_items ADD COLUMN solo INTEGER NOT NULL DEFAULT 0"
+    );
   }
 
   const queue: ImportQueue = {
@@ -242,8 +295,9 @@ export function openImportQueue(databasePath: string): ImportQueue {
         const insertItem = database.prepare(
           `INSERT INTO import_items (
             task_id, repository_id, full_name, canonical_url, starred_at,
-            status, failure_stage, error_message, retry_count, updated_at
-          ) VALUES (?, ?, ?, ?, ?, 'waiting', NULL, NULL, 0, ?)`
+            status, failure_stage, error_message, retry_count, updated_at,
+            about_json
+          ) VALUES (?, ?, ?, ?, ?, 'waiting', NULL, NULL, 0, ?, ?)`
         );
         for (const repository of repositories) {
           insertItem.run(
@@ -253,7 +307,8 @@ export function openImportQueue(databasePath: string): ImportQueue {
             repository.canonicalUrl,
             // 升级前生成的导入预览里没有这一项
             repository.starredAt ?? null,
-            timestamp
+            timestamp,
+            repository.about ? JSON.stringify(repository.about) : null
           );
         }
         database
@@ -286,6 +341,86 @@ export function openImportQueue(databasePath: string): ImportQueue {
         | undefined;
       return row ? taskFromRow(database, row) : null;
     },
+    listOpen(userId) {
+      const rows = database
+        .prepare(
+          `SELECT id, status, created_at FROM import_tasks
+            WHERE user_id = ?
+              AND EXISTS (
+                SELECT 1 FROM import_items
+                 WHERE import_items.task_id = import_tasks.id
+                   AND import_items.shelved < 2
+              )
+            ORDER BY created_at, id`
+        )
+        .all(userId) as unknown as Array<{
+        id: string;
+        status: "running" | "completed";
+        created_at: string;
+      }>;
+      return rows.map((row) => taskFromRow(database, row));
+    },
+    shelve(userId, taskIds, knownRepositoryIds) {
+      database
+        .prepare(
+          // 页面已经拿到正式卡片的就此了结；别的跟着留在墙上（刚整理好的下一次问进度时交给页面）
+          `UPDATE import_items
+              SET shelved = CASE
+                    WHEN status = 'succeeded' AND repository_id IN (SELECT value FROM json_each(?)) THEN 2
+                    ELSE 1
+                  END
+            WHERE shelved = 0
+              AND task_id IN (
+                SELECT id FROM import_tasks
+                 WHERE user_id = ? AND id IN (SELECT value FROM json_each(?))
+              )
+              AND (
+                status IN ('succeeded', 'failed')
+                OR task_id IN (SELECT id FROM import_tasks WHERE status <> 'running')
+              )`
+        )
+        .run(
+          JSON.stringify(knownRepositoryIds),
+          userId,
+          JSON.stringify(taskIds)
+        );
+    },
+    dropUnstarred(userId, starredRepositoryIds) {
+      database
+        .prepare(
+          // 还在排队的一并记成没整理成：不然「接着整理」会照样替它花一次钱
+          `UPDATE import_items
+              SET shelved = 2,
+                  failure_stage = CASE status WHEN 'waiting' THEN 'github' ELSE failure_stage END,
+                  error_message = CASE status WHEN 'waiting' THEN '已经在 GitHub 上取消了星标' ELSE error_message END,
+                  status = 'failed'
+            WHERE shelved = 1 AND status IN ('waiting', 'failed')
+              AND task_id IN (SELECT id FROM import_tasks WHERE user_id = ?)
+              AND repository_id NOT IN (SELECT value FROM json_each(?))`
+        )
+        .run(userId, JSON.stringify(starredRepositoryIds));
+      // 排着队的撤光了就没有下一条来给任务收尾，这里补上
+      database
+        .prepare(
+          `UPDATE import_tasks SET status = 'completed', updated_at = ?
+            WHERE user_id = ? AND ${drained}`
+        )
+        .run(new Date().toISOString(), userId);
+    },
+    resumeOpen(userId, taskIds) {
+      database
+        .prepare(
+          `UPDATE import_tasks SET status = 'running', updated_at = ?
+            WHERE user_id = ? AND id IN (SELECT value FROM json_each(?))
+              AND EXISTS (
+                SELECT 1 FROM import_items
+                 WHERE import_items.task_id = import_tasks.id
+                   AND import_items.status = 'waiting'
+                   AND import_items.shelved < 2
+              )`
+        )
+        .run(new Date().toISOString(), userId, JSON.stringify(taskIds));
+    },
     claimNext() {
       database.exec("BEGIN IMMEDIATE");
       try {
@@ -295,7 +430,7 @@ export function openImportQueue(databasePath: string): ImportQueue {
                FROM import_items
                JOIN import_tasks ON import_tasks.id = import_items.task_id
               WHERE import_items.status = 'waiting'
-                AND import_tasks.status = 'running'
+                AND (import_tasks.status = 'running' OR import_items.solo = 1)
               ORDER BY import_tasks.created_at, import_items.id
               LIMIT 1`
           )
@@ -338,23 +473,43 @@ export function openImportQueue(databasePath: string): ImportQueue {
       if (row.status === "succeeded") return;
       if (row.retry_count >= 3) throw new Error("该项目已达到 3 次重试上限");
       const timestamp = new Date().toISOString();
+      // 停下的那批里还有没轮到的：整批开跑就会多花钱，只放这一个出去
+      const solo = Boolean(
+        database
+          .prepare(
+            `SELECT 1 FROM import_tasks
+              WHERE id = ? AND status <> 'running'
+                AND EXISTS (
+                  SELECT 1 FROM import_items
+                   WHERE task_id = import_tasks.id AND status = 'waiting'
+                )`
+          )
+          .get(row.task_id)
+      );
       database
         .prepare(
-          "UPDATE import_items SET status = 'waiting', failure_stage = NULL, error_message = NULL, retry_count = retry_count + 1, updated_at = ? WHERE id = ?"
+          "UPDATE import_items SET status = 'waiting', failure_stage = NULL, error_message = NULL, retry_count = retry_count + 1, solo = ?, updated_at = ? WHERE id = ?"
         )
-        .run(timestamp, itemId);
+        .run(solo ? 1 : 0, timestamp, itemId);
+      if (solo) return;
       database
         .prepare(
           "UPDATE import_tasks SET status = 'running', updated_at = ? WHERE id = ?"
         )
         .run(timestamp, row.task_id);
     },
-    stop(taskId) {
+    stopAll(userId) {
       database
         .prepare(
-          "UPDATE import_tasks SET status = 'completed', updated_at = ? WHERE id = ? AND status = 'running'"
+          `UPDATE import_items SET solo = 0
+            WHERE task_id IN (SELECT id FROM import_tasks WHERE user_id = ?)`
         )
-        .run(new Date().toISOString(), taskId);
+        .run(userId);
+      database
+        .prepare(
+          "UPDATE import_tasks SET status = 'completed', updated_at = ? WHERE user_id = ? AND status = 'running'"
+        )
+        .run(new Date().toISOString(), userId);
     },
     resume(taskId) {
       database
@@ -382,13 +537,7 @@ export function openImportQueue(databasePath: string): ImportQueue {
         // 用户手动停下的任务也是 completed 加一堆 waiting 条目，拉回去就等于重启一次就自动重开。
         database
           .prepare(
-            `UPDATE import_tasks SET status = 'completed', updated_at = ?
-              WHERE status = 'running'
-                AND NOT EXISTS (
-                  SELECT 1 FROM import_items
-                   WHERE import_items.task_id = import_tasks.id
-                     AND import_items.status IN ('waiting', 'processing')
-                )`
+            `UPDATE import_tasks SET status = 'completed', updated_at = ? WHERE ${drained}`
           )
           .run(timestamp);
         database.exec("COMMIT");
@@ -452,7 +601,7 @@ function updateItem(
     const timestamp = new Date().toISOString();
     database
       .prepare(
-        "UPDATE import_items SET status = ?, failure_stage = ?, error_message = ?, updated_at = ? WHERE id = ?"
+        "UPDATE import_items SET status = ?, failure_stage = ?, error_message = ?, solo = 0, updated_at = ? WHERE id = ?"
       )
       .run(status, stage, errorMessage, timestamp, itemId);
     const unfinished = Number(
@@ -485,7 +634,8 @@ function taskFromRow(
   const items = database
     .prepare(
       `SELECT id, task_id, repository_id, full_name, canonical_url, starred_at,
-              status, failure_stage, error_message, retry_count
+              status, failure_stage, error_message, retry_count, about_json,
+              shelved, solo
          FROM import_items WHERE task_id = ? ORDER BY id`
     )
     .all(row.id)
@@ -513,7 +663,8 @@ function getItem(database: DatabaseSync, id: number): ImportItem | null {
               import_items.canonical_url, import_items.starred_at,
               import_items.status,
               import_items.failure_stage, import_items.error_message,
-              import_items.retry_count
+              import_items.retry_count, import_items.about_json,
+              import_items.shelved, import_items.solo
          FROM import_items
          JOIN import_tasks ON import_tasks.id = import_items.task_id
         WHERE import_items.id = ?`
@@ -535,6 +686,9 @@ function itemFromRow(row: unknown): ImportItem {
     failure_stage: ImportFailureStage | null;
     error_message: string | null;
     retry_count: number;
+    about_json: string | null;
+    shelved: number;
+    solo: number;
   };
   return {
     id: item.id,
@@ -545,11 +699,16 @@ function itemFromRow(row: unknown): ImportItem {
       fullName: item.full_name,
       canonicalUrl: item.canonical_url,
       starredAt: item.starred_at,
+      ...(item.about_json
+        ? { about: JSON.parse(item.about_json) as StarredAbout }
+        : {}),
     },
     status: item.status,
     failureStage: item.failure_stage,
     errorMessage: item.error_message,
     retryCount: item.retry_count,
+    shelf: shelves[item.shelved] ?? "history",
+    solo: item.solo === 1,
   };
 }
 

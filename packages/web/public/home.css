@@ -981,13 +981,29 @@
   font-weight: 500;
   font-size: var(--typography-paper-size-xs);
 }
+.tile-state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-u1-5);
+  color: var(--colors-ink-2);
+}
+.tile-state .icon {
+  width: var(--spacing-u3-5);
+  height: var(--spacing-u3-5);
+}
 .tile-state--failed {
   color: var(--colors-danger-ink);
 }
 
 /* 还没整理的星标：只有 GitHub 上的英文原话 */
+.tile.is-pending .tile-one {
+  color: var(--colors-ink-3);
+}
 .tile.is-pending .tile-meta {
   display: flex;
+}
+.tile--s.is-pending .tile-meta {
+  margin-top: var(--spacing-u0-75);
 }
 /* 平时那一档只有一行说明的位置：还没整理的，这一行用来写状态 */
 .tile--s.is-pending .tile-one {
@@ -1249,7 +1265,7 @@
 .wall-heading.is-collapsed .icon {
   transform: rotate(-90deg);
 }
-.wall-heading em {
+.wall-heading-act {
   display: inline-flex;
   align-items: center;
   height: var(--spacing-u8);
@@ -1259,7 +1275,6 @@
   background: var(--colors-paper-raised);
   box-shadow: var(--shadows-paper-raised);
   white-space: nowrap;
-  font-style: normal;
   font-size: var(--typography-paper-size-sm);
   font-weight: 500;
   color: var(--colors-ink-1);
@@ -1270,8 +1285,19 @@
   button.wall-heading:hover .icon {
     color: var(--colors-ink-1);
   }
-  button.wall-heading:hover em {
+  .wall-heading-act:hover {
     box-shadow: var(--shadows-paper-raised-hover);
+  }
+}
+@media (width < 48rem) {
+  /* 手指点的范围撑到 44 像素高，看起来不变 */
+  .wall-heading-act {
+    position: relative;
+  }
+  .wall-heading-act::before {
+    content: "";
+    position: absolute;
+    inset: calc((var(--spacing-u8) - var(--spacing-u11)) / 2) 0;
   }
 }
 
@@ -1288,6 +1314,7 @@
 }
 .empty p {
   margin-top: var(--spacing-u2-5);
+  text-wrap: pretty;
   font-size: var(--typography-paper-size-lg);
   line-height: var(--spacing-u6-5);
   color: var(--colors-ink-2);
@@ -2025,42 +2052,6 @@ body.has-sheet {
   font-size: var(--typography-paper-size-sm);
   line-height: var(--spacing-u4-5);
   color: var(--colors-ink-3);
-}
-.acct-capture-label {
-  display: block;
-  margin-bottom: var(--spacing-u2);
-  font-size: var(--typography-paper-size-sm);
-  line-height: var(--spacing-u4-5);
-  color: var(--colors-ink-3);
-}
-.acct-capture-row {
-  display: flex;
-  gap: var(--spacing-u2);
-}
-.acct-capture-input {
-  flex: 1;
-  min-width: 0;
-  height: var(--spacing-u10);
-  padding: 0 var(--spacing-u3);
-  border: 0;
-  border-radius: var(--rounded-paper-md);
-  background: var(--colors-paper-raised);
-  box-shadow: var(--shadows-paper-ring);
-  color: var(--colors-ink-1);
-  font: 400 var(--typography-paper-size-sm) / 1
-    var(--typography-paper-family-mono);
-}
-.acct-capture-input::placeholder {
-  color: var(--colors-ink-3);
-  opacity: 1;
-}
-.acct-capture-input:focus-visible {
-  outline: none;
-  box-shadow: var(--shadows-paper-ring-hover);
-}
-.acct-capture-row .btn {
-  flex: none;
-  height: var(--spacing-u10);
 }
 .set-text small {
   display: block;

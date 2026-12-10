@@ -1260,12 +1260,13 @@ test("同步 Stars 自动归档取消星标的项目，手动收藏一根手指�
       "说清自动归档了哪几个取消星标的"
     );
 
-    const library = await (
-      await fetch(serverUrl("/"), { headers: { cookie: sessionCookie } })
-    ).text();
-    assert.doesNotMatch(library, /new-tool/, "取消星标的 Stars 收藏应已归档");
+    const library = await homeData(sessionCookie);
+    assert.ok(
+      !library.items.some((item) => item.name === "new-tool"),
+      "取消星标的 Stars 收藏应已归档"
+    );
     // openai-node 也不在星标列表里，但它是手动收藏，必须原地不动
-    assert.match(library, /openai-node/);
+    assert.ok(library.items.some((item) => item.name === "openai-node"));
 
     assert.ok(
       (await settingsOf(sessionCookie)).archived.some(
