@@ -1031,6 +1031,11 @@ test("Stars 导入先预览，后台部分失败后可单项重试", async () =>
   assert.equal(failedItem.stage, "github", "写明是读取 GitHub 失败");
   assert.equal(failed.sync.task.progress.failed, 1);
   assert.equal(failed.sync.runs[0].failed, 1, "带回的记录里有这一次");
+  assert.match(
+    failed.sync.runs[0].at,
+    /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/u,
+    "带时间和时区交给页面，哪一天按看的人本地时间算"
+  );
   assert.equal(failed.sync.runs[0].done, failed.sync.task.progress.succeeded);
 
   failingImportRepository = false;
@@ -1191,6 +1196,18 @@ test("后台保存加密 AI 配置，业务导出不含凭据", async () => {
   );
   assert.equal(exported.headers.get("cache-control"), "no-store");
   const body = await exported.text();
+  // 页面带上浏览器本地的今天，下载到的文件名就和页面上写的一样；乱填的不进文件名
+  const named = async (day: string) =>
+    (
+      await fetch(serverUrl(`/exports/data.json?day=${day}`), {
+        headers: { cookie: sessionCookie },
+      })
+    ).headers.get("content-disposition") ?? "";
+  assert.match(await named("2026-01-02"), /higithub-export-2026-01-02\.json"/u);
+  assert.match(
+    await named("..%2F%22x"),
+    /filename="higithub-export-\d{4}-\d{2}-\d{2}\.json"$/u
+  );
   assert.match(body, /openai-node/);
   assert.match(body, /categories/);
   assert.match(body, /importTasks/);

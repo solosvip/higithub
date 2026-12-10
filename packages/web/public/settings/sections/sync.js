@@ -32,7 +32,7 @@ export default {
     const last = data.sync.runs[0];
     if (!last) return "还没同步过";
     const left = data.sync.failed.length;
-    return `上次 ${dayLabel(last.day)}，带回 ${last.total} 个${left ? `，${left} 个还没整理成` : ""}`;
+    return `上次 ${dayLabel(last.at)}，带回 ${last.total} 个${left ? `，${left} 个还没整理成` : ""}`;
   },
 
   mount(host) {
@@ -59,7 +59,7 @@ export default {
         }
         return `<div class="sheet now"><div class="now-head"><p class="run-title">GitHub 上有 ${n} 个新星标</p><div class="run-acts"><button class="btn" type="button" data-act="dismiss">先不</button><button class="btn btn--primary" type="button" data-act="start">带回并整理<small>调用 AI ${found.estimatedAiCalls} 次</small></button></div></div>
 <dl class="stats">${stat("星标一共", found.totalCount)}${stat("已经在这里", found.existingCount)}${stat("要带回的", n)}${stat("带不回来的", found.unavailableCount)}${stat("要调用 AI", `${found.estimatedAiCalls} 次`)}</dl>
-<ul class="incoming">${found.incoming.map((item) => `<li><span class="repo"><i>${escapeHtml(item.full.split("/")[0])}/</i>${escapeHtml(item.full.split("/").slice(1).join("/"))}</span>${item.at ? `<time>${item.at.slice(5, 7)}.${item.at.slice(8, 10)}</time>` : ""}</li>`).join("")}</ul>
+<ul class="incoming">${found.incoming.map((item) => `<li><span class="repo"><i>${escapeHtml(item.full.split("/")[0])}/</i>${escapeHtml(item.full.split("/").slice(1).join("/"))}</span>${item.at ? `<time>${dayLabel(item.at).slice(5)}</time>` : ""}</li>`).join("")}</ul>
 <p class="note">已经在这里的不会重复带回，也不会再调用 AI。${found.unavailableCount ? `另有 ${found.unavailableCount} 个星标的仓库已经从 GitHub 上消失，带不回来。` : ""}${found.archived.length ? `在 GitHub 取消了星标的 ${found.archived.length} 个，已经自动归档，列在「已归档」里。` : "在 GitHub 取消了星标的，会自动归档，列在「已归档」里。"}</p></div>`;
       }
       const last = state.sync.runs[0];
@@ -93,7 +93,7 @@ export default {
 <div class="table run-table"><div class="thead" aria-hidden="true"><span>哪天</span><span>带回并整理好</span><span>没整理成</span></div><ul class="rows">${runs
         .map(
           (item) =>
-            `<li class="row run-rec"><time>${dayLabel(item.day)}</time><span class="cat-count"><span class="bar"><i data-bar="${Math.max(item.done ? 2 : 0, Math.round((item.done / max) * 100))}"></i></span><b>${item.done}</b></span><span class="${item.failed ? "run-bad" : "run-none"}">${item.failed ? `${item.failed} 个` : "没有"}</span></li>`
+            `<li class="row run-rec"><time>${dayLabel(item.at)}</time><span class="cat-count"><span class="bar"><i data-bar="${Math.max(item.done ? 2 : 0, Math.round((item.done / max) * 100))}"></i></span><b>${item.done}</b></span><span class="${item.failed ? "run-bad" : "run-none"}">${item.failed ? `${item.failed} 个` : "没有"}</span></li>`
         )
         .join("")}</ul></div>`;
     }

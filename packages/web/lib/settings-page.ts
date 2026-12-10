@@ -51,8 +51,6 @@ export interface SettingsPageInput {
   /** 这个人所有的同步任务，从早到晚 */
   importTasks: ImportTask[];
   latestBackup: BackupResult | null;
-  /** 今天（部署所在时区），导出文件名用 */
-  today: string;
 }
 
 /** 标签编辑里给几个「贴着它的项目」看看 */
@@ -98,7 +96,8 @@ function syncData(tasks: ImportTask[]) {
     failed,
     runs: tasks
       .map((task) => ({
-        day: task.createdAt.slice(0, 10),
+        // 带时间和时区交给页面：哪一天按看的人本地时间算，和首页一致
+        at: task.createdAt,
         done: task.progress.succeeded,
         failed: task.progress.failed,
         total: task.progress.total,
@@ -166,7 +165,6 @@ export function settingsData(input: SettingsPageInput) {
     }
   }
   return {
-    today: input.today,
     viewer: {
       login: input.user.login,
       name: input.user.name,

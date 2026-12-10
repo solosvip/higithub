@@ -793,9 +793,6 @@ async function handleRequest(
         includeUnowned: appUser().isOwner,
       }).tasks,
       latestBackup: backupManager.getLatestBackup(),
-      today: new Intl.DateTimeFormat("en-CA", {
-        timeZone: options.backupTimeZone ?? "UTC",
-      }).format(new Date()),
     });
   };
   // 设置页里的一件事办成了：脚本要新的设置数据（可以捎带别的），没脚本的回设置页那一块
@@ -1513,8 +1510,15 @@ async function handleRequest(
       null,
       2
     );
+    // 页面把浏览器本地的今天带过来，下载到的文件名和页面上写的一致；直接打开网址时按部署时区
+    const asked = requestUrl.searchParams.get("day") ?? "";
+    const day = /^\d{4}-\d{2}-\d{2}$/u.test(asked)
+      ? asked
+      : new Intl.DateTimeFormat("en-CA", {
+          timeZone: options.backupTimeZone ?? "UTC",
+        }).format(new Date());
     response.writeHead(200, {
-      "content-disposition": `attachment; filename="higithub-export-${new Date().toISOString().slice(0, 10)}.json"`,
+      "content-disposition": `attachment; filename="higithub-export-${day}.json"`,
       "content-type": "application/json; charset=utf-8",
     });
     response.end(exported);
