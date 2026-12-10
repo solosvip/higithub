@@ -398,7 +398,7 @@ const account = createAccount({ db, archivedCount: () => archivedCount });
 const firstRun = createFirstRun(document.querySelector(".cues"), {
   onStop: () => sync.stop(),
   onContinue: () => sync.resume(),
-  onDismiss: () => sync.shelve(),
+  onDismiss: () => sync.dismiss(),
 });
 
 const libraryEmpty = () => currentPool().items.length === 0;
@@ -415,7 +415,7 @@ function adoptItem(item, fresh) {
   if (state.sel === oldId) state.sel = item.id;
   if (state.pinned === oldId) state.pinned = item.id;
 }
-const ready = (raw) => {
+const toLibraryItem = (raw) => {
   const item = prepareItem(raw, db.categoryById);
   item.root = item.category?.root ?? item.cat;
   return item;
@@ -434,7 +434,9 @@ function applyState(next) {
       waiting.add(entry.rid);
       const key = `${entry.status}:${entry.pending.paused}:${entry.pending.retriesLeft}`;
       if (have && (!have.pending || have.pendingKey === key)) continue;
-      const placeholder = ready(pendingItem(entry, db.today.toISOString()));
+      const placeholder = toLibraryItem(
+        pendingItem(entry, db.today.toISOString())
+      );
       placeholder.pendingKey = key;
       if (have) adoptItem(have, placeholder);
       else db.items.push(placeholder);
@@ -443,7 +445,7 @@ function applyState(next) {
       // 封面还在找的每次都会再带一遍，一样的就不动
       const synced = JSON.stringify(entry.item);
       if (have?.synced === synced) continue;
-      const organized = ready({ ...entry.item });
+      const organized = toLibraryItem({ ...entry.item });
       organized.synced = synced;
       if (have) adoptItem(have, organized);
       else db.items.push(organized);

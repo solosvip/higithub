@@ -38,6 +38,8 @@ export interface ImportItem {
   retryCount: number;
   /** 首页上点过「收进墙里」：不再单独摆在墙顶上 */
   shelved: boolean;
+  /** 停下的那批里点了「再试一次」：只有这一个接着跑 */
+  solo: boolean;
 }
 
 export interface ImportTask {
@@ -75,9 +77,9 @@ export interface ImportQueue {
   listOpen(userId: string): ImportTask[];
   /**
    * 「收进墙里」：整理好的和没整理成的都收起来，正在跑的任务里还没轮到的留着；
-   * 停下的任务整个收起来。
+   * 停下的任务整个收起来。keepFailed 时没整理成的不动（只收横幅用）。
    */
-  shelve(userId: string): void;
+  shelve(userId: string, keepFailed?: boolean): void;
   /** 把这个人停下的、还有没收起来条目的任务都接着跑。 */
   resumeOpen(userId: string): void;
   claimNext(): ImportItem | null;
@@ -89,8 +91,8 @@ export interface ImportQueue {
   ): void;
   /** 只能重试这个人自己任务里的导入项，别人的当不存在。 */
   retry(itemId: number, viewer: ImportViewer): void;
-  /** 停下这个任务，没轮到的条目原样留着，随时可以继续。 */
-  stop(taskId: string): void;
+  /** 把这个人在跑的任务都停下，没轮到的条目原样留着，随时可以继续。 */
+  stopAll(userId: string): void;
   /** 把停下的任务重新排进队列。 */
   resume(taskId: string): void;
   recoverInterrupted(): void;
@@ -141,6 +143,7 @@ export function openImportQueue(databasePath: string): ImportQueue {
       updated_at TEXT NOT NULL,
       about_json TEXT,
       shelved INTEGER NOT NULL DEFAULT 0,
+      solo INTEGER NOT NULL DEFAULT 0,
       UNIQUE(task_id, repository_id)
     ) STRICT;
   `);
@@ -165,11 +168,19 @@ export function openImportQueue(databasePath: string): ImportQueue {
   }
   // 升级前跑完的导入不该突然摆到墙顶上；还在跑的照常显示
   if (!itemColumns.some((column) => column.name === "shelved")) {
+    // 加列和回填一起成败：只加了列就中断的话，下次启动不会再补
     database.exec(`
+      BEGIN IMMEDIATE;
       ALTER TABLE import_items ADD COLUMN shelved INTEGER NOT NULL DEFAULT 0;
       UPDATE import_items SET shelved = 1
        WHERE task_id IN (SELECT id FROM import_tasks WHERE status = 'completed');
+      COMMIT;
     `);
+  }
+  if (!itemColumns.some((column) => column.name === "solo")) {
+    database.exec(
+      "ALTER TABLE import_items ADD COLUMN solo INTEGER NOT NULL DEFAULT 0"
+    );
   }
 
   const queue: ImportQueue = {
@@ -331,7 +342,7 @@ export function openImportQueue(databasePath: string): ImportQueue {
       }>;
       return rows.map((row) => taskFromRow(database, row));
     },
-    shelve(userId) {
+    shelve(userId, keepFailed = false) {
       database
         .prepare(
           `UPDATE import_items SET shelved = 1
@@ -339,9 +350,10 @@ export function openImportQueue(databasePath: string): ImportQueue {
               AND (
                 status IN ('succeeded', 'failed')
                 OR task_id IN (SELECT id FROM import_tasks WHERE status <> 'running')
-              )`
+              )
+              AND NOT (status = 'failed' AND ?)`
         )
-        .run(userId);
+        .run(userId, keepFailed ? 1 : 0);
     },
     resumeOpen(userId) {
       database
@@ -366,7 +378,7 @@ export function openImportQueue(databasePath: string): ImportQueue {
                FROM import_items
                JOIN import_tasks ON import_tasks.id = import_items.task_id
               WHERE import_items.status = 'waiting'
-                AND import_tasks.status = 'running'
+                AND (import_tasks.status = 'running' OR import_items.solo = 1)
               ORDER BY import_tasks.created_at, import_items.id
               LIMIT 1`
           )
@@ -409,23 +421,43 @@ export function openImportQueue(databasePath: string): ImportQueue {
       if (row.status === "succeeded") return;
       if (row.retry_count >= 3) throw new Error("该项目已达到 3 次重试上限");
       const timestamp = new Date().toISOString();
+      // 停下的那批里还有没轮到的：整批开跑就会多花钱，只放这一个出去
+      const solo = Boolean(
+        database
+          .prepare(
+            `SELECT 1 FROM import_tasks
+              WHERE id = ? AND status <> 'running'
+                AND EXISTS (
+                  SELECT 1 FROM import_items
+                   WHERE task_id = import_tasks.id AND status = 'waiting'
+                )`
+          )
+          .get(row.task_id)
+      );
       database
         .prepare(
-          "UPDATE import_items SET status = 'waiting', failure_stage = NULL, error_message = NULL, retry_count = retry_count + 1, updated_at = ? WHERE id = ?"
+          "UPDATE import_items SET status = 'waiting', failure_stage = NULL, error_message = NULL, retry_count = retry_count + 1, solo = ?, updated_at = ? WHERE id = ?"
         )
-        .run(timestamp, itemId);
+        .run(solo ? 1 : 0, timestamp, itemId);
+      if (solo) return;
       database
         .prepare(
           "UPDATE import_tasks SET status = 'running', updated_at = ? WHERE id = ?"
         )
         .run(timestamp, row.task_id);
     },
-    stop(taskId) {
+    stopAll(userId) {
       database
         .prepare(
-          "UPDATE import_tasks SET status = 'completed', updated_at = ? WHERE id = ? AND status = 'running'"
+          `UPDATE import_items SET solo = 0
+            WHERE task_id IN (SELECT id FROM import_tasks WHERE user_id = ?)`
         )
-        .run(new Date().toISOString(), taskId);
+        .run(userId);
+      database
+        .prepare(
+          "UPDATE import_tasks SET status = 'completed', updated_at = ? WHERE user_id = ? AND status = 'running'"
+        )
+        .run(new Date().toISOString(), userId);
     },
     resume(taskId) {
       database
@@ -523,7 +555,7 @@ function updateItem(
     const timestamp = new Date().toISOString();
     database
       .prepare(
-        "UPDATE import_items SET status = ?, failure_stage = ?, error_message = ?, updated_at = ? WHERE id = ?"
+        "UPDATE import_items SET status = ?, failure_stage = ?, error_message = ?, solo = 0, updated_at = ? WHERE id = ?"
       )
       .run(status, stage, errorMessage, timestamp, itemId);
     const unfinished = Number(
@@ -557,7 +589,7 @@ function taskFromRow(
     .prepare(
       `SELECT id, task_id, repository_id, full_name, canonical_url, starred_at,
               status, failure_stage, error_message, retry_count, about_json,
-              shelved
+              shelved, solo
          FROM import_items WHERE task_id = ? ORDER BY id`
     )
     .all(row.id)
@@ -586,7 +618,7 @@ function getItem(database: DatabaseSync, id: number): ImportItem | null {
               import_items.status,
               import_items.failure_stage, import_items.error_message,
               import_items.retry_count, import_items.about_json,
-              import_items.shelved
+              import_items.shelved, import_items.solo
          FROM import_items
          JOIN import_tasks ON import_tasks.id = import_items.task_id
         WHERE import_items.id = ?`
@@ -610,6 +642,7 @@ function itemFromRow(row: unknown): ImportItem {
     retry_count: number;
     about_json: string | null;
     shelved: number;
+    solo: number;
   };
   return {
     id: item.id,
@@ -629,6 +662,7 @@ function itemFromRow(row: unknown): ImportItem {
     errorMessage: item.error_message,
     retryCount: item.retry_count,
     shelved: item.shelved === 1,
+    solo: item.solo === 1,
   };
 }
 

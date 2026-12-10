@@ -30,17 +30,18 @@ export function createFirstRun(host, { onStop, onContinue, onDismiss }) {
   }
 
   return {
-    /** progress：{ done, total, failed, running }；没有就收起 */
+    /** progress：{ done, total, failed, running, busy }；没有就收起 */
     show(progress) {
       bar.hidden = !progress;
       if (!progress) return;
-      const left = progress.total - progress.done;
+      const left = progress.total - progress.done - progress.busy;
       const got = progress.done - progress.failed;
       done.textContent = progress.done;
       total.textContent = `/ ${progress.total}`;
       fill.style.transform = `scaleX(${progress.total ? progress.done / progress.total : 0})`;
-      bar.classList.toggle("is-done", !left);
-      if (progress.running) {
+      const running = progress.running || (!left && progress.busy > 0);
+      bar.classList.toggle("is-done", !left && !running);
+      if (running) {
         say(
           "running",
           `<i class="spinner" aria-hidden="true"></i><span>第一次同步：正在把你的星标带回来</span>`,
@@ -53,7 +54,7 @@ export function createFirstRun(host, { onStop, onContinue, onDismiss }) {
         say(
           `paused:${left}:${got}`,
           `<span>第一次同步停下了</span>`,
-          `带回来的 ${got} 个已经能找了。接着带剩下的 ${left} 个，要调用 AI 接口 ${left} 次。`,
+          `带回来的 ${got} 个已经能找了。接着带剩下的 ${left} 个，<span class="clause">要调用 AI 接口 ${left} 次。</span>`,
           "接着带回",
           onContinue
         );
@@ -61,7 +62,7 @@ export function createFirstRun(host, { onStop, onContinue, onDismiss }) {
         say(
           `failed:${got}:${progress.failed}`,
           `<span>带回来 ${got} 个，${progress.failed} 个没整理成</span>`,
-          "没整理成的也摆在墙上，点开能看原因、一个个再试。",
+          '没整理成的也摆在墙上，<span class="clause">点开能看原因、一个个再试。</span>',
           "知道了",
           onDismiss
         );
@@ -69,7 +70,7 @@ export function createFirstRun(host, { onStop, onContinue, onDismiss }) {
         say(
           `done:${got}`,
           `${icon("check")}<span>${got} 个星标都带回来了</span>`,
-          "以后在 GitHub 上新点的星，打开这里时会提醒你带回来。",
+          '以后在 GitHub 上新点的星，<span class="clause">打开这里时会提醒你带回来。</span>',
           "知道了",
           onDismiss
         );

@@ -299,6 +299,7 @@ test("第一次进来：只看一眼星标，不调用 AI，也不收任何东�
 test("第一次同步：做到一半，带回来的已经能在墙上搜到", async () => {
   const releaseMiddle = hold("middle-tool");
   const releaseOldest = hold("oldest-tool");
+  unreadable.add("oldest-tool");
   const seen = await look(false);
   const started = await bring(seen.news.items.map((item: Json) => item.rid));
   assert.equal(started.status, 200);
@@ -320,12 +321,28 @@ test("第一次同步：做到一半，带回来的已经能在墙上搜到", as
 
   releaseMiddle();
   releaseOldest();
-  await until((value) => value.firstRun?.done === 3);
+  const finished = await until((value) => value.firstRun?.done === 3);
+  assert.equal(finished.firstRun.failed, 1);
+  assert.equal((await home()).items.length, 2);
+
+  // 横幅上点「知道了」：收起横幅，没整理成的照旧摆在墙上能再试
+  await post("/imports/shelve", { keep: "failed" });
+  const dismissed = await state();
+  assert.equal(dismissed.firstRun, null, "收起横幅以后不再出现");
+  assert.deepEqual(
+    dismissed.entries.map((entry: Json) => [entry.rid, entry.status]),
+    [[101, "failed"]]
+  );
+
+  unreadable.delete("oldest-tool");
+  await post(`/imports/items/${dismissed.entries[0].itemId}/retry`);
+  const retried = await until(
+    (value) => !value.working && value.entries[0]?.status === "succeeded"
+  );
+  assert.equal(retried.firstRun, null, "补上一个不会把横幅又叫出来");
   assert.equal(aiCalls, 3, "说几次就是几次");
   assert.equal((await home()).items.length, 3);
-
   await post("/imports/shelve");
-  assert.equal((await state()).firstRun, null, "收起横幅以后不再出现");
 });
 
 test("之后多了星标：数字对得上，点头才整理，失败的写原因、能单个重试", async () => {
@@ -395,6 +412,81 @@ test("停下的一批关掉页面再打开还在，能接着整理", async () =>
   await post("/imports/shelve");
 });
 
+test("停下以后：手上那条做完自己落下，没轮到的还停着", async () => {
+  stars = [star(109, "held-tool"), star(108, "waiting-tool"), ...stars];
+  const release = hold("held-tool");
+  await look();
+  await bring([109, 108]);
+  await until((value) =>
+    value.entries.some((entry: Json) => entry.status === "processing")
+  );
+  await post("/imports/stop");
+
+  const stopped = await state();
+  assert.deepEqual(
+    stopped.working,
+    { done: 0, total: 1 },
+    "页面要继续问进度，直到手上那条做完"
+  );
+  release();
+  const settled = await until((value) => !value.working);
+  assert.deepEqual(
+    settled.entries.map((entry: Json) => [entry.rid, entry.status]),
+    [
+      [109, "succeeded"],
+      [108, "waiting"],
+    ]
+  );
+  await post("/imports/continue");
+  await until((value) =>
+    value.entries.every((entry: Json) => entry.status === "succeeded")
+  );
+  await post("/imports/shelve");
+});
+
+test("停下的一批里单个再试，只整理这一个", async () => {
+  stars = [
+    star(114, "first-broken"),
+    star(113, "pause-here"),
+    star(112, "still-waiting"),
+    ...stars,
+  ];
+  unreadable.add("first-broken");
+  const release = hold("pause-here");
+  await look();
+  await bring([114, 113, 112]);
+  await until((value) =>
+    value.entries.some(
+      (entry: Json) => entry.rid === 113 && entry.status === "processing"
+    )
+  );
+  await post("/imports/stop");
+  release();
+  const stopped = await until((value) => !value.working);
+  const failed = stopped.entries.find((entry: Json) => entry.rid === 114);
+
+  unreadable.delete("first-broken");
+  const before = aiCalls;
+  await post(`/imports/items/${failed.itemId}/retry`);
+  const done = await until(
+    (value) =>
+      !value.working &&
+      value.entries.find((entry: Json) => entry.rid === 114).status ===
+        "succeeded"
+  );
+  assert.equal(aiCalls, before + 1, "说 1 次就是 1 次");
+  assert.equal(
+    done.entries.find((entry: Json) => entry.rid === 112).pending.paused,
+    true,
+    "没点接着整理的还停着"
+  );
+  await post("/imports/continue");
+  await until((value) =>
+    value.entries.every((entry: Json) => entry.status === "succeeded")
+  );
+  await post("/imports/shelve");
+});
+
 test("取消了星标的照旧归档，并且列得出来", async () => {
   stars = stars.filter((entry) => entry.name !== "oldest-tool");
   const seen = await look();
@@ -456,6 +548,9 @@ test("输入框里认网址：仓库认出项目，别的网址说收不进来�
     "https://gitlab.com/example/tool",
     "https://github.com/trending",
     "https://gist.github.com/example/abc",
+    "gitlab.com/example/tool",
+    "www.gitee.com/example/tool",
+    "看看 bitbucket.org/example/tool",
   ]) {
     assert.deepEqual(parseLink(text), { kind: "other", account: "" }, text);
   }
@@ -484,7 +579,15 @@ test("右上角一次只说一件事，没整理好的先用 GitHub 的原话占
     chipState({ ...quiet, news: [1], working: { done: 1, total: 3 } }),
     { kind: "working", done: 1, total: 3 }
   );
-  assert.deepEqual(chipState({ ...quiet, firstRun: { done: 0 } }), {
+  assert.deepEqual(chipState({ ...quiet, firstRun: "running" }), {
+    kind: "hidden",
+  });
+  // 第一次同步停下了：横幅说停下的事，新星标照样要提示，但不说「已经是最新」
+  assert.deepEqual(chipState({ ...quiet, firstRun: "paused", news: [1] }), {
+    kind: "new",
+    count: 1,
+  });
+  assert.deepEqual(chipState({ ...quiet, firstRun: "paused" }), {
     kind: "hidden",
   });
 

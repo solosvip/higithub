@@ -69,10 +69,13 @@ export function createSync({
       paused: pausedCount(),
       archived: archived.length,
       checkError,
-      firstRun: Boolean(
-        state.firstRun && state.firstRun.done < state.firstRun.total
-      ),
+      firstRun: firstRunPhase(),
     });
+  const firstRunPhase = () => {
+    const run = state.firstRun;
+    if (!run || run.done >= run.total) return null;
+    return run.running ? "running" : "paused";
+  };
 
   // ---------- 提示 ----------
   function paint() {
@@ -353,6 +356,11 @@ export function createSync({
     });
   }
 
+  /** 收起第一次同步的横幅；没整理成的留在墙上 */
+  function dismiss() {
+    return run(async () => apply(await api.shelveImports([...known], true)));
+  }
+
   return {
     start() {
       paint();
@@ -365,6 +373,7 @@ export function createSync({
     resume,
     retry,
     shelve,
+    dismiss,
     recheck: () => check({ force: true }),
     /** 看一眼的结果：news 是 null 表示还没看完 */
     news: () => ({ items: news, error: checkError, aiReady: ready }),

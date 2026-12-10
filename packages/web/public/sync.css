@@ -350,3 +350,11 @@
 .insp-state .btn {
   margin-top: var(--spacing-u3);
 }
+
+/* 手机上要点的按钮不小于 44 像素 */
+@media (width < 48rem) {
+  .pop-failed .btn,
+  .insp-state .btn {
+    height: var(--spacing-u11);
+  }
+}

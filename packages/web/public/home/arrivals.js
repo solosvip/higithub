@@ -73,7 +73,8 @@ export function freshNote(items, { brief = false } = {}) {
 /**
  * 右上角那个提示现在该说哪件事，一次只说一件，最要紧的在前：
  * 正在整理 > 有新星标 > 没整理成 > 停下了 > 归档了几个 > 没看成 > 已经是最新。
- * 第一次同步自己有一条进度横幅，提示不重复说。
+ * 第一次同步自己有一条进度横幅：跑着的时候提示不出声，停下了只说横幅不管的事。
+ * firstRun 是 "running" | "paused" | null。
  */
 export function chipState({
   working,
@@ -84,12 +85,13 @@ export function chipState({
   checkError,
   firstRun,
 }) {
-  if (firstRun) return { kind: "hidden" };
+  if (firstRun === "running") return { kind: "hidden" };
   if (working) return { kind: "working", ...working };
   if (news?.length) return { kind: "new", count: news.length };
   if (failed) return { kind: "failed", count: failed };
   if (paused) return { kind: "paused", count: paused };
   if (archived) return { kind: "archived", count: archived };
   if (checkError) return { kind: "error" };
-  return news ? { kind: "idle" } : { kind: "hidden" };
+  // 第一次同步停下时横幅还挂着，这时说「已经是最新」是自相矛盾
+  return news && !firstRun ? { kind: "idle" } : { kind: "hidden" };
 }

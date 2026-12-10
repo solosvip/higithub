@@ -95,7 +95,7 @@ test("停止后不再派活，重启也不会自己重开，继续才恢复", as
   );
   const task = queue.start(preview.id, user1);
 
-  queue.stop(task.id);
+  queue.stopAll("user-1");
   assert.equal(queue.claimNext(), null);
   // 没轮到的条目留在原地，不能因为停止就丢掉
   assert.equal(queue.getTask(task.id, user1)?.progress.waiting, 2);
@@ -167,6 +167,97 @@ test("导入条目带着点星时间排队，重启后领到的还是那个时�
   );
   const oldTask = queue.start("old-preview", user1);
   assert.equal(oldTask.items[0]?.repository.starredAt, null);
+  queue.close();
+  await rm(directory, { recursive: true, force: true });
+});
+
+test("停下的一批里单个再试，只跑那一个，别的还停着", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "hotgithub-solo-"));
+  const databasePath = path.join(directory, "imports.sqlite");
+  let queue = openImportQueue(databasePath);
+  const task = queue.start(
+    queue.createPreview(
+      "user-1",
+      [repository(40), repository(41), repository(42)],
+      new Set(),
+      0
+    ).id,
+    user1
+  );
+  const first = queue.claimNext();
+  assert.ok(first);
+  queue.markFailed(first.id, "ai", "AI 额度不足");
+  queue.stopAll("user-1");
+
+  queue.retry(first.id, user1);
+  assert.equal(queue.getTask(task.id, user1)?.status, "completed");
+  const again = queue.claimNext();
+  assert.equal(again?.repository.id, 40);
+  // 做到一半重启：这一个照样会做完，别的仍然停着
+  queue.close();
+  queue = openImportQueue(databasePath);
+  queue.recoverInterrupted();
+  assert.equal(queue.claimNext()?.repository.id, 40);
+  queue.markSucceeded(first.id);
+  assert.equal(queue.claimNext(), null);
+  assert.equal(queue.getTask(task.id, user1)?.progress.waiting, 2);
+  queue.close();
+  await rm(directory, { recursive: true, force: true });
+});
+
+test("停下是把这个人正在跑的每一批都停下，单个再试排着的也一起撤回", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "hotgithub-stop-all-"));
+  const queue = openImportQueue(path.join(directory, "imports.sqlite"));
+  const start = (userId: string, ids: number[]) =>
+    queue.start(
+      queue.createPreview(userId, ids.map(repository), new Set(), 0).id,
+      { userId, includeUnowned: false }
+    );
+  const older = start("user-1", [50, 51]);
+  const newer = start("user-1", [52]);
+  const other = start("user-2", [53]);
+
+  queue.stopAll("user-1");
+  assert.equal(queue.getTask(older.id, user1)?.status, "completed");
+  assert.equal(queue.getTask(newer.id, user1)?.status, "completed");
+  assert.equal(queue.claimNext()?.userId, "user-2", "别人的不受影响");
+  assert.equal(
+    queue.getTask(other.id, { userId: "user-2", includeUnowned: false })
+      ?.status,
+    "running"
+  );
+  queue.close();
+  await rm(directory, { recursive: true, force: true });
+});
+
+test("升级前跑完的导入直接算收进墙里，没跑完的照常摆着", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "hotgithub-shelved-"));
+  const databasePath = path.join(directory, "imports.sqlite");
+  let queue = openImportQueue(databasePath);
+  const start = (ids: number[]) =>
+    queue.start(
+      queue.createPreview("user-1", ids.map(repository), new Set(), 0).id,
+      user1
+    );
+  const done = start([60]);
+  const claimed = queue.claimNext();
+  assert.ok(claimed);
+  queue.markSucceeded(claimed.id);
+  const open = start([61]);
+  queue.close();
+
+  const raw = new DatabaseSync(databasePath);
+  for (const column of ["shelved", "about_json", "solo"]) {
+    raw.exec(`ALTER TABLE import_items DROP COLUMN ${column}`);
+  }
+  raw.close();
+  queue = openImportQueue(databasePath);
+  assert.equal(queue.getTask(done.id, user1)?.items[0]?.shelved, true);
+  assert.equal(queue.getTask(open.id, user1)?.items[0]?.shelved, false);
+  assert.deepEqual(
+    queue.listOpen("user-1").map((task) => task.id),
+    [open.id]
+  );
   queue.close();
   await rm(directory, { recursive: true, force: true });
 });

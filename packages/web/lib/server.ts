@@ -1007,7 +1007,7 @@ async function handleRequest(
     return;
   }
 
-  // 只作用于本人最近一次任务，所以不接收任务号，别人的任务碰不到
+  // 只作用于本人的任务（停下是全部在跑的，继续是最近一次），所以不接收任务号，别人的任务碰不到
   if (
     request.method === "POST" &&
     (pathname === "/imports/stop" || pathname === "/imports/resume")
@@ -1016,11 +1016,11 @@ async function handleRequest(
       sendHtml(response, 401, renderLogin());
       return;
     }
-    const task = importQueue.getLatestTask(appUser().id);
-    if (task) {
-      if (pathname === "/imports/stop") {
-        importQueue.stop(task.id);
-      } else {
+    if (pathname === "/imports/stop") {
+      importQueue.stopAll(appUser().id);
+    } else {
+      const task = importQueue.getLatestTask(appUser().id);
+      if (task) {
         importQueue.resume(task.id);
         runImportWorker();
       }
@@ -1146,7 +1146,7 @@ async function handleRequest(
           runImportWorker();
         }
       } else if (pathname === "/imports/shelve") {
-        importQueue.shelve(userId);
+        importQueue.shelve(userId, form.get("keep") === "failed");
       } else if (pathname === "/imports/continue") {
         if (!aiReady())
           throw new Error("请先到设置的「接口」里填好基础分析接口");

@@ -9,8 +9,9 @@ const reservedOwners = new Set(
 
 /** 只取网址里能出现的字符：后面跟着的中文标点和说明不算进去 */
 const urlChars = "[A-Za-z0-9\\-._~:/?#\\[\\]@!$&'()*+,;=%]";
+// 不带 https 的也认，只认常见的域名后缀：「node.js/…」这类还是当词搜
 const webAddress = new RegExp(
-  `https?://${urlChars}+|(?<![A-Za-z0-9._/-])(?:www\\.)?github\\.com/${urlChars}*`,
+  `https?://${urlChars}+|(?<![A-Za-z0-9._/@-])(?:[A-Za-z0-9-]+\\.)+(?:com|org|net|io|cn|dev|app|co|cc)/${urlChars}*`,
   "i"
 );
 const sshAddress = /git@github\.com:([^/\s]+)\/([^/\s]+)/i;

@@ -134,6 +134,8 @@ export interface SyncState {
     total: number;
     failed: number;
     running: boolean;
+    /** 停下以后还在手上的（正在整理的、单个再试排着的），不算进「还剩几个」 */
+    busy: number;
     /** 这一批里最早的点星时间：时间轴一开始就按它铺开，柱子从新到旧长出来 */
     since: string | null;
   } | null;
@@ -170,8 +172,11 @@ export function syncState(input: {
     total: 0,
     failed: 0,
     running: false,
+    busy: 0,
     since: null as string | null,
   };
+  // 横幅只替第一遍带回说话：收起过以后，单个补上的那几个不再把它叫出来
+  let announce = false;
   const entries: SyncEntry[] = [];
   for (const task of input.open) {
     const running = task.status === "running";
@@ -190,9 +195,15 @@ export function syncState(input: {
     for (const item of task.items) {
       if (item.shelved) continue;
       const settled = item.status === "succeeded" || item.status === "failed";
-      if (running) {
+      // 停下的那批里，手上那条和单个再试的也算「正在整理」，页面才会接着问进度
+      const inHand = !running && (item.status === "processing" || item.solo);
+      if (running || inHand) {
         working.total += 1;
         if (settled) working.done += 1;
+      }
+      if (isFirst) {
+        if (inHand) firstRun.busy += 1;
+        if (!item.retryCount && item.status !== "failed") announce = true;
       }
       const entry: SyncEntry = {
         itemId: item.id,
@@ -222,7 +233,7 @@ export function syncState(input: {
           url: item.repository.canonicalUrl,
           at: item.repository.starredAt,
           about: item.repository.about ?? null,
-          paused: !running && item.status === "waiting",
+          paused: !running && item.status === "waiting" && !item.solo,
           error: item.errorMessage,
           retriesLeft: Math.max(0, maxRetries - item.retryCount),
         };
@@ -232,7 +243,7 @@ export function syncState(input: {
   }
   return {
     working: working.total > working.done ? working : null,
-    firstRun: firstRun.total ? firstRun : null,
+    firstRun: firstRun.total && announce ? firstRun : null,
     entries,
   };
 }

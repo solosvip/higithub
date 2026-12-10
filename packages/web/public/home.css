@@ -1289,6 +1289,17 @@
     box-shadow: var(--shadows-paper-raised-hover);
   }
 }
+@media (width < 48rem) {
+  /* 手指点的范围撑到 44 像素高，看起来不变 */
+  .wall-heading-act {
+    position: relative;
+  }
+  .wall-heading-act::before {
+    content: "";
+    position: absolute;
+    inset: calc((var(--spacing-u8) - var(--spacing-u11)) / 2) 0;
+  }
+}
 
 /* 没找到 */
 .empty {
