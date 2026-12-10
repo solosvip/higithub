@@ -51,6 +51,11 @@ export interface RepositorySnapshot {
 export interface RepositoryReader {
   read(url: string, accessToken: string): Promise<RepositorySnapshot>;
   listStarred(accessToken: string): Promise<StarredRepositories>;
+  /** 这个人现在在 GitHub 上是不是还给它点着星（只问这一个，不翻整个星标列表） */
+  isStarred(
+    repository: { owner: string; name: string },
+    accessToken: string
+  ): Promise<boolean>;
   /**
    * 项目当前的 README，取 GitHub 渲染好的 HTML，已经改成能直接放进网页的样子；
    * 项目没有 README 时返回 null。
@@ -164,6 +169,24 @@ export function createGitHubRepositoryReader(input?: {
 }): RepositoryReader {
   const fetchImplementation = input?.fetch ?? fetch;
   return {
+    async isStarred(repository, accessToken) {
+      const response = await fetchImplementation(
+        `https://api.github.com/user/starred/${encodeURIComponent(repository.owner)}/${encodeURIComponent(repository.name)}`,
+        {
+          headers: githubHeaders(accessToken),
+          signal: AbortSignal.timeout(15_000),
+        }
+      ).catch(() => {
+        throw new GitHubRepositoryError(
+          "network",
+          "连不上 GitHub，没法确认星标"
+        );
+      });
+      // GitHub 的约定：点着星回 204，没点回 404
+      if (response.status === 404) return false;
+      ensureSuccessful(response);
+      return true;
+    },
     async listStarred(accessToken) {
       const repositories: StarredRepository[] = [];
       let unavailableCount = 0;

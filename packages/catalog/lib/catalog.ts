@@ -29,6 +29,10 @@ import {
 } from "./usage-tags.ts";
 
 export type { PendingTag, PendingTagResult, UsageTag } from "./usage-tags.ts";
+export {
+  maxUsageTagNoteLength,
+  maxUsageTagsPerCollection,
+} from "./usage-tags.ts";
 export { defaultUsageTags, legacyUsageTagMap } from "./usage-tag-table.ts";
 
 /**

@@ -69,6 +69,26 @@ test("上传、替换、恢复默认：替换后版本号变了，恢复默认�
   covers.close();
 });
 
+test("收藏被删掉时忘掉它：各种封面和封面任务都清掉，别的收藏不受影响", async () => {
+  const covers = openCovers(path.join(directory, "forget.sqlite"));
+  covers.queueTasks([
+    { collectionId: 31, userId: "someone" },
+    { collectionId: 32, userId: "someone" },
+  ]);
+  assert.ok(covers.getTask(31), "先排上了封面任务");
+  await covers.saveUpload(31, await picture(1600, 800, "png"));
+  await covers.saveGenerated(31, await picture(1600, 800, "jpeg"));
+  await covers.saveUpload(32, await picture(1600, 800, "png"));
+
+  covers.forget(31);
+  assert.equal(covers.image(31), null);
+  assert.deepEqual(covers.storedSources(31), []);
+  assert.equal(covers.getTask(31), null, "封面任务一起清掉");
+  assert.ok(covers.image(32), "别的收藏的封面还在");
+  assert.ok(covers.getTask(32));
+  covers.close();
+});
+
 test("不是图片、SVG、超过 10MB 的文件都不收", async () => {
   const covers = openCovers(path.join(directory, "reject.sqlite"));
   const rejects = async (input: Uint8Array, message: RegExp) =>

@@ -4,6 +4,8 @@ export {
   maxCollectionOneLineLength,
   maxTechTagLength,
   maxUsageTagLength,
+  maxUsageTagNoteLength,
+  maxUsageTagsPerCollection,
   openCatalog,
   type Catalog,
   type CategoryAppearance,

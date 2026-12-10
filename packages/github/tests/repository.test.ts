@@ -917,3 +917,32 @@ test("README 第一张图：宽度写成百分比的大图不算小图标；图�
     "图片早就删了（404），当作 README 里没有图"
   );
 });
+
+test("只问一个项目还点没点着星：204 是点着，404 是没点，登录失效照常报错", async () => {
+  const asked: string[] = [];
+  const reader = createGitHubRepositoryReader({
+    fetch: async (input) => {
+      const url = String(input);
+      asked.push(url);
+      if (url.endsWith("/still/starred"))
+        return new Response(null, { status: 204 });
+      if (url.endsWith("/no/longer"))
+        return new Response(null, { status: 404 });
+      return new Response(null, { status: 401 });
+    },
+  });
+  assert.equal(
+    await reader.isStarred({ owner: "still", name: "starred" }, "t"),
+    true
+  );
+  assert.equal(
+    await reader.isStarred({ owner: "no", name: "longer" }, "t"),
+    false
+  );
+  await assert.rejects(
+    () => reader.isStarred({ owner: "x", name: "y" }, "t"),
+    (error) =>
+      error instanceof GitHubRepositoryError && error.code === "unauthorized"
+  );
+  assert.equal(asked[0], "https://api.github.com/user/starred/still/starred");
+});

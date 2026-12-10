@@ -324,6 +324,21 @@ kbd {
 }
 
 /* 开关 */
+.switch {
+  position: relative;
+  flex: none;
+  width: var(--components-paper-control-switch-width);
+  height: var(--components-paper-control-switch-height);
+  border-radius: var(--rounded-full);
+  background: var(--colors-fill-3);
+  transition: background var(--motion-base) ease;
+}
+.switch[aria-checked="true"] {
+  background: var(--colors-ink-1);
+}
+.switch[disabled] {
+  cursor: progress;
+}
 .switch::after {
   content: "";
   position: absolute;

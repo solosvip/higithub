@@ -177,10 +177,11 @@ export function embedJson(value: unknown): string {
     .replaceAll(" ", "\\u2029");
 }
 
-const brandStar =
+export const brandStar =
   '<svg class="brand-star" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.6c.4 0 .8.2 1 .6l2.3 4.9 5.3.7c.9.1 1.3 1.2.6 1.9l-3.9 3.7 1 5.3c.2.9-.8 1.6-1.6 1.2L12 18.3l-4.7 2.6c-.8.4-1.8-.3-1.6-1.2l1-5.3-3.9-3.7c-.7-.7-.3-1.8.6-1.9l5.3-.7L11 3.2c.2-.4.6-.6 1-.6z"/></svg>';
 
-function paperDocument(input: {
+/** 纸面页面的架子。script 是 /assets/<版本>/ 下面的脚本，比如 "home/main"、"settings/main" */
+export function paperDocument(input: {
   title: string;
   styles: string[];
   script: string;
@@ -200,7 +201,7 @@ function paperDocument(input: {
     <link rel="stylesheet" href="/assets/tokens.css?v=${v}">
     <link rel="stylesheet" href="/assets/paper.css?v=${v}">
     ${input.styles.map((name) => `<link rel="stylesheet" href="/assets/${name}.css?v=${v}">`).join("\n    ")}
-    <script type="module" src="/assets/${v}/home/${input.script}.js"></script>
+    <script type="module" src="/assets/${v}/${input.script}.js"></script>
   </head>
   <body${input.bodyClass ? ` class="${input.bodyClass}"` : ""}>${input.body}</body>
 </html>`;
@@ -210,7 +211,7 @@ export function renderHomePage(input: HomePageInput): string {
   return paperDocument({
     title: "HiGitHub",
     styles: ["home"],
-    script: "main",
+    script: "home/main",
     assetVersion: input.assetVersion,
     bodyClass: "is-booting",
     body: `
@@ -280,7 +281,7 @@ export function renderLoginPage(input: {
   return paperDocument({
     title: "登录 · HiGitHub",
     styles: ["login"],
-    script: "login",
+    script: "home/login",
     assetVersion: input.assetVersion,
     bodyClass: `login-page${closed ? " is-closed" : ""}`,
     body: `
