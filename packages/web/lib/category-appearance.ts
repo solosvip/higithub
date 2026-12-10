@@ -92,6 +92,18 @@ export function renderCategoryGlyph(icon: CategoryIcon): string {
   return svg(iconShapes[icon]);
 }
 
+/** 设置页挑颜色、图标用的全套选项：色板名字、图标名字和画好的线稿 */
+export function categoryAppearanceOptions() {
+  return {
+    colors: categoryColors.map((id) => ({ id, name: colorNames[id] })),
+    icons: categoryIcons.map((id) => ({
+      id,
+      name: iconNames[id],
+      svg: svg(iconShapes[id]),
+    })),
+  };
+}
+
 export function renderAllCollectionsIcon(): string {
   return `<span class="category-icon category-icon-all">${svg(allCollectionsShape)}</span>`;
 }

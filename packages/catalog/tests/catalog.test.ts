@@ -526,6 +526,7 @@ test("手动编辑只更新本人的简介和标签，列表、搜索和筛选�
       oneLine: "新版手写简介",
       usageTags: ["api 文档", "团队协作"],
       techTags: [],
+      handEdited: { oneLine: true, tags: true },
     },
   });
   assert.deepEqual(
@@ -1416,7 +1417,7 @@ test("老数据库升级后，分类按编号或名字配上默认颜色图标�
     check
       .prepare("SELECT value FROM app_metadata WHERE key = 'schema_version'")
       .get()?.value,
-    "7"
+    "8"
   );
   check.close();
   after.close();
@@ -1557,4 +1558,59 @@ test("老库升级后补点星时间：只改点星时间，别的一字不动�
   assert.equal(archived?.status, "archived");
   assert.equal(archived?.starredAt, "2024-12-03T10:00:00.000Z");
   upgraded.close();
+});
+
+test("手改过哪几项记在收藏上：原样保存不记，别人那份带的记号不算我的", () => {
+  const handEdited = (repositoryId: number) =>
+    catalog.findByRepositoryId(repositoryId)?.organization.handEdited;
+  saveCollection({
+    id: 9181,
+    owner: "tools",
+    name: "hand-edited",
+    description: "test",
+    language: "Go",
+    categoryId: "other",
+    oneLine: "原来的简介",
+    usageTags: ["旧用途"],
+    techTags: ["Go", "SQLite"],
+    stars: 3,
+    source: "stars",
+  });
+  const item = catalog.findByRepositoryId(9181);
+  assert.ok(item);
+  const edit = (oneLine: string, techTags: string[]) =>
+    catalog.setCollectionDetails(item.id, {
+      oneLine,
+      usageTags: ["旧用途"],
+      techTags,
+    });
+
+  edit("原来的简介", ["SQLite", "Go"]);
+  assert.equal(handEdited(9181), undefined, "原样保存（顺序换了也一样）不记");
+  edit("我自己写的", ["Go", "SQLite"]);
+  assert.deepEqual(handEdited(9181), { oneLine: true });
+  edit("我自己写的", ["Go"]);
+  assert.deepEqual(handEdited(9181), { oneLine: true, tags: true });
+
+  // 「我也收藏」把别人的整理结果原样拿来；贴链接时在预览里改了标签算手改
+  const theirs = catalog.getCollection(item.id)?.organization;
+  assert.ok(theirs);
+  const collect = (repositoryId: number, usageTags: string[]) => {
+    const draft = catalog.createDraft({
+      ...item.repository,
+      id: repositoryId,
+      readme: null,
+    });
+    catalog.saveDraftOrganization(draft.id, theirs);
+    catalog.confirmDraft({
+      id: draft.id,
+      categoryId: "other",
+      usageTags,
+      techTags: theirs.techTags,
+    });
+  };
+  collect(9182, theirs.usageTags);
+  assert.equal(handEdited(9182), undefined);
+  collect(9183, ["换一个"]);
+  assert.deepEqual(handEdited(9183), { tags: true });
 });

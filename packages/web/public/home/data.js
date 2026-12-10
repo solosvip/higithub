@@ -124,6 +124,8 @@ export function previewTags(item) {
 export const pad2 = (n) => String(n).padStart(2, "0");
 export const dateLabel = (date) =>
   `${date.getFullYear()}.${pad2(date.getMonth() + 1)}.${pad2(date.getDate())}`;
+/** 服务器给的时间点（带时区）按看的人本地时间写成哪一天；首页和设置页同一个算法 */
+export const dayLabel = (iso) => dateLabel(new Date(iso));
 export const starsLabel = (n) =>
   n >= 10000
     ? `${(n / 1000).toFixed(n >= 100000 ? 0 : 1).replace(/\.0$/, "")}k`

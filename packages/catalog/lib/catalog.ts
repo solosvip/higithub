@@ -5,6 +5,35 @@ import { DatabaseSync } from "node:sqlite";
 
 import type { RepositorySnapshot } from "../../github/index.ts";
 import type { Organization } from "../../organizer/index.ts";
+import {
+  addUsageTag,
+  adoptPendingTag,
+  canonicalUsageTags,
+  deleteUsageTag,
+  discardPendingTag,
+  hasCollections,
+  listPendingTags,
+  listUsageTags,
+  mergePendingTag,
+  mergeUsageTags,
+  migrateUsageTags,
+  needsUsageTagMigration,
+  recordPendingTag,
+  renameUsageTag,
+  seedDefaultUsageTags,
+  setUsageTagNote,
+  usageTagSchemaSql,
+  type PendingTag,
+  type PendingTagResult,
+  type UsageTag,
+} from "./usage-tags.ts";
+
+export type { PendingTag, PendingTagResult, UsageTag } from "./usage-tags.ts";
+export {
+  maxUsageTagNoteLength,
+  maxUsageTagsPerCollection,
+} from "./usage-tags.ts";
+export { defaultUsageTags, legacyUsageTagMap } from "./usage-tag-table.ts";
 
 /**
  * 分类可选的颜色和图标。存的是名字不是色值：具体颜色由设计规范的令牌决定，
@@ -72,10 +101,18 @@ export interface CollectionDraft {
   organization: Organization | null;
 }
 
+/** 用户手改过收藏里的哪几项：批量重新整理时这几项不动。只记在收藏上，AI 整理出来的结果里没有 */
+export interface HandEdited {
+  oneLine?: true;
+  tags?: true;
+}
+
+type CollectedOrganization = Organization & { handEdited?: HandEdited };
+
 export interface Collection {
   id: number;
   repository: Omit<RepositorySnapshot, "readme">;
-  organization: Organization;
+  organization: CollectedOrganization;
   category: Category;
   status: "active" | "archived";
   /** 这条收藏是从 Stars 同步来的，还是手动粘链接加的 */
@@ -179,6 +216,26 @@ export interface Catalog {
   adoptCategorySuggestion(id: number): Category;
   ignoreCategorySuggestion(id: number): void;
   setCollectionStatus(id: number, status: "active" | "archived"): void;
+  /** 彻底删掉一条已归档的收藏和它的整理结果；在用的不能删（先归档） */
+  deleteArchivedCollection(id: number): Collection;
+  /** 标签表：按自己排的顺序，带每个标签在用的收藏里贴了几个 */
+  listUsageTags(): UsageTag[];
+  addUsageTag(name: string, note?: string): UsageTag;
+  /** 改名：贴着它的收藏（含已归档的）一起换成新名字 */
+  renameUsageTag(name: string, newName: string): void;
+  setUsageTagNote(name: string, note: string): void;
+  /** 把几个标签并成 into：贴着它们的收藏改贴 into，其余从表里拿掉；返回改了几条收藏 */
+  mergeUsageTags(names: string[], into: string): number;
+  /** 从表里删掉，贴着它的收藏一起去掉；返回改了几条收藏 */
+  deleteUsageTag(name: string): number;
+  /** 整理时 AI 想贴、表里没有的标签记成待收；表里已经有同一个时返回 null */
+  recordPendingTag(name: string, collectionId: number): PendingTag | null;
+  listPendingTags(): PendingTag[];
+  /** 收进表：提过它的收藏自动贴上（仍不超过 4 个） */
+  adoptPendingTag(id: number, name?: string): PendingTagResult;
+  /** 并入已有标签：提过它的收藏贴上那个已有的 */
+  mergePendingTag(id: number, into: string): PendingTagResult;
+  discardPendingTag(id: number): void;
   /**
    * 同步 Stars 用：来自 Stars 的活跃收藏里，不在当前星标列表里的自动归档，返回被归档的那些。
    * 手动收藏一概不动；重新加星也不会自动恢复——归档列表随时可以手动恢复。
@@ -199,6 +256,8 @@ export interface Catalog {
     categories: Category[];
     collections: Collection[];
     categorySuggestions: Array<{ id: number; name: string; status: string }>;
+    usageTags: UsageTag[];
+    pendingTags: PendingTag[];
   };
 }
 
@@ -377,8 +436,12 @@ function ensureCollectionSource(database: DatabaseSync): void {
 
 export function openCatalog(
   databasePath: string,
-  /** ownerLogin：部署时指定的站主 GitHub 登录名，留空表示不指定 */
-  options: { ownerLogin?: string } = {}
+  options: {
+    /** 部署时指定的站主 GitHub 登录名，留空表示不指定 */
+    ownerLogin?: string;
+    /** 要改动老数据的升级（如换标签表）先把整个库备份到这里；不给就不备份 */
+    backupDirectory?: string;
+  } = {}
 ): CatalogStore {
   const ownerLogin = options.ownerLogin?.trim() ?? "";
   if (databasePath !== ":memory:") {
@@ -393,11 +456,22 @@ export function openCatalog(
   ensureCategoryAppearance(database);
   ensureCategoryNote(database);
   ensureCollectionStarredAt(database);
+  database.exec(usageTagSchemaSql);
+  if (needsUsageTagMigration(database)) {
+    if (
+      options.backupDirectory &&
+      databasePath !== ":memory:" &&
+      hasCollections(database)
+    ) {
+      backupBeforeMigration(database, options.backupDirectory, "tag-table");
+    }
+    migrateUsageTags(database);
+  }
   database
     .prepare(
       "INSERT INTO app_metadata (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
     )
-    .run("schema_version", "7");
+    .run("schema_version", catalogSchemaVersion);
 
   const store: CatalogStore = {
     close: () => database.close(),
@@ -548,6 +622,27 @@ export function openCatalog(
   return store;
 }
 
+/** 数据库结构的版本；备份检查要它和这里一致 */
+export const catalogSchemaVersion = "8";
+
+/**
+ * 改动老数据之前，把整个库原样存一份（SQLite 的 VACUUM INTO，存的是一份完整的库）。
+ * 文件名和每天的自动备份不同，不会被按天清理，也不算「最新的自动备份」。
+ */
+function backupBeforeMigration(
+  database: DatabaseSync,
+  directory: string,
+  reason: string
+): void {
+  mkdirSync(directory, { recursive: true });
+  const stamp = new Date().toISOString().slice(0, 19).replaceAll(":", "-");
+  const target = path.join(
+    directory,
+    `hotgithub-before-${reason}-${stamp}.sqlite`
+  );
+  database.prepare("VACUUM INTO ?").run(target);
+}
+
 function createUserCatalog(database: DatabaseSync, userId: string): Catalog {
   const catalog: Catalog = {
     listCategories: () =>
@@ -608,10 +703,18 @@ function createUserCatalog(database: DatabaseSync, userId: string): Catalog {
       if (!draft?.organization) throw new Error("收藏预览不存在或尚未整理");
       const category = getEnabledCategory(database, userId, input.categoryId);
       if (!category) throw new Error("所选分类不存在或已停用");
-      const organization: Organization = {
-        ...draft.organization,
+      // 别人那份整理结果（「我也收藏」）里可能带着他的手改记号，那不是我改的
+      const { handEdited: _theirs, ...drafted } =
+        draft.organization as CollectedOrganization;
+      const tags = collectionTags(input, drafted);
+      const organization: CollectedOrganization = {
+        ...drafted,
         categoryId: category.id,
-        ...collectionTags(input, draft.organization),
+        ...tags,
+        // 确认前在预览里改过标签，也算手改
+        ...(sameCollectionTags(tags, collectionTags(drafted, drafted))
+          ? {}
+          : { handEdited: { tags: true } }),
       };
       const { readme: _discardedReadme, ...repository } = draft.repository;
       const timestamp = new Date().toISOString();
@@ -957,21 +1060,31 @@ function createUserCatalog(database: DatabaseSync, userId: string): Catalog {
           `简介须为一行，最多 ${maxCollectionOneLineLength} 个字符`
         );
       }
-      const { usageTags, techTags } = collectionTags(
-        details,
-        collection.organization
-      );
+      const tags = collectionTags(details, collection.organization);
+      const techTags = tags.techTags;
+      // 手动加的用途标签：表里有同一个就用表里的写法，没有就当场收进表（自己加的不走待收）
+      const usageTags = canonicalUsageTags(database, userId, tags.usageTags);
+      // 记下手改过哪几项（只记真的改了的），批量重新整理时跳过
+      const previous = collection.organization;
+      const handEdited: HandEdited = { ...previous.handEdited };
+      if (oneLine !== previous.oneLine) handEdited.oneLine = true;
+      if (!sameCollectionTags({ usageTags, techTags }, previous)) {
+        handEdited.tags = true;
+      }
+      const organization: CollectedOrganization = {
+        ...previous,
+        oneLine,
+        usageTags,
+        techTags,
+        ...(Object.keys(handEdited).length > 0 ? { handEdited } : {}),
+      };
       const result = database
         .prepare(
-          `UPDATE collections SET organization_json = json_set(
-             organization_json, '$.oneLine', ?, '$.usageTags', json(?), '$.techTags', json(?)
-           ), updated_at = ?
+          `UPDATE collections SET organization_json = ?, updated_at = ?
            WHERE id = ? AND user_id = ? AND status = 'active'`
         )
         .run(
-          oneLine,
-          JSON.stringify(usageTags),
-          JSON.stringify(techTags),
+          JSON.stringify(organization),
           new Date().toISOString(),
           collectionId,
           userId
@@ -1034,6 +1147,43 @@ function createUserCatalog(database: DatabaseSync, userId: string): Catalog {
         .run(id, userId);
       if (result.changes !== 1) throw new Error("分类建议不存在或已处理");
     },
+    deleteArchivedCollection(id) {
+      const collection = catalog.getCollection(id);
+      if (!collection) throw new Error("收藏不存在");
+      if (collection.status !== "archived") {
+        throw new Error("只能删除已归档的收藏，先归档再删");
+      }
+      database
+        .prepare(
+          "DELETE FROM collections WHERE id = ? AND user_id = ? AND status = 'archived'"
+        )
+        .run(id, userId);
+      // 只有它提过的待收标签，没人提了就不再列着
+      database
+        .prepare(
+          `DELETE FROM pending_tags WHERE user_id = ? AND NOT EXISTS (
+             SELECT 1 FROM pending_tag_collections WHERE pending_tag_id = pending_tags.id)`
+        )
+        .run(userId);
+      return collection;
+    },
+    listUsageTags: () => listUsageTags(database, userId),
+    addUsageTag: (name, note = "") =>
+      addUsageTag(database, userId, name, note, maxUsageTagLength),
+    renameUsageTag: (name, newName) =>
+      renameUsageTag(database, userId, name, newName, maxUsageTagLength),
+    setUsageTagNote: (name, note) =>
+      setUsageTagNote(database, userId, name, note),
+    mergeUsageTags: (names, into) =>
+      mergeUsageTags(database, userId, names, into),
+    deleteUsageTag: (name) => deleteUsageTag(database, userId, name),
+    recordPendingTag: (name, collectionId) =>
+      recordPendingTag(database, userId, name, collectionId, maxUsageTagLength),
+    listPendingTags: () => listPendingTags(database, userId),
+    adoptPendingTag: (id, name) =>
+      adoptPendingTag(database, userId, id, name, maxUsageTagLength),
+    mergePendingTag: (id, into) => mergePendingTag(database, userId, id, into),
+    discardPendingTag: (id) => discardPendingTag(database, userId, id),
     setCollectionStatus(id, status) {
       const result = database
         .prepare(
@@ -1143,6 +1293,8 @@ function createUserCatalog(database: DatabaseSync, userId: string): Catalog {
             (row) =>
               row as unknown as { id: number; name: string; status: string }
           ),
+        usageTags: listUsageTags(database, userId),
+        pendingTags: listPendingTags(database, userId),
       };
     },
   };
@@ -1273,6 +1425,8 @@ function createUser(
         appearance.icon
       );
     });
+    // 标签表也一样：从默认表起步，各改各的
+    seedDefaultUsageTags(database, id);
     database.exec("COMMIT");
   } catch (error) {
     if (database.isTransaction) database.exec("ROLLBACK");
@@ -1732,6 +1886,18 @@ function collectionTags(
       maxTechTagLength
     ),
   };
+}
+
+/** 两份标签是不是同一套（顺序不算） */
+function sameCollectionTags(
+  left: Pick<CollectionDetails, "usageTags" | "techTags">,
+  right: Pick<CollectionDetails, "usageTags" | "techTags">
+): boolean {
+  const same = (a: string[], b: string[]) =>
+    a.length === b.length && a.every((tag) => b.includes(tag));
+  return (
+    same(left.usageTags, right.usageTags) && same(left.techTags, right.techTags)
+  );
 }
 
 function normalizeTags(

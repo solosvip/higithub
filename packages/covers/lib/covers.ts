@@ -70,6 +70,8 @@ export interface CoverStore {
   saveUpload(collectionId: number, file: Uint8Array): Promise<CoverInfo>;
   /** 去掉上传的封面，回到下一优先级 */
   removeUpload(collectionId: number): void;
+  /** 收藏被删掉了：它的封面图片和封面任务一起清掉 */
+  forget(collectionId: number): void;
   /** 存项目自带的封面（从 GitHub 下载来的原图），规格和上传的一样 */
   saveProject(collectionId: number, file: Uint8Array): Promise<CoverInfo>;
   /** 存 README 里的第一张图当封面，规格和上传的一样 */
@@ -246,6 +248,14 @@ export function openCovers(databasePath: string): CoverStore {
           )
           .all(collectionId) as Array<{ source: CoverSource }>
       ).map((row) => row.source);
+    },
+    forget(collectionId) {
+      database
+        .prepare("DELETE FROM covers WHERE collection_id = ?")
+        .run(collectionId);
+      database
+        .prepare("DELETE FROM cover_tasks WHERE collection_id = ?")
+        .run(collectionId);
     },
     removeUpload(collectionId) {
       database

@@ -139,6 +139,11 @@ export interface HomePageInput {
   /** 本人在用的收藏（已归档的不上墙，只给个数） */
   collections: Collection[];
   archivedCount: number;
+  /** 头像菜单里的两个开关：允许新朋友加入（只有管理员看得到）、已经加入了几位 */
+  registrationOpen: boolean;
+  friendCount: number;
+  /** 自己的用途标签表：预览栏手动加标签时从这里挑 */
+  usageTags: string[];
   covers: Map<number, CoverInfo>;
   assetVersion: string;
   /** 刚才的操作没办成时，一进页面就告诉他为什么 */
@@ -158,6 +163,10 @@ export function homeData(input: HomePageInput) {
       homeItem(collection, input.covers.get(collection.id))
     ),
     archivedCount: input.archivedCount,
+    share: input.account.sharesCollections,
+    join: input.account.isOwner ? input.registrationOpen : null,
+    friends: input.account.isOwner ? input.friendCount : null,
+    usageTags: input.usageTags,
     limits: {
       oneLine: maxCollectionOneLineLength,
       usageTag: maxUsageTagLength,
@@ -179,10 +188,11 @@ export function embedJson(value: unknown): string {
     .replaceAll(" ", "\\u2029");
 }
 
-const brandStar =
+export const brandStar =
   '<svg class="brand-star" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.6c.4 0 .8.2 1 .6l2.3 4.9 5.3.7c.9.1 1.3 1.2.6 1.9l-3.9 3.7 1 5.3c.2.9-.8 1.6-1.6 1.2L12 18.3l-4.7 2.6c-.8.4-1.8-.3-1.6-1.2l1-5.3-3.9-3.7c-.7-.7-.3-1.8.6-1.9l5.3-.7L11 3.2c.2-.4.6-.6 1-.6z"/></svg>';
 
-function paperDocument(input: {
+/** 纸面页面的架子。script 是 /assets/<版本>/ 下面的脚本，比如 "home/main"、"settings/main" */
+export function paperDocument(input: {
   title: string;
   styles: string[];
   script: string;
@@ -202,7 +212,7 @@ function paperDocument(input: {
     <link rel="stylesheet" href="/assets/tokens.css?v=${v}">
     <link rel="stylesheet" href="/assets/paper.css?v=${v}">
     ${input.styles.map((name) => `<link rel="stylesheet" href="/assets/${name}.css?v=${v}">`).join("\n    ")}
-    <script type="module" src="/assets/${v}/home/${input.script}.js"></script>
+    <script type="module" src="/assets/${v}/${input.script}.js"></script>
   </head>
   <body${input.bodyClass ? ` class="${input.bodyClass}"` : ""}>${input.body}</body>
 </html>`;
@@ -212,7 +222,7 @@ export function renderHomePage(input: HomePageInput): string {
   return paperDocument({
     title: "HiGitHub",
     styles: ["home", "constellation"],
-    script: "main",
+    script: "home/main",
     assetVersion: input.assetVersion,
     bodyClass: "is-booting",
     body: `
@@ -282,7 +292,7 @@ export function renderLoginPage(input: {
   return paperDocument({
     title: "登录 · HiGitHub",
     styles: ["login", "constellation"],
-    script: "login",
+    script: "home/login",
     assetVersion: input.assetVersion,
     bodyClass: `login-page${closed ? " is-closed" : ""}`,
     body: `

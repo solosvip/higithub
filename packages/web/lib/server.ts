@@ -90,6 +90,12 @@ import {
   renderHomePage,
   renderLoginPage,
 } from "./home-page.ts";
+import {
+  renderSettingsPage,
+  settingsData,
+  usageTagsByUse,
+  type SettingsData,
+} from "./settings-page.ts";
 import { createStarredTimesBackfill } from "./starred-times.ts";
 
 export interface WebServerOptions {
@@ -133,19 +139,24 @@ const appScript = readFileSync(
 );
 // 首页「找」和登录页用的样式：纸、墨、荧光笔；星图封面的样式朋友页、归档页也用
 const paperStyles: Record<string, string> = Object.fromEntries(
-  ["paper", "home", "login", "constellation"].map((name) => [
+  ["paper", "home", "login", "settings", "constellation"].map((name) => [
     name,
     readFileSync(new URL(`../public/${name}.css`, import.meta.url), "utf8"),
   ])
 );
-// 首页的脚本拆成几个小模块，互相按相对路径引用；地址里带版本号，部署后整套一起换
-const homeScripts = new Map(
-  readdirSync(new URL("../public/home/", import.meta.url))
-    .filter((name) => name.endsWith(".js"))
-    .map((name) => [
-      name.slice(0, -3),
-      readFileSync(new URL(`../public/home/${name}`, import.meta.url), "utf8"),
-    ])
+// 首页和设置页的脚本拆成几个小模块，互相按相对路径引用；地址里带版本号，部署后整套一起换
+const pageScripts = new Map(
+  ["home", "settings", "settings/sections"].flatMap((folder) =>
+    readdirSync(new URL(`../public/${folder}/`, import.meta.url))
+      .filter((name) => name.endsWith(".js"))
+      .map((name) => [
+        `${folder}/${name.slice(0, -3)}`,
+        readFileSync(
+          new URL(`../public/${folder}/${name}`, import.meta.url),
+          "utf8"
+        ),
+      ])
+  )
 );
 const fonts = new Map(
   ["Geist-latin", "GeistMono-latin"].map((name) => [
@@ -161,6 +172,7 @@ const tokenCss = readFileSync(
 export function createWebServer(options: WebServerOptions): Server {
   const store = openCatalog(options.databasePath, {
     ownerLogin: options.authentication.allowedLogin,
+    backupDirectory: options.backupDirectory,
   });
   // 封面表要在第一次备份前建好，备份检查会要它
   const covers = openCovers(options.databasePath);
@@ -488,10 +500,11 @@ async function handleRequest(
     return;
   }
 
-  const homeScriptRoute = /^\/assets\/[a-z0-9]+\/home\/([a-z]+)\.js$/u.exec(
-    pathname
-  )?.[1];
-  const homeScript = homeScriptRoute && homeScripts.get(homeScriptRoute);
+  const pageScriptRoute =
+    /^\/assets\/[a-z0-9]+\/((?:home|settings(?:\/sections)?)\/[a-z]+)\.js$/u.exec(
+      pathname
+    )?.[1];
+  const homeScript = pageScriptRoute && pageScripts.get(pageScriptRoute);
   if (request.method === "GET" && homeScript) {
     response.writeHead(200, {
       "cache-control": assetCacheControl,
@@ -672,26 +685,6 @@ async function handleRequest(
     ...(activeCategoryId ? { activeCategoryId } : {}),
   });
 
-  // 数据设置页：各栏要的数据统一在这里取，路由只传这次要显示的提示
-  const dataSettingsPage = (
-    viewer: AuthenticatedUser,
-    notice: DataSettingsNotice = {}
-  ): string =>
-    renderDataSettings(viewer, navData("settings"), {
-      account: appUser(),
-      registrationOpen: store.isRegistrationOpen(),
-      defaultModel: options.aiModelName,
-      aiConfiguration: authentication.getAiConfiguration(appUser().id),
-      imageConfiguration: authentication.getImageConfiguration(appUser().id),
-      coverTest: coverTests.get(appUser().id),
-      coverPrompt: {
-        template: covers.promptTemplate(appUser().id),
-        custom: covers.hasCustomPromptTemplate(appUser().id),
-      },
-      latestBackup: backupManager.getLatestBackup(),
-      ...notice,
-    });
-
   // 一批收藏里有图片封面的，换成封面图片地址
   const coverUrls = (collections: Collection[]): Map<number, string> =>
     new Map(
@@ -712,6 +705,11 @@ async function handleRequest(
         status: "archived",
         sort: "recent",
       }).length,
+      registrationOpen: store.isRegistrationOpen(),
+      friendCount: Math.max(0, store.listUsers().length - 1),
+      usageTags: usageTagsByUse(catalog().listUsageTags()).map(
+        (tag) => tag.name
+      ),
       covers: covers.current(collections.map((item) => item.id)),
       assetVersion,
       notice,
@@ -761,6 +759,63 @@ async function handleRequest(
     else sendHtml(response, status, homePage(viewer, message));
   };
 
+  // 设置页要的整份数据：各块都照它画，改完一件事回一份新的
+  const settingsPageData = (): SettingsData => {
+    const collections = catalog().listCollections();
+    const archived = catalog().searchCollections({
+      status: "archived",
+      sort: "recent",
+    });
+    return settingsData({
+      user: user as AuthenticatedUser,
+      account: appUser(),
+      registrationOpen: store.isRegistrationOpen(),
+      friendCount: Math.max(0, store.listUsers().length - 1),
+      categories: catalog().listCategories(),
+      suggestions: catalog().listCategorySuggestions(),
+      collections,
+      archived,
+      covers: covers.current(
+        [...collections, ...archived].map((item) => item.id)
+      ),
+      usageTags: catalog().listUsageTags(),
+      pendingTags: catalog().listPendingTags(),
+      ai: authentication.getAiConfiguration(appUser().id),
+      aiFromServer: Boolean(options.organizer),
+      image: authentication.getImageConfiguration(appUser().id),
+      coverPrompt: {
+        template: covers.promptTemplate(appUser().id),
+        custom: covers.hasCustomPromptTemplate(appUser().id),
+      },
+      coverTest: coverTests.get(appUser().id),
+      importTasks: importQueue.exportData({
+        userId: appUser().id,
+        includeUnowned: appUser().isOwner,
+      }).tasks,
+      latestBackup: backupManager.getLatestBackup(),
+    });
+  };
+  // 设置页里的一件事办成了：脚本要新的设置数据（可以捎带别的），没脚本的回设置页那一块
+  const settingsChanged = (
+    section: string,
+    extra: Record<string, unknown> = {}
+  ): void => {
+    if (wantsJson) {
+      sendJson(response, 200, { ...extra, settings: settingsPageData() });
+      return;
+    }
+    response.writeHead(303, { location: `/settings#/${section}` });
+    response.end();
+  };
+  const settingsRefused = (status: number, message: string): void => {
+    if (wantsJson) sendJson(response, status, { error: message });
+    else sendHtml(response, status, renderStatusPage("没有办成", message));
+  };
+  const toSettings = (section: string): void => {
+    response.writeHead(302, { location: `/settings#/${section}` });
+    response.end();
+  };
+
   if (request.method === "GET" && pathname === "/") {
     if (!user) {
       sendHtml(response, 200, renderLogin());
@@ -789,7 +844,7 @@ async function handleRequest(
           location:
             existing.status === "active"
               ? `/?open=${existing.id}&exists=1`
-              : "/archive",
+              : "/settings#/archive",
         });
         response.end();
         return;
@@ -824,11 +879,7 @@ async function handleRequest(
       sendHtml(response, 401, renderLogin());
       return;
     }
-    const taskId = requestUrl.searchParams.get("task");
-    const task = taskId
-      ? importQueue.getTask(taskId, importViewer())
-      : importQueue.getLatestTask(appUser().id);
-    sendHtml(response, 200, renderImports(user, navData("imports"), task));
+    toSettings("sync");
     return;
   }
 
@@ -861,21 +912,23 @@ async function handleRequest(
         existingIds,
         starred.unavailableCount
       );
-      sendHtml(
-        response,
-        200,
-        renderImportPreview(user, navData("imports"), preview, archived)
-      );
+      // 带回前先说清：要带回哪几个、几个已经在、几个带不回来、要调用几次 AI
+      settingsChanged("sync", {
+        preview: {
+          ...preview,
+          incoming: starred.repositories
+            .filter((repository) => !existingIds.has(repository.id))
+            .map((repository) => ({
+              full: repository.fullName,
+              at: repository.starredAt,
+            })),
+        },
+        archived: archived.map((collection) => collection.repository.fullName),
+      });
     } catch (error) {
-      sendHtml(
-        response,
+      settingsRefused(
         502,
-        renderImports(
-          user,
-          navData("imports"),
-          importQueue.getLatestTask(appUser().id),
-          error instanceof Error ? error.message : "读取 GitHub Stars 失败"
-        )
+        error instanceof Error ? error.message : "读取 GitHub Stars 失败"
       );
     }
     return;
@@ -892,25 +945,15 @@ async function handleRequest(
         !options.organizer &&
         !authentication.getAiConfiguration(appUser().id)
       ) {
-        throw new Error("请先到数据设置完成 AI 配置");
+        throw new Error("请先到设置的「接口」里填好基础分析接口");
       }
-      const task = importQueue.start(
-        form.get("previewId") ?? "",
-        importViewer()
-      );
+      importQueue.start(form.get("previewId") ?? "", importViewer());
       runImportWorker();
-      response.writeHead(303, { location: `/imports?task=${task.id}` });
-      response.end();
+      settingsChanged("sync");
     } catch (error) {
-      sendHtml(
-        response,
+      settingsRefused(
         400,
-        renderImports(
-          user,
-          navData("imports"),
-          importQueue.getLatestTask(appUser().id),
-          error instanceof Error ? error.message : "创建导入任务失败"
-        )
+        error instanceof Error ? error.message : "创建导入任务失败"
       );
     }
     return;
@@ -934,8 +977,7 @@ async function handleRequest(
         runImportWorker();
       }
     }
-    response.writeHead(303, { location: "/imports" });
-    response.end();
+    settingsChanged("sync");
     return;
   }
 
@@ -950,26 +992,16 @@ async function handleRequest(
         !options.organizer &&
         !authentication.getAiConfiguration(appUser().id)
       ) {
-        throw new Error("请先到数据设置完成 AI 配置");
+        throw new Error("请先到设置的「接口」里填好基础分析接口");
       }
       importQueue.retry(
         Number.parseInt(retryImportRoute[1] ?? "", 10),
         importViewer()
       );
       runImportWorker();
-      response.writeHead(303, { location: "/imports" });
-      response.end();
+      settingsChanged("sync");
     } catch (error) {
-      sendHtml(
-        response,
-        400,
-        renderImports(
-          user,
-          navData("imports"),
-          importQueue.getLatestTask(appUser().id),
-          error instanceof Error ? error.message : "重试失败"
-        )
-      );
+      settingsRefused(400, error instanceof Error ? error.message : "重试失败");
     }
     return;
   }
@@ -1018,21 +1050,7 @@ async function handleRequest(
       sendHtml(response, 401, renderLogin());
       return;
     }
-    const archived = catalog().searchCollections({
-      status: "archived",
-      sort: "recent",
-    });
-    sendHtml(
-      response,
-      200,
-      renderArchive(
-        user,
-        navData("archive"),
-        archived,
-        requestUrl.searchParams.get("changed") ?? "",
-        coverUrls(archived)
-      )
-    );
+    toSettings("archive");
     return;
   }
 
@@ -1217,8 +1235,7 @@ async function handleRequest(
         return;
       }
       response.writeHead(303, {
-        location:
-          action === "archive" ? "/?archived=1" : "/archive?changed=restored",
+        location: action === "archive" ? "/?archived=1" : "/settings#/archive",
       });
       response.end();
     } catch (error) {
@@ -1279,16 +1296,7 @@ async function handleRequest(
       sendHtml(response, 401, renderLogin());
       return;
     }
-    sendHtml(
-      response,
-      200,
-      renderCategorySettings(
-        user,
-        navData("settings"),
-        catalog().listCategorySuggestions(),
-        requestUrl.searchParams.has("saved")
-      )
-    );
+    toSettings("categories");
     return;
   }
 
@@ -1297,14 +1305,7 @@ async function handleRequest(
       sendHtml(response, 401, renderLogin());
       return;
     }
-    sendHtml(
-      response,
-      200,
-      dataSettingsPage(user, {
-        saved: requestUrl.searchParams.get("saved"),
-        autoRefresh: true,
-      })
-    );
+    toSettings("interfaces");
     return;
   }
 
@@ -1322,19 +1323,11 @@ async function handleRequest(
         model,
         ...(form.get("apiKey") ? { apiKey: form.get("apiKey") as string } : {}),
       });
-      response.writeHead(303, { location: "/settings/data?saved=ai" });
-      response.end();
+      settingsChanged("interfaces");
     } catch (error) {
-      sendHtml(
-        response,
+      settingsRefused(
         400,
-        dataSettingsPage(user, {
-          ...(baseUrl || model
-            ? { aiConfiguration: { baseUrl, model, apiKey: "" } }
-            : {}),
-          errorMessage:
-            error instanceof Error ? error.message : "AI 配置保存失败",
-        })
+        error instanceof Error ? error.message : "基础分析接口保存失败"
       );
     }
     return;
@@ -1362,19 +1355,11 @@ async function handleRequest(
       });
       // 配置改了，上一次的测试结果已经说明不了什么
       coverTests.clear(appUser().id);
-      response.writeHead(303, {
-        location: "/settings/data?saved=cover#cover-generation",
-      });
-      response.end();
+      settingsChanged("interfaces");
     } catch (error) {
-      sendHtml(
-        response,
+      settingsRefused(
         400,
-        dataSettingsPage(user, {
-          imageForm,
-          errorMessage:
-            error instanceof Error ? error.message : "封面生成配置保存失败",
-        })
+        error instanceof Error ? error.message : "生图接口保存失败"
       );
     }
     return;
@@ -1386,10 +1371,9 @@ async function handleRequest(
       sendHtml(response, 401, renderLogin());
       return;
     }
-    let prompt = "";
     try {
       // 中文提交时一个字约占 9 个字节，写满 4000 字要三十几 KB，普通表单的上限装不下
-      prompt =
+      const prompt =
         (
           await readForm(
             request,
@@ -1400,21 +1384,11 @@ async function handleRequest(
       covers.savePromptTemplate(appUser().id, prompt);
     } catch (error) {
       if (!(error instanceof CoverError)) throw error;
-      // 刚写的原样放回框里，改一下就能再存；太长没读进来的，框里还是原来存的
-      sendHtml(
-        response,
-        400,
-        dataSettingsPage(user, {
-          ...(prompt ? { promptForm: prompt } : {}),
-          errorMessage: error.message,
-        })
-      );
+      // 页面上框里刚写的还留着，改一下就能再存
+      settingsRefused(400, error.message);
       return;
     }
-    response.writeHead(303, {
-      location: "/settings/data?saved=prompt#cover-generation",
-    });
-    response.end();
+    settingsChanged("interfaces");
     return;
   }
 
@@ -1427,10 +1401,7 @@ async function handleRequest(
       return;
     }
     covers.resetPromptTemplate(appUser().id);
-    response.writeHead(303, {
-      location: "/settings/data?saved=prompt-reset#cover-generation",
-    });
-    response.end();
+    settingsChanged("interfaces");
     return;
   }
 
@@ -1448,8 +1419,7 @@ async function handleRequest(
         covers.promptTemplate(appUser().id)
       );
     }
-    response.writeHead(303, { location: "/settings/data#cover-generation" });
-    response.end();
+    settingsChanged("interfaces");
     return;
   }
 
@@ -1476,7 +1446,18 @@ async function handleRequest(
         message: error instanceof Error ? error.message : "测试失败",
       };
     }
-    sendHtml(response, 200, dataSettingsPage(user, { testResult }));
+    if (wantsJson) {
+      sendJson(response, 200, { test: testResult });
+      return;
+    }
+    sendHtml(
+      response,
+      testResult.ok ? 200 : 502,
+      renderStatusPage(
+        testResult.ok ? "基础分析接口能用" : "基础分析接口没通",
+        testResult.message
+      )
+    );
     return;
   }
 
@@ -1487,8 +1468,7 @@ async function handleRequest(
     }
     const form = await readForm(request);
     store.setSharesCollections(appUser().id, form.get("shared") === "1");
-    response.writeHead(303, { location: "/settings/data?saved=sharing" });
-    response.end();
+    settingsChanged("account");
     return;
   }
 
@@ -1498,17 +1478,15 @@ async function handleRequest(
       return;
     }
     if (!appUser().isOwner) {
-      sendHtml(
-        response,
+      settingsRefused(
         403,
-        renderStatusPage("只有站主能改注册开关", "请联系站主处理。")
+        "只有管理员能改「允许新朋友加入」，请联系管理员处理。"
       );
       return;
     }
     const form = await readForm(request);
     store.setRegistrationOpen(form.get("open") === "1");
-    response.writeHead(303, { location: "/settings/data?saved=registration" });
-    response.end();
+    settingsChanged("account");
     return;
   }
 
@@ -1532,8 +1510,15 @@ async function handleRequest(
       null,
       2
     );
+    // 页面把浏览器本地的今天带过来，下载到的文件名和页面上写的一致；直接打开网址时按部署时区
+    const asked = requestUrl.searchParams.get("day") ?? "";
+    const day = /^\d{4}-\d{2}-\d{2}$/u.test(asked)
+      ? asked
+      : new Intl.DateTimeFormat("en-CA", {
+          timeZone: options.backupTimeZone ?? "UTC",
+        }).format(new Date());
     response.writeHead(200, {
-      "content-disposition": `attachment; filename="higithub-export-${new Date().toISOString().slice(0, 10)}.json"`,
+      "content-disposition": `attachment; filename="higithub-export-${day}.json"`,
       "content-type": "application/json; charset=utf-8",
     });
     response.end(exported);
@@ -1636,38 +1621,168 @@ async function handleRequest(
       } else {
         throw new Error("分类操作不存在");
       }
-      // 侧栏行内操作回到操作前那个筛选状态，其余回分类设置页。
+      // 侧栏行内操作回到操作前那个筛选状态，其余回设置页的分类。
       // 只按白名单重建查询串，路径写死为 "/"，不存在任意跳转
-      response.writeHead(303, {
-        location:
-          form.get("returnTo") === "/"
-            ? libraryLocation(
-                form.get("returnQuery") ?? "",
-                pathname === "/settings/categories/delete"
-                  ? (form.get("categoryId") ?? "")
-                  : ""
-              )
-            : "/settings/categories?saved=1",
-      });
-      response.end();
+      if (form.get("returnTo") === "/") {
+        response.writeHead(303, {
+          location: libraryLocation(
+            form.get("returnQuery") ?? "",
+            pathname === "/settings/categories/delete"
+              ? (form.get("categoryId") ?? "")
+              : ""
+          ),
+        });
+        response.end();
+        return;
+      }
+      settingsChanged("categories");
     } catch (error) {
       const message = error instanceof Error ? error.message : "分类操作失败";
       if (form.get("returnTo") === "/") {
         sendHtml(response, 400, homePage(user, message));
         return;
       }
-      sendHtml(
-        response,
-        400,
-        renderCategorySettings(
-          user,
-          navData("settings"),
-          catalog().listCategorySuggestions(),
-          false,
-          message
-        )
-      );
+      settingsRefused(400, message);
     }
+    return;
+  }
+
+  // 设置页：整份设置嵌在页面里；带 JSON 请求头时只要这份数据（页面隔一会儿来问进度时用）
+  if (request.method === "GET" && pathname === "/settings") {
+    if (!user) {
+      sendHtml(response, 401, renderLogin());
+      return;
+    }
+    if (wantsJson) {
+      sendJson(response, 200, { settings: settingsPageData() });
+      return;
+    }
+    sendHtml(
+      response,
+      200,
+      renderSettingsPage(settingsPageData(), assetVersion)
+    );
+    return;
+  }
+
+  // 标签表和待收标签：每人一份，只动自己的
+  if (request.method === "POST" && pathname.startsWith("/settings/tags/")) {
+    if (!user) {
+      sendHtml(response, 401, renderLogin());
+      return;
+    }
+    const form = await readForm(request);
+    const extra: Record<string, unknown> = {};
+    try {
+      const name = form.get("name") ?? "";
+      const pendingId = Number.parseInt(form.get("id") ?? "", 10);
+      if (pathname === "/settings/tags/add") {
+        catalog().addUsageTag(name, form.get("note") ?? "");
+      } else if (pathname === "/settings/tags/rename") {
+        catalog().renameUsageTag(name, form.get("newName") ?? "");
+      } else if (pathname === "/settings/tags/note") {
+        catalog().setUsageTagNote(name, form.get("note") ?? "");
+      } else if (pathname === "/settings/tags/merge") {
+        // 几个并成一个：先并进留下的那个，要起新名字的再给它改名
+        const into = form.get("into") ?? "";
+        catalog().mergeUsageTags(form.getAll("name"), into);
+        const newName = form.get("newName")?.trim();
+        if (newName && newName !== into) {
+          catalog().renameUsageTag(into, newName);
+        }
+      } else if (pathname === "/settings/tags/delete") {
+        catalog().deleteUsageTag(name);
+      } else if (pathname === "/settings/tags/pending/adopt") {
+        extra.result = catalog().adoptPendingTag(pendingId);
+      } else if (pathname === "/settings/tags/pending/merge") {
+        extra.result = catalog().mergePendingTag(
+          pendingId,
+          form.get("into") ?? ""
+        );
+      } else if (pathname === "/settings/tags/pending/discard") {
+        catalog().discardPendingTag(pendingId);
+      } else {
+        throw new Error("标签操作不存在");
+      }
+    } catch (error) {
+      settingsRefused(
+        400,
+        error instanceof Error ? error.message : "标签操作失败"
+      );
+      return;
+    }
+    settingsChanged("tags", extra);
+    return;
+  }
+
+  // 已归档里哪些还在 GitHub 星标里：这些不能在这里删（删了下次同步又会被带回来）
+  if (request.method === "GET" && pathname === "/settings/archive/starred") {
+    if (!user) {
+      sendJson(response, 401, { error: "登录已过期，刷新页面重新登录。" });
+      return;
+    }
+    try {
+      const starred = new Set(
+        (
+          await options.repositories.listStarred(user.accessToken)
+        ).repositories.map((repository) => repository.id)
+      );
+      sendJson(response, 200, {
+        starred: catalog()
+          .searchCollections({ status: "archived", sort: "recent" })
+          .filter((collection) => starred.has(collection.repository.id))
+          .map((collection) => collection.id),
+      });
+    } catch (error) {
+      sendJson(response, 502, {
+        error: error instanceof Error ? error.message : "读取 GitHub 星标失败",
+      });
+    }
+    return;
+  }
+
+  // 删掉一条归档的收藏：只删自己的、已归档的、在 GitHub 上已经不是星标的；删了找不回来
+  const deleteRoute = /^\/collections\/(\d+)\/delete$/u.exec(pathname);
+  if (request.method === "POST" && deleteRoute) {
+    if (!user) {
+      sendHtml(response, 401, renderLogin());
+      return;
+    }
+    const collection = catalog().getCollection(
+      Number.parseInt(deleteRoute[1] ?? "", 10)
+    );
+    if (!collection || collection.status !== "archived") {
+      settingsRefused(404, "这条收藏不在已归档里，先归档才能删。");
+      return;
+    }
+    let starred: boolean;
+    try {
+      starred = await options.repositories.isStarred(
+        {
+          owner: collection.repository.owner,
+          name: collection.repository.name,
+        },
+        user.accessToken
+      );
+    } catch (error) {
+      settingsRefused(
+        502,
+        error instanceof GitHubRepositoryError
+          ? `${error.message}，这次没有删。`
+          : "问不到 GitHub 上它还是不是星标，这次没有删。"
+      );
+      return;
+    }
+    if (starred) {
+      settingsRefused(
+        409,
+        `${collection.repository.name} 在 GitHub 上还是星标。先去 GitHub 取消星标，同步之后就能在这里删。`
+      );
+      return;
+    }
+    catalog().deleteArchivedCollection(collection.id);
+    covers.forget(collection.id);
+    settingsChanged("archive", { deleted: collection.repository.name });
     return;
   }
 
@@ -2054,21 +2169,21 @@ const mainPages: Array<{
     icon: "friends",
   },
   {
-    href: "/imports",
+    href: "/settings#/sync",
     label: "同步 Stars",
     shortLabel: "同步",
     key: "imports",
     icon: "import",
   },
   {
-    href: "/archive",
+    href: "/settings#/archive",
     label: "归档",
     shortLabel: "归档",
     key: "archive",
     icon: "archive",
   },
   {
-    href: "/settings/data",
+    href: "/settings",
     label: "设置",
     shortLabel: "设置",
     key: "settings",
@@ -2188,7 +2303,7 @@ function renderCategoryTree(nav: NavData): string {
     <div class="sidebar-heading">
       <span class="sidebar-heading-label">分类</span>
       <span class="sidebar-heading-actions">
-        <a class="icon-button" href="/settings/categories" title="管理分类：重命名、排序、停用与启用" aria-label="管理分类：重命名、排序、停用与启用">${icon("settings")}</a>
+        <a class="icon-button" href="/settings#/categories" title="管理分类：重命名、排序、停用与启用" aria-label="管理分类：重命名、排序、停用与启用">${icon("settings")}</a>
         ${renderAddCategoryForm("新增一级分类", undefined, nav.returnQuery ?? "")}
       </span>
     </div>
@@ -2551,103 +2666,6 @@ function renderFriends(
   });
 }
 
-function renderArchive(
-  user: AuthenticatedUser,
-  nav: NavData,
-  collections: Collection[],
-  changed: string,
-  coverUrls: Map<number, string>
-): string {
-  const cards = collections
-    .map((collection) =>
-      renderCollectionCard(collection, {
-        coverSrc: coverUrls.get(collection.id),
-        actions: `<form action="/collections/${collection.id}/restore" method="post"><button class="button button-secondary" type="submit">恢复收藏</button></form>`,
-      })
-    )
-    .join("");
-  return renderShell({
-    user,
-    nav,
-    header: renderPageHeader("归档项目"),
-    content: `
-        ${changed === "restored" ? '<p class="success-message" role="status">项目已恢复到收藏库。</p>' : ""}
-        ${collections.length ? `<section class="collection-grid" aria-label="归档项目">${cards}</section>` : '<section class="no-results"><h2>归档列表为空</h2><p>归档的项目会保留全部内容，并出现在这里。</p></section>'}`,
-  });
-}
-
-function renderImports(
-  user: AuthenticatedUser,
-  nav: NavData,
-  task: ImportTask | null,
-  errorMessage?: string
-): string {
-  const progress = task?.progress;
-  const failedItems =
-    task?.items.filter((item) => item.status === "failed") ?? [];
-  const running = task?.status === "running";
-  // 停下来的任务和跑完的任务在库里都是 completed，靠还剩没剩活儿区分
-  const stopped = task?.status === "completed" && (progress?.waiting ?? 0) > 0;
-  const statusTitle = running
-    ? "正在导入"
-    : stopped
-      ? "已停止"
-      : "最近一次导入";
-  const control = running
-    ? '<form action="/imports/stop" method="post"><button class="button button-secondary" type="submit">停止导入</button></form>'
-    : stopped
-      ? '<form action="/imports/resume" method="post"><button class="button button-primary" type="submit">继续导入</button></form>'
-      : "";
-  return renderShell({
-    user,
-    nav,
-    refreshSeconds: running ? 10 : undefined,
-    header: renderPageHeader("同步 GitHub Stars"),
-    content: `
-      <div class="settings-content">
-        ${errorMessage ? `<p class="form-error" role="alert">${escapeHtml(errorMessage)}</p>` : ""}
-        <form action="/imports/preview" method="post"><button class="button button-primary" type="submit">同步 Stars</button></form>
-        ${task && progress ? `<section class="import-status" aria-labelledby="import-status-title"><h2 id="import-status-title">${statusTitle}</h2><dl class="progress-grid">${renderProgressValue("总数", progress.total)}${renderProgressValue("等待", progress.waiting)}${renderProgressValue("处理中", progress.processing)}${renderProgressValue("成功", progress.succeeded)}${renderProgressValue("失败", progress.failed)}</dl>${control}</section>` : ""}
-        ${failedItems.length ? `<section class="settings-section"><h2>失败项目</h2><ul class="failure-list">${failedItems.map((item) => `<li><div><strong>${escapeHtml(item.repository.fullName)}</strong><p>${escapeHtml(failureStageLabel(item.failureStage))}：${escapeHtml(item.errorMessage ?? "未知错误")}</p><small>已重试 ${item.retryCount}/3 次</small></div><form action="/imports/items/${item.id}/retry" method="post"><button class="button button-secondary" type="submit"${item.retryCount >= 3 ? " disabled" : ""}>重试这一项</button></form></li>`).join("")}</ul></section>` : ""}
-      </div>`,
-  });
-}
-
-function renderImportPreview(
-  user: AuthenticatedUser,
-  nav: NavData,
-  preview: ReturnType<ImportQueue["createPreview"]>,
-  archived: Collection[]
-): string {
-  return renderShell({
-    user,
-    nav,
-    header: renderPageHeader("GitHub Stars 统计", {
-      backHref: "/imports",
-      backLabel: "同步页面",
-    }),
-    content: `
-        ${archived.length ? `<section class="preview-card" aria-labelledby="sync-archived-title"><h2 id="sync-archived-title" class="preview-title">已自动归档 ${archived.length} 个取消星标的项目</h2><ul class="text-list">${archived.map((collection) => `<li><a href="/collections/${collection.id}">${escapeHtml(collection.repository.fullName)}</a></li>`).join("")}</ul><p class="empty-description">它们搬进了「归档」，想找回随时恢复；手动收藏的项目不参与自动归档。</p></section>` : ""}
-        <section class="preview-card" aria-labelledby="import-preview-title">
-          <h2 id="import-preview-title" class="preview-title">导入前确认</h2>
-          <dl class="progress-grid">${renderProgressValue("Stars 总数", preview.totalCount)}${renderProgressValue("待导入", preview.pendingCount)}${renderProgressValue("已有收藏", preview.existingCount)}${renderProgressValue("无法处理", preview.unavailableCount)}${renderProgressValue("预计 AI 调用", preview.estimatedAiCalls)}</dl>
-          <p class="empty-description">只有点击确认后才会创建后台任务。已有收藏不会再次入库或调用 AI。</p>
-          <form action="/imports/start" method="post"><input type="hidden" name="previewId" value="${escapeHtml(preview.id)}"><button class="button button-primary" type="submit">确认开始导入</button></form>
-        </section>`,
-  });
-}
-
-function renderProgressValue(label: string, value: number): string {
-  return `<div><dt>${label}</dt><dd>${value.toLocaleString("zh-CN")}</dd></div>`;
-}
-
-function failureStageLabel(stage: "github" | "ai" | "save" | null): string {
-  if (stage === "github") return "读取 GitHub 失败";
-  if (stage === "ai") return "AI 整理失败";
-  if (stage === "save") return "保存收藏失败";
-  return "处理失败";
-}
-
 function renderTextList(items: string[]): string {
   return `<ul class="text-list">${items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`;
 }
@@ -2683,226 +2701,6 @@ function renderTagFields(
 ${escapeHtml(form?.get(additions) ?? "")}</textarea>
     </div>
   </fieldset>`;
-}
-
-function renderCategorySettings(
-  user: AuthenticatedUser,
-  nav: NavData,
-  suggestions: ReturnType<Catalog["listCategorySuggestions"]>,
-  saved = false,
-  errorMessage?: string
-): string {
-  const categories = nav.categories;
-  const activeCategories = categories.filter((category) => category.enabled);
-  const rootCategories = categories.filter((category) => !category.parentId);
-  const orderedCategories = rootCategories.flatMap((root) => [
-    root,
-    ...categories.filter((category) => category.parentId === root.id),
-  ]);
-  const parentOptions = rootCategories
-    .filter((category) => category.enabled)
-    .map(
-      (category) =>
-        `<option value="${escapeHtml(category.id)}">${escapeHtml(category.name)}</option>`
-    )
-    .join("");
-  const rows = orderedCategories
-    .map((category) => {
-      const migrationOptions = activeCategories
-        .filter((target) => target.id !== category.id)
-        .map(
-          (target) =>
-            `<option value="${escapeHtml(target.id)}">${escapeHtml(categoryPath(target, categories))}</option>`
-        )
-        .join("");
-      const kind = category.parentId ? "子分类" : "一级分类";
-      const parentDisabled = Boolean(
-        category.parentId &&
-        !categories.find((candidate) => candidate.id === category.parentId)
-          ?.enabled
-      );
-      return `<li class="category-row${category.parentId ? " category-row-child" : ""}${category.enabled ? "" : " category-disabled"}">
-        <details>
-          <summary class="category-summary">
-            ${chevronIcon}
-            ${renderCategoryIcon(category)}
-            <span class="category-title">${escapeHtml(category.name)}</span>
-            ${category.enabled ? "" : '<span class="category-flag">已停用</span>'}
-            ${category.note ? `<span class="category-note-preview" title="${escapeHtml(category.note)}">${escapeHtml(category.note)}</span>` : ""}
-            <span class="category-kind">${kind}</span>
-          </summary>
-          <div class="category-editor">
-            <form class="category-actions" action="/settings/categories/rename" method="post"><input type="hidden" name="categoryId" value="${escapeHtml(category.id)}"><label class="visually-hidden" for="rename-${escapeHtml(category.id)}">重命名 ${escapeHtml(category.name)}</label><input id="rename-${escapeHtml(category.id)}" name="name" value="${escapeHtml(category.name)}" required><button class="button button-secondary" type="submit">改名</button></form>
-            <div class="category-actions">
-              <form action="/settings/categories/move" method="post"><input type="hidden" name="categoryId" value="${escapeHtml(category.id)}"><input type="hidden" name="direction" value="up"><button class="button button-secondary" type="submit" aria-label="上移 ${escapeHtml(category.name)}">上移</button></form>
-              <form action="/settings/categories/move" method="post"><input type="hidden" name="categoryId" value="${escapeHtml(category.id)}"><input type="hidden" name="direction" value="down"><button class="button button-secondary" type="submit" aria-label="下移 ${escapeHtml(category.name)}">下移</button></form>
-            </div>
-            <form class="category-note-form" action="/settings/categories/note" method="post"><input type="hidden" name="categoryId" value="${escapeHtml(category.id)}"><label for="note-${escapeHtml(category.id)}">分类说明（写给整理收藏的 AI 看：什么样的项目放这里，最多 200 字）</label><textarea id="note-${escapeHtml(category.id)}" name="note" maxlength="200" rows="2" placeholder="比如：凡是给 AI 助手用的技能包，不管什么领域，一律放这里。">${escapeHtml(category.note)}</textarea><button class="button button-secondary" type="submit">保存说明</button></form>
-            <form class="category-appearance-form" action="/settings/categories/appearance" method="post"><input type="hidden" name="categoryId" value="${escapeHtml(category.id)}">${renderAppearancePicker(category)}<button class="button button-secondary" type="submit">保存颜色和图标</button></form>
-            ${category.enabled ? `<form class="disable-category" action="/settings/categories/disable" method="post"><input type="hidden" name="categoryId" value="${escapeHtml(category.id)}"><label>如有收藏，迁移到<select name="migrateToId"><option value="">未使用时直接停用</option>${migrationOptions}</select></label><button class="button button-secondary" type="submit">停用</button></form>` : `<form class="enable-category" action="/settings/categories/enable" method="post"><input type="hidden" name="categoryId" value="${escapeHtml(category.id)}"><button class="button button-primary" type="submit" aria-label="重新启用 ${escapeHtml(category.name)}">重新启用</button>${parentDisabled ? '<span class="category-flag">请先重新启用父分类</span>' : ""}</form>`}
-          </div>
-        </details>
-      </li>`;
-    })
-    .join("");
-  const suggestionRows = suggestions.length
-    ? suggestions
-        .map(
-          (suggestion) =>
-            `<li class="suggestion-row"><span>${escapeHtml(suggestion.name)}</span><form action="/settings/categories/suggestions/adopt" method="post"><input type="hidden" name="suggestionId" value="${suggestion.id}"><button class="button button-primary" type="submit">采纳</button></form><form action="/settings/categories/suggestions/ignore" method="post"><input type="hidden" name="suggestionId" value="${suggestion.id}"><button class="button button-secondary" type="submit">忽略</button></form></li>`
-        )
-        .join("")
-    : '<li class="muted-value">目前没有待处理建议</li>';
-  return renderShell({
-    user,
-    nav,
-    header: renderPageHeader("分类设置"),
-    content: `
-      <div class="settings-content">
-        ${saved ? '<p class="success-message" role="status">分类设置已保存。</p>' : ""}
-        ${errorMessage ? `<p class="form-error" role="alert">${escapeHtml(errorMessage)}</p>` : ""}
-        <section class="settings-section" aria-labelledby="add-category-title"><h2 id="add-category-title">新增分类</h2><form class="inline-form category-create-form" action="/settings/categories/add" method="post"><label>分类名称<input name="name" required maxlength="30"></label><label>放在哪里<select name="parentId"><option value="">作为一级分类</option>${parentOptions}</select></label><div class="category-create-appearance">${renderAppearancePicker()}</div><button class="button button-primary" type="submit">新增</button></form></section>
-        <section class="settings-section" aria-labelledby="category-list-title"><h2 id="category-list-title">分类结构</h2><ol class="category-list">${rows}</ol></section>
-        <section class="settings-section" aria-labelledby="suggestions-title"><h2 id="suggestions-title">AI 分类建议</h2><ul class="suggestion-list">${suggestionRows}</ul></section>
-      </div>`,
-  });
-}
-
-/** 区块标题；状态紧跟其后，不单独占一行 */
-function sectionHeading(title: string, state = ""): string {
-  return `<h2>${escapeHtml(title)}${state ? `<span class="section-state">${escapeHtml(state).replaceAll("\n", "<br>")}</span>` : ""}</h2>`;
-}
-
-/** 数据设置页要显示的内容 */
-interface DataSettingsData {
-  account: AccountUser;
-  registrationOpen: boolean;
-  defaultModel?: string | undefined;
-  aiConfiguration: AiConfiguration | null;
-  imageConfiguration: ImageConfiguration | null;
-  coverTest: CoverTestState | null;
-  /** 现在用的封面提示词；custom 是自己改过存下的，不是代码里的默认版 */
-  coverPrompt: { template: string; custom: boolean };
-  latestBackup: ReturnType<
-    ReturnType<typeof openBackupManager>["getLatestBackup"]
-  >;
-}
-
-/** 这一次打开数据设置页时额外要显示的提示 */
-interface DataSettingsNotice {
-  /** 刚保存了哪一栏，对应 savedMessages 里的一项 */
-  saved?: string | null;
-  errorMessage?: string;
-  testResult?: { ok: boolean; message: string };
-  /** 保存出错时把刚填的 AI 配置原样放回表单 */
-  aiConfiguration?: AiConfiguration | null;
-  /** 保存出错时把刚填的封面生成配置原样放回表单（密钥不回填） */
-  imageForm?: {
-    baseUrl: string;
-    model: string;
-    concurrency: string;
-    extraParameters: string;
-  };
-  /** 封面提示词没存成时把刚写的原样放回框里 */
-  promptForm?: string;
-  /**
-   * 测试生成期间页面自动刷新。只有直接打开设置页时才刷新：
-   * 保存出错、AI 测试这些提交后返回的页面一刷新就会丢掉结果。
-   */
-  autoRefresh?: boolean;
-}
-
-// 保存后回到设置页时顶上那一句
-const savedMessages: Record<string, string> = {
-  ai: "AI 配置已保存。",
-  cover: "封面生成配置已保存。",
-  prompt: "封面提示词已保存。",
-  "prompt-reset": "封面提示词已恢复默认。",
-  sharing: "分享设置已保存。",
-  registration: "注册开关已保存。",
-};
-
-function renderDataSettings(
-  user: AuthenticatedUser,
-  nav: NavData,
-  page: DataSettingsData & DataSettingsNotice
-): string {
-  const {
-    account,
-    registrationOpen,
-    defaultModel,
-    aiConfiguration,
-    imageConfiguration,
-    coverTest,
-    coverPrompt,
-    latestBackup,
-    saved,
-    errorMessage,
-    testResult,
-    imageForm,
-    promptForm,
-    autoRefresh = false,
-  } = page;
-  const imageFields = imageForm ?? {
-    baseUrl: imageConfiguration?.baseUrl ?? "",
-    model: imageConfiguration?.model ?? "",
-    concurrency: String(imageConfiguration?.concurrency ?? 4),
-    extraParameters:
-      imageConfiguration &&
-      Object.keys(imageConfiguration.extraParameters).length > 0
-        ? JSON.stringify(imageConfiguration.extraParameters)
-        : "",
-  };
-  const savedMessage = saved ? savedMessages[saved] : undefined;
-  const backupName = latestBackup?.backupPath.split("/").at(-1) ?? "";
-  const backupStatus = latestBackup
-    ? latestBackup.ok
-      ? backupName
-      : `校验失败：${latestBackup.error ?? "未知原因"}`
-    : "尚无备份";
-  const coverTestRunning = coverTest?.status === "running";
-  const imageSection = `<section class="settings-section" id="cover-generation">${sectionHeading("封面生成", imageConfiguration ? "已配置" : "尚未配置")}<p>在收藏详情页的「⋯」里点「重新生成封面」时，用这里的生图接口画一张。封面固定是 2:1 的横图，请选支持 2:1 的生图模型；模型不支持时服务商会报错，「测试生成」会显示它的原话。填好后可以先点「测试生成」，用示例项目画一张看看效果。</p><form class="ai-config-form" action="/settings/data/cover" method="post"><label>接口地址（写到 /v1 为止，例如 https://api.example.com/v1）<input name="baseUrl" type="url" required placeholder="https://api.example.com/v1" value="${escapeHtml(imageFields.baseUrl)}"></label><label>模型<input name="model" required placeholder="填写服务商支持的生图模型" value="${escapeHtml(imageFields.model)}"></label><label>API 密钥<input name="apiKey" type="password" autocomplete="new-password" ${imageConfiguration ? "" : "required"} placeholder="${imageConfiguration ? "留空保持现有密钥" : "请输入 API 密钥"}"></label><label>同时生成的数量（1 到 8；一次点了好几个「重新生成」时最多同时画几张，太多服务商可能限流）<input name="concurrency" type="number" min="1" max="8" required value="${escapeHtml(imageFields.concurrency)}"></label><label>额外参数（可选）：写成 JSON，会一起发给生图接口，例如 {"resolution":"1k","quality":"high"}。服务商只认像素写法时，可以写 {"size":"2048x1024"} 改掉默认的 2:1。不要把密钥写在这里。<textarea name="extraParameters" rows="3" maxlength="2000" spellcheck="false" placeholder="不需要就留空">${escapeHtml(imageFields.extraParameters)}</textarea></label><button class="button button-primary" type="submit">保存封面生成配置</button></form>${renderCoverPromptForm(promptForm ?? coverPrompt.template, coverPrompt.custom)}${imageConfiguration ? `<form action="/settings/data/cover/test" method="post"><button class="button button-secondary" type="submit"${coverTestRunning ? " disabled" : ""}>测试生成</button></form>` : ""}${renderCoverTest(coverTest, autoRefresh)}</section>`;
-  return renderShell({
-    user,
-    nav,
-    header: renderPageHeader("数据设置"),
-    content: `
-      <div class="settings-content">
-        ${savedMessage ? `<p class="success-message" role="status">${savedMessage}</p>` : ""}
-        <section class="settings-section mobile-only">${sectionHeading("账号", user.login)}<form action="/logout" method="post"><button class="button button-secondary" type="submit">${icon("logout")}退出登录</button></form></section>
-        ${errorMessage ? `<p class="form-error" role="alert">${escapeHtml(errorMessage)}</p>` : ""}
-        <section class="settings-section">${sectionHeading("AI 配置", aiConfiguration ? "已配置" : "尚未配置")}<form class="ai-config-form" action="/settings/data/ai" method="post"><label>接口地址（写到 /v1 为止，例如 https://api.example.com/v1）<input name="baseUrl" type="url" required placeholder="https://api.example.com/v1" value="${escapeHtml(aiConfiguration?.baseUrl ?? "")}"></label><label>模型<input name="model" required value="${escapeHtml(aiConfiguration?.model ?? defaultModel ?? "")}"></label><label>API 密钥<input name="apiKey" type="password" autocomplete="new-password" ${aiConfiguration ? "" : "required"} placeholder="${aiConfiguration ? "留空保持现有密钥" : "请输入 API 密钥"}"></label><button class="button button-primary" type="submit">保存 AI 配置</button></form>${aiConfiguration ? `<form action="/settings/data/ai/test" method="post"><button class="button button-secondary" type="submit">测试这套配置</button></form>` : ""}${testResult ? `<p class="${testResult.ok ? "success-message" : "form-error"}" role="status">${escapeHtml(testResult.message)}</p>` : ""}</section>
-        ${imageSection}
-        <section class="settings-section">${sectionHeading("数据导出")}<a class="button button-primary" href="/exports/data.json">下载完整业务导出</a></section>
-        <section class="settings-section">${sectionHeading("分享我的收藏", account.sharesCollections ? "对其他使用者可见" : "只有自己可见")}<form action="/settings/sharing" method="post"><input type="hidden" name="shared" value="${account.sharesCollections ? "0" : "1"}"><button class="button button-secondary" type="submit">${account.sharesCollections ? "改为只有自己可见" : "公开给其他使用者"}</button></form></section>
-        ${account.isOwner ? `<section class="settings-section">${sectionHeading("注册开关", registrationOpen ? "开放中" : "已关闭")}<form action="/settings/registration" method="post"><input type="hidden" name="open" value="${registrationOpen ? "0" : "1"}"><button class="button button-secondary" type="submit">${registrationOpen ? "关闭注册" : "开放注册"}</button></form></section>` : ""}
-        <section class="settings-section">${sectionHeading("自动备份", backupStatus)}</section>
-      </div>`,
-  });
-}
-
-/** 封面提示词的框：{项目名}、{项目介绍} 画图时换成每个项目的内容；改过的可以恢复成默认版 */
-function renderCoverPromptForm(template: string, custom: boolean): string {
-  return `<form class="cover-prompt-form" action="/settings/data/cover/prompt" method="post"><label for="cover-prompt">封面提示词（${custom ? "自己改过的" : "默认版"}）：重新生成封面和测试生成都按这份画。{项目名}、{项目介绍} 画图时会换成每个项目的名字和介绍，这两个都要留着；最多 ${maxCoverPromptLength} 字。</label><textarea id="cover-prompt" name="prompt" rows="14" maxlength="${maxCoverPromptLength}" required>${escapeHtml(template)}</textarea><button class="button button-primary" type="submit">保存提示词</button></form>${custom ? `<form action="/settings/data/cover/prompt/reset" method="post"><button class="button button-secondary" type="submit">恢复默认</button></form>` : ""}`;
-}
-
-/** 测试生成的结果：还在生成、生成好的图（压缩后的样子）和用时、或者服务商的原话 */
-function renderCoverTest(
-  state: CoverTestState | null,
-  autoRefresh: boolean
-): string {
-  if (!state) return "";
-  if (state.status === "running") {
-    const waited = Math.round((Date.now() - state.startedAt) / 1_000);
-    // 隔几秒整页刷新一次交给页面脚本（location.reload）：点完测试后地址带着 #cover-generation，
-    // 浏览器自带的自动刷新（meta refresh）遇到这种地址只会跳到那个位置，不会真的刷新
-    return `<p class="pending-status" role="status"${autoRefresh ? ' data-reload-after="3"' : ""}>正在生成测试封面（示例项目 ExampleTool），已等 ${waited} 秒；一张大约要半分钟，好了本页会自动显示…</p><noscript><p class="pending-status">浏览器没开脚本，本页不会自己刷新：过半分钟手动刷新一下就能看到结果。</p></noscript>`;
-  }
-  if (state.status === "failed") {
-    return `<p class="form-error" role="status">测试生成失败（用了 ${state.seconds} 秒）：${escapeHtml(state.message)}</p>`;
-  }
-  const kilobytes = Math.round(state.image.byteLength / 1024);
-  return `<figure class="cover-test"><img class="cover-test-image" src="data:image/webp;base64,${Buffer.from(state.image).toString("base64")}" alt="测试生成的封面：示例项目 ExampleTool"><figcaption class="success-message" role="status">可以用：这张用了 ${state.seconds} 秒，压成封面规格后 ${kilobytes}KB。</figcaption></figure>`;
 }
 
 /** 接口地址：只收 http 和 https、不带账号密码，去掉末尾的斜杠 */

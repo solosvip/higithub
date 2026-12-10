@@ -41,6 +41,8 @@ export interface ImportItem {
 export interface ImportTask {
   id: string;
   status: "running" | "completed";
+  /** 这次同步是什么时候开始的（ISO 字符串） */
+  createdAt: string;
   progress: ImportTaskProgress;
   items: ImportItem[];
 }
@@ -267,19 +269,21 @@ export function openImportQueue(databasePath: string): ImportQueue {
     getTask(id, viewer) {
       const taskRow = database
         .prepare(
-          `SELECT id, status FROM import_tasks WHERE id = ? AND ${ownedBy("import_tasks.user_id")}`
+          `SELECT id, status, created_at FROM import_tasks WHERE id = ? AND ${ownedBy("import_tasks.user_id")}`
         )
         .get(id, ...viewerParams(viewer)) as
-        { id: string; status: "running" | "completed" } | undefined;
+        | { id: string; status: "running" | "completed"; created_at: string }
+        | undefined;
       return taskRow ? taskFromRow(database, taskRow) : null;
     },
     getLatestTask(userId) {
       const row = database
         .prepare(
-          "SELECT id, status FROM import_tasks WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT 1"
+          "SELECT id, status, created_at FROM import_tasks WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT 1"
         )
         .get(userId) as
-        { id: string; status: "running" | "completed" } | undefined;
+        | { id: string; status: "running" | "completed"; created_at: string }
+        | undefined;
       return row ? taskFromRow(database, row) : null;
     },
     claimNext() {
@@ -396,11 +400,12 @@ export function openImportQueue(databasePath: string): ImportQueue {
     exportData(viewer) {
       const rows = database
         .prepare(
-          `SELECT id, status FROM import_tasks WHERE ${ownedBy("import_tasks.user_id")} ORDER BY created_at, id`
+          `SELECT id, status, created_at FROM import_tasks WHERE ${ownedBy("import_tasks.user_id")} ORDER BY created_at, id`
         )
         .all(...viewerParams(viewer)) as unknown as Array<{
         id: string;
         status: "running" | "completed";
+        created_at: string;
       }>;
       return { tasks: rows.map((row) => taskFromRow(database, row)) };
     },
@@ -424,8 +429,10 @@ function viewerParams(viewer: ImportViewer): [string, number] {
 /** 队列内部用：不看归属，按编号直接取任务。 */
 function loadTask(database: DatabaseSync, id: string): ImportTask | null {
   const taskRow = database
-    .prepare("SELECT id, status FROM import_tasks WHERE id = ?")
-    .get(id) as { id: string; status: "running" | "completed" } | undefined;
+    .prepare("SELECT id, status, created_at FROM import_tasks WHERE id = ?")
+    .get(id) as
+    | { id: string; status: "running" | "completed"; created_at: string }
+    | undefined;
   return taskRow ? taskFromRow(database, taskRow) : null;
 }
 
@@ -473,7 +480,7 @@ function updateItem(
 
 function taskFromRow(
   database: DatabaseSync,
-  row: { id: string; status: "running" | "completed" }
+  row: { id: string; status: "running" | "completed"; created_at: string }
 ): ImportTask {
   const items = database
     .prepare(
@@ -486,6 +493,7 @@ function taskFromRow(
   return {
     id: row.id,
     status: row.status,
+    createdAt: row.created_at,
     progress: {
       total: items.length,
       waiting: items.filter((item) => item.status === "waiting").length,

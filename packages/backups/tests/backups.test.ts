@@ -279,6 +279,8 @@ test("空 SQLite 报告所有缺表，跳过依赖缺表的检查", async () => 
       "缺少业务表：users",
       "缺少业务表：categories",
       "缺少业务表：collections",
+      "缺少业务表：usage_tags",
+      "缺少业务表：pending_tags",
       "缺少业务表：covers",
       "缺少业务表：cover_tasks",
       "缺少业务表：cover_prompts",

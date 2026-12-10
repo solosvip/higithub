@@ -920,6 +920,35 @@ test("README 第一张图：宽度写成百分比的大图不算小图标；图�
   );
 });
 
+test("只问一个项目还点没点着星：204 是点着，404 是没点，登录失效照常报错", async () => {
+  const asked: string[] = [];
+  const reader = createGitHubRepositoryReader({
+    fetch: async (input) => {
+      const url = String(input);
+      asked.push(url);
+      if (url.endsWith("/still/starred"))
+        return new Response(null, { status: 204 });
+      if (url.endsWith("/no/longer"))
+        return new Response(null, { status: 404 });
+      return new Response(null, { status: 401 });
+    },
+  });
+  assert.equal(
+    await reader.isStarred({ owner: "still", name: "starred" }, "t"),
+    true
+  );
+  assert.equal(
+    await reader.isStarred({ owner: "no", name: "longer" }, "t"),
+    false
+  );
+  await assert.rejects(
+    () => reader.isStarred({ owner: "x", name: "y" }, "t"),
+    (error) =>
+      error instanceof GitHubRepositoryError && error.code === "unauthorized"
+  );
+  assert.equal(asked[0], "https://api.github.com/user/starred/still/starred");
+});
+
 // 下面几组文件列表取自真实公开仓库的 GitHub 文件列表（路径和字节数照抄，只截了一部分），
 // 用来钉住「仓库里第一张图」挑哪张、不挑哪张。
 const files = (list: Array<[string, number]>) =>
