@@ -664,7 +664,7 @@ function emptyLibrary() {
     const go = aiReady
       ? `<button class="btn btn--primary btn--lg" type="button" data-way="bring">${icon("sync")}<span>带回并整理</span><small>调用 AI 接口 ${news.length} 次</small></button>`
       : `<a class="btn btn--primary btn--lg" href="/settings#/interfaces"><span>先填 AI 接口</span></a>`;
-    return `${kicker("第一次同步")}<h2>你在 GitHub 上点过 ${news.length} 个星</h2><p>带回来以后，凭你还记得的一句话就能找到。整理要调用你的 <span class="clause">AI 接口 ${news.length} 次</span>：读 README，写中文简介、分类、打标签。从最近点的开始，<span class="clause">带回来多少，</span><span class="clause">现在就能找多少。</span></p>${ways(go)}`;
+    return `${kicker("第一次同步")}<h2>你在 GitHub 上点过 ${news.length} 个星</h2><p>带回来以后，凭你还记得的一句话就能找到。整理要调用你的 <span class="clause">AI 接口 ${news.length} 次</span>：读 README，<span class="clause">写中文简介、</span>分类、打标签。从最近点的开始，<span class="clause">带回来多少，</span><span class="clause">现在就能找多少。</span></p>${ways(go)}`;
   }
   return `<h2>还没有收藏</h2><p>在 GitHub 上给喜欢的项目点个星，下次打开这里就会提醒你带回来；也可以直接把项目网址贴进上面的输入框。</p>`;
 }

@@ -163,7 +163,7 @@ export function createSync({
         )
         .join(
           ""
-        )}</ul><p class="pop-cost">整理它们要调用你的 <span class="clause">AI 接口 <b>${news.length} 次</b></span>：读 README，写中文简介、分类、打标签。封面不调用生图接口。</p><p class="pop-aside">${ready ? "每个项目 1 次；AI 返回出错时会自动重试，那样会多几次。" : "还没填 AI 接口，填好才能整理。"}</p>${unavailableHtml()}${archivedHtml()}${actions(ready ? act("bring", "带回并整理", true) : toInterfaces, act("close", "先不"))}`,
+        )}</ul><p class="pop-cost">整理它们要调用你的 <span class="clause">AI 接口 <b>${news.length} 次</b></span>：读 README，<span class="clause">写中文简介、</span>分类、打标签。封面不调用生图接口。</p><p class="pop-aside">${ready ? "每个项目 1 次；AI 返回出错时会自动重试，那样会多几次。" : "还没填 AI 接口，填好才能整理。"}</p>${unavailableHtml()}${archivedHtml()}${actions(ready ? act("bring", "带回并整理", true) : toInterfaces, act("close", "先不"))}`,
     }),
     working: () => ({
       label: "整理进度",

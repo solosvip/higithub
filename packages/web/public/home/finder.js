@@ -146,6 +146,9 @@ export function createFinder({ onInput, onClearTime, onClearAll, onKey }) {
     },
     setClearable(on) {
       clear.hidden = !on;
+      // 右边多出「清空」后框变窄，浏览器不会自己跟过去：光标在末尾就继续露着末尾
+      if (input.selectionStart === input.value.length)
+        input.scrollLeft = input.scrollWidth;
     },
     isStuck: () => root.classList.contains("is-stuck"),
     height: () => root.offsetHeight,
