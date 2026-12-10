@@ -276,6 +276,7 @@ test("首页的样式和脚本用到的设计令牌都存在（改了令牌名�
     ["paper.css", read("paper.css")],
     ["home.css", read("home.css")],
     ["login.css", read("login.css")],
+    ["constellation.css", read("constellation.css")],
     ["home/main.js", read("home/main.js")],
     ["home/layout.js", read("home/layout.js")],
   ]);

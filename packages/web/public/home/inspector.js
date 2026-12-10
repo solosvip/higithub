@@ -185,7 +185,7 @@ export function createInspector(
   function render({ keepScroll = false } = {}) {
     const item = current;
     const top = scroll.scrollTop;
-    content.innerHTML = `<div class="insp-hero tone-${escapeHtml(item.category?.color ?? "gray")}"><div class="insp-glow" aria-hidden="true"></div><div class="insp-cover">${coverHtml(item, { size: "l", lazy: false })}</div></div><div class="insp-body">${editing ? editHtml(item) : bodyHtml(item)}</div>`;
+    content.innerHTML = `<div class="insp-hero tone-${escapeHtml(item.category?.color ?? "gray")}"><div class="insp-glow" aria-hidden="true"></div><div class="insp-cover">${coverHtml(item, { lazy: false })}</div></div><div class="insp-body">${editing ? editHtml(item) : bodyHtml(item)}</div>`;
     foot.innerHTML = footHtml(item);
     const { index, total } = context;
     pos.textContent =

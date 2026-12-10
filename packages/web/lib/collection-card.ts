@@ -1,7 +1,8 @@
 import type { Collection } from "../../catalog/index.ts";
+import { starCover } from "../public/home/constellation.js";
 import {
+  renderCategoryGlyph,
   renderCategoryIcon,
-  renderCoverMark,
   toneClass,
 } from "./category-appearance.ts";
 import { escapeHtml } from "./html.ts";
@@ -24,7 +25,7 @@ export interface CardOptions {
   draggable?: boolean;
   /** 给卡片一个页面内的锚点，「再显示」整页刷新后能直接停在这张 */
   anchor?: boolean;
-  /** 有图片封面时它的地址；没有就只画色块封面 */
+  /** 有图片封面时它的地址；没有就只画星图 */
   coverSrc?: string | undefined;
 }
 
@@ -74,9 +75,8 @@ function renderStars(stars: number): string {
 }
 
 /**
- * 封面：先画色块封面（兜底封面）打底——分类色、分类图标和项目名直接画出来，不依赖外部图片；
- * 有图片封面就盖在上面，图片打不开时自动藏起来，露出下面的色块。
- * 封面只是装饰，项目名在卡片正文里另有一份，所以对读屏隐藏。
+ * 封面：星图打底（按 GitHub 编号画，和首页同一份画法），有图片封面就盖在上面，
+ * 图片打不开时自动藏起来，露出下面的星图。封面只是装饰，项目名在卡片正文里另有一份，所以对读屏隐藏。
  */
 function renderCover(
   collection: Collection,
@@ -84,13 +84,19 @@ function renderCover(
   photoSrc?: string
 ): string {
   const { repository, category } = collection;
-  const avatar = repository.ownerAvatarUrl
-    ? `<img class="cover-avatar" src="${escapeHtml(repository.ownerAvatarUrl)}" alt="" loading="lazy" data-hide-when-broken>`
-    : "";
   const photo = photoSrc
     ? `<img class="cover-photo" src="${escapeHtml(photoSrc)}" alt="" loading="lazy" data-hide-when-broken>`
     : "";
-  return `<div class="${className} cover-generated ${toneClass(category.color)}" aria-hidden="true">${renderCoverMark(category.icon)}<div class="cover-text"><span class="cover-name">${escapeHtml(repository.name)}</span><span class="cover-owner">${avatar}<span>${escapeHtml(repository.owner)}</span></span></div>${photo}</div>`;
+  return starCover(
+    {
+      seed: repository.id,
+      name: repository.name,
+      owner: repository.owner,
+      tone: category.color,
+      mark: renderCategoryGlyph(category.icon),
+    },
+    { className, photo }
+  );
 }
 
 // 用途标签在前、技术标签在后，去掉重名的和跟主要语言同名的（语言在同一行右边已经有了）

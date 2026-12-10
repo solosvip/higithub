@@ -1,0 +1,53 @@
+/* 星图：项目没有图片封面、或图片打不开时的兜底封面（画法见 home/constellation.js）。
+   像印在白纸上的星图：纸是更白的那张纸，星点、连线和一团淡淡的光晕用分类色（外面的 .tone-* 给出 --tone），
+   项目名用墨色写在左下角，分类图标用分类色描在左上角。首页、登录页和朋友页、归档页共用这一份。 */
+.cover-star {
+  position: relative;
+  overflow: hidden;
+  background: var(--colors-paper-raised);
+}
+.constellation {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.cst-paper {
+  fill: var(--colors-paper-raised);
+}
+.cst-tone {
+  fill: var(--tone, var(--colors-category-gray));
+}
+.cst-stop {
+  stop-color: var(--tone, var(--colors-category-gray));
+}
+.cst-line {
+  fill: none;
+  stroke: var(--tone, var(--colors-category-gray));
+}
+.cst-line path {
+  vector-effect: non-scaling-stroke;
+}
+.cst-name {
+  font-family: var(--typography-paper-family-mono);
+  font-weight: var(--components-constellation-name-weight);
+  fill: var(--colors-ink-1);
+}
+.cst-owner {
+  font-family: var(--typography-paper-family-mono);
+  font-size: var(--typography-paper-size-xs);
+  fill: var(--colors-ink-3);
+}
+.cst-mark {
+  position: absolute;
+  left: var(--components-constellation-mark-left);
+  top: var(--components-constellation-mark-top);
+  width: var(--components-constellation-mark-size);
+  aspect-ratio: 1;
+  color: var(--tone, var(--colors-category-gray));
+}
+.cst-mark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  stroke-width: var(--components-constellation-mark-stroke);
+}
