@@ -101,10 +101,18 @@ export interface CollectionDraft {
   organization: Organization | null;
 }
 
+/** 用户手改过收藏里的哪几项：批量重新整理时这几项不动。只记在收藏上，AI 整理出来的结果里没有 */
+export interface HandEdited {
+  oneLine?: true;
+  tags?: true;
+}
+
+type CollectedOrganization = Organization & { handEdited?: HandEdited };
+
 export interface Collection {
   id: number;
   repository: Omit<RepositorySnapshot, "readme">;
-  organization: Organization;
+  organization: CollectedOrganization;
   category: Category;
   status: "active" | "archived";
   /** 这条收藏是从 Stars 同步来的，还是手动粘链接加的 */
@@ -695,10 +703,18 @@ function createUserCatalog(database: DatabaseSync, userId: string): Catalog {
       if (!draft?.organization) throw new Error("收藏预览不存在或尚未整理");
       const category = getEnabledCategory(database, userId, input.categoryId);
       if (!category) throw new Error("所选分类不存在或已停用");
-      const organization: Organization = {
-        ...draft.organization,
+      // 别人那份整理结果（「我也收藏」）里可能带着他的手改记号，那不是我改的
+      const { handEdited: _theirs, ...drafted } =
+        draft.organization as CollectedOrganization;
+      const tags = collectionTags(input, drafted);
+      const organization: CollectedOrganization = {
+        ...drafted,
         categoryId: category.id,
-        ...collectionTags(input, draft.organization),
+        ...tags,
+        // 确认前在预览里改过标签，也算手改
+        ...(sameCollectionTags(tags, collectionTags(drafted, drafted))
+          ? {}
+          : { handEdited: { tags: true } }),
       };
       const { readme: _discardedReadme, ...repository } = draft.repository;
       const timestamp = new Date().toISOString();
@@ -1048,17 +1064,27 @@ function createUserCatalog(database: DatabaseSync, userId: string): Catalog {
       const techTags = tags.techTags;
       // 手动加的用途标签：表里有同一个就用表里的写法，没有就当场收进表（自己加的不走待收）
       const usageTags = canonicalUsageTags(database, userId, tags.usageTags);
+      // 记下手改过哪几项（只记真的改了的），批量重新整理时跳过
+      const previous = collection.organization;
+      const handEdited: HandEdited = { ...previous.handEdited };
+      if (oneLine !== previous.oneLine) handEdited.oneLine = true;
+      if (!sameCollectionTags({ usageTags, techTags }, previous)) {
+        handEdited.tags = true;
+      }
+      const organization: CollectedOrganization = {
+        ...previous,
+        oneLine,
+        usageTags,
+        techTags,
+        ...(Object.keys(handEdited).length > 0 ? { handEdited } : {}),
+      };
       const result = database
         .prepare(
-          `UPDATE collections SET organization_json = json_set(
-             organization_json, '$.oneLine', ?, '$.usageTags', json(?), '$.techTags', json(?)
-           ), updated_at = ?
+          `UPDATE collections SET organization_json = ?, updated_at = ?
            WHERE id = ? AND user_id = ? AND status = 'active'`
         )
         .run(
-          oneLine,
-          JSON.stringify(usageTags),
-          JSON.stringify(techTags),
+          JSON.stringify(organization),
           new Date().toISOString(),
           collectionId,
           userId
@@ -1860,6 +1886,18 @@ function collectionTags(
       maxTechTagLength
     ),
   };
+}
+
+/** 两份标签是不是同一套（顺序不算） */
+function sameCollectionTags(
+  left: Pick<CollectionDetails, "usageTags" | "techTags">,
+  right: Pick<CollectionDetails, "usageTags" | "techTags">
+): boolean {
+  const same = (a: string[], b: string[]) =>
+    a.length === b.length && a.every((tag) => b.includes(tag));
+  return (
+    same(left.usageTags, right.usageTags) && same(left.techTags, right.techTags)
+  );
 }
 
 function normalizeTags(

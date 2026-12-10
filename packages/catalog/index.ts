@@ -15,6 +15,7 @@ export {
   type Category,
   type CategorySuggestion,
   type Collection,
+  type HandEdited,
   type RelatedCollection,
   type CollectionDraft,
   type CollectionSearch,
