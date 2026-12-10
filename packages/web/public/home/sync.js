@@ -239,7 +239,8 @@ export function createSync({
         close();
         if (name === "bring") bring();
         else if (name === "stop") stop();
-        else if (name === "continue") resume();
+        // 第一次同步的横幅还挂着时，这里写的次数不含它那几批
+        else if (name === "continue") resume(state.firstRun ? "group" : "");
         else if (name === "recheck") check({ force: true });
         else if (kind === "archived") {
           // 看过了，提示就不用再挂着
@@ -331,6 +332,8 @@ export function createSync({
     }
     paint();
     onNews();
+    // 这一眼可能把墙上取消了星标的占位撤掉了，问一次进度让页面跟上
+    if (state.entries.some((entry) => entry.onWall && entry.pending)) refresh();
   }
 
   function bring() {
@@ -348,8 +351,9 @@ export function createSync({
       await refresh();
     });
   }
-  function resume() {
-    return run(async () => apply(await api.continueImports([...known])));
+  /** scope 和「收起」同一套：横幅传 banner、提示传 group，卡片上的不传（全接着） */
+  function resume(scope = "") {
+    return run(async () => apply(await api.continueImports([...known], scope)));
   }
   function retry(itemId) {
     return run(async () => {

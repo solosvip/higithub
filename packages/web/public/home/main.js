@@ -397,7 +397,7 @@ const account = createAccount({ db, archivedCount: () => archivedCount });
 
 const firstRun = createFirstRun(document.querySelector(".cues"), {
   onStop: () => sync.stop(),
-  onContinue: () => sync.resume(),
+  onContinue: () => sync.resume("banner"),
   onDismiss: () => sync.dismiss(),
 });
 

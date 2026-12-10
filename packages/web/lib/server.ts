@@ -47,6 +47,7 @@ import {
   createGitHubRepositoryReader,
   type RepositoryReader,
   type RepositorySnapshot,
+  type StarredRepositories,
 } from "../../github/index.ts";
 import {
   openImportQueue,
@@ -366,11 +367,7 @@ export function createWebServer(options: WebServerOptions): Server {
   const starCheck = createStarCheck(
     options.repositories,
     options.starCheckTtlMs,
-    (userId, starred) =>
-      importQueue.dropUnstarred(
-        userId,
-        starred.repositories.map((repository) => repository.id)
-      )
+    (userId, starred) => dropUnstarredPlaceholders(importQueue, userId, starred)
   );
   const coverTests = createCoverTestRunner(
     options.imageGeneratorFor ??
@@ -951,6 +948,7 @@ async function handleRequest(
         catalog(),
         user.accessToken
       );
+      dropUnstarredPlaceholders(importQueue, appUser().id, starred);
       const existingIds = new Set(
         [
           ...catalog().searchCollections({ status: "active", sort: "recent" }),
@@ -1088,6 +1086,15 @@ async function handleRequest(
           .map((value) => Number.parseInt(value, 10))
           .filter((value) => Number.isFinite(value))
       );
+    // banner 是第一次同步那几批，group 是其余几批，不说就是全部：
+    // 横幅和提示各写各的调用次数，接着整理时也各接各的
+    const batches = (scope: string | null): string[] => {
+      const open = importQueue.listOpen(userId);
+      const first = firstRunBatches(open, catalog());
+      return open
+        .filter((task) => !scope || first.has(task.id) === (scope === "banner"))
+        .map((task) => task.id);
+    };
     const look = () =>
       starCheck.look(
         userId,
@@ -1153,19 +1160,13 @@ async function handleRequest(
         }
       } else if (pathname === "/imports/shelve") {
         // 「知道了」收的是第一次同步那几批，「收进墙里」收的是其余几批
-        const open = importQueue.listOpen(userId);
-        const first = firstRunBatches(open, catalog());
-        const banner = form.get("scope") === "banner";
-        importQueue.shelve(
-          userId,
-          open
-            .filter((task) => first.has(task.id) === banner)
-            .map((task) => task.id)
-        );
+        importQueue.shelve(userId, batches(form.get("scope") ?? "group"), [
+          ...numbers("known"),
+        ]);
       } else if (pathname === "/imports/continue") {
         if (!aiReady())
           throw new Error("请先到设置的「接口」里填好基础分析接口");
-        importQueue.resumeOpen(userId);
+        importQueue.resumeOpen(userId, batches(form.get("scope")));
         runImportWorker();
       }
       sendJson(response, 200, {
@@ -2086,6 +2087,18 @@ async function handleRequest(
 
   response.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
   response.end("页面不存在");
+}
+
+/** 读到最新星标以后：墙上没整理成、又取消了星标的占位一并撤掉 */
+function dropUnstarredPlaceholders(
+  queue: ImportQueue,
+  userId: string,
+  starred: StarredRepositories
+): void {
+  queue.dropUnstarred(
+    userId,
+    starred.repositories.map((repository) => repository.id)
+  );
 }
 
 async function processImportQueue(

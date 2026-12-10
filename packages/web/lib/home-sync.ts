@@ -219,6 +219,14 @@ export function syncState(input: {
     for (const item of task.items) {
       if (item.shelf === "history") continue;
       const onWall = item.shelf === "wall";
+      const settled = item.status === "succeeded" || item.status === "failed";
+      // 停下的那批里，手上那条和单个再试的也算「正在整理」，页面才会接着问进度
+      const inHand = !running && (item.status === "processing" || item.solo);
+      // 墙上早就没整理成的不是这一趟的活；做完的仍算在总数里，进度才走得到头
+      if ((running || inHand) && !(onWall && item.status === "failed")) {
+        working.total += 1;
+        if (settled) working.done += 1;
+      }
       // 收进墙里以后才整理好的：把正式那一条交给页面换掉占位，页面有了就不用再说
       if (
         onWall &&
@@ -226,13 +234,6 @@ export function syncState(input: {
         input.known.has(item.repository.id)
       )
         continue;
-      const settled = item.status === "succeeded" || item.status === "failed";
-      // 停下的那批里，手上那条和单个再试的也算「正在整理」，页面才会接着问进度
-      const inHand = !running && (item.status === "processing" || item.solo);
-      if ((running || inHand) && !(onWall && settled)) {
-        working.total += 1;
-        if (settled) working.done += 1;
-      }
       if (isFirst && !onWall) {
         if (inHand) firstRun.busy += 1;
         if (!item.retryCount && item.status !== "failed") announce = true;

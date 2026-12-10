@@ -47,6 +47,14 @@ export interface ImportItem {
 
 export type ImportShelf = "fresh" | "wall" | "history";
 
+// 跑完了却还挂着 running 的任务
+const drained = `status = 'running'
+  AND NOT EXISTS (
+    SELECT 1 FROM import_items
+     WHERE import_items.task_id = import_tasks.id
+       AND import_items.status IN ('waiting', 'processing')
+  )`;
+
 // 库里 shelved 那一列的取值
 const shelves: ImportShelf[] = ["fresh", "wall", "history"];
 
@@ -87,11 +95,11 @@ export interface ImportQueue {
    * 「收进墙里」：把这几批里还摆在墙顶上的收起来。正在跑的任务里还没轮到的留着，
    * 停下的任务整个收起来。只是换个位置摆，没整理成的不会因此不见。
    */
-  shelve(userId: string, taskIds: string[]): void;
+  shelve(userId: string, taskIds: string[], knownRepositoryIds: number[]): void;
   /** 取消了星标的，墙上那个没整理成的占位撤掉（和已收藏的自动归档对应）。 */
   dropUnstarred(userId: string, starredRepositoryIds: number[]): void;
-  /** 把这个人停下的、首页上还摆着没轮到条目的任务都接着跑。 */
-  resumeOpen(userId: string): void;
+  /** 这几批里停下的、首页上还摆着没轮到条目的接着跑。 */
+  resumeOpen(userId: string, taskIds: string[]): void;
   claimNext(): ImportItem | null;
   markSucceeded(itemId: number): void;
   markFailed(
@@ -352,12 +360,15 @@ export function openImportQueue(databasePath: string): ImportQueue {
       }>;
       return rows.map((row) => taskFromRow(database, row));
     },
-    shelve(userId, taskIds) {
+    shelve(userId, taskIds, knownRepositoryIds) {
       database
         .prepare(
-          // 整理好的就此了结（它已经是收藏了）；没整理成、没轮到的跟着留在墙上
+          // 页面已经拿到正式卡片的就此了结；别的跟着留在墙上（刚整理好的下一次问进度时交给页面）
           `UPDATE import_items
-              SET shelved = CASE status WHEN 'succeeded' THEN 2 ELSE 1 END
+              SET shelved = CASE
+                    WHEN status = 'succeeded' AND repository_id IN (SELECT value FROM json_each(?)) THEN 2
+                    ELSE 1
+                  END
             WHERE shelved = 0
               AND task_id IN (
                 SELECT id FROM import_tasks
@@ -368,7 +379,11 @@ export function openImportQueue(databasePath: string): ImportQueue {
                 OR task_id IN (SELECT id FROM import_tasks WHERE status <> 'running')
               )`
         )
-        .run(userId, JSON.stringify(taskIds));
+        .run(
+          JSON.stringify(knownRepositoryIds),
+          userId,
+          JSON.stringify(taskIds)
+        );
     },
     dropUnstarred(userId, starredRepositoryIds) {
       database
@@ -384,12 +399,19 @@ export function openImportQueue(databasePath: string): ImportQueue {
               AND repository_id NOT IN (SELECT value FROM json_each(?))`
         )
         .run(userId, JSON.stringify(starredRepositoryIds));
+      // 排着队的撤光了就没有下一条来给任务收尾，这里补上
+      database
+        .prepare(
+          `UPDATE import_tasks SET status = 'completed', updated_at = ?
+            WHERE user_id = ? AND ${drained}`
+        )
+        .run(new Date().toISOString(), userId);
     },
-    resumeOpen(userId) {
+    resumeOpen(userId, taskIds) {
       database
         .prepare(
           `UPDATE import_tasks SET status = 'running', updated_at = ?
-            WHERE user_id = ?
+            WHERE user_id = ? AND id IN (SELECT value FROM json_each(?))
               AND EXISTS (
                 SELECT 1 FROM import_items
                  WHERE import_items.task_id = import_tasks.id
@@ -397,7 +419,7 @@ export function openImportQueue(databasePath: string): ImportQueue {
                    AND import_items.shelved < 2
               )`
         )
-        .run(new Date().toISOString(), userId);
+        .run(new Date().toISOString(), userId, JSON.stringify(taskIds));
     },
     claimNext() {
       database.exec("BEGIN IMMEDIATE");
@@ -515,13 +537,7 @@ export function openImportQueue(databasePath: string): ImportQueue {
         // 用户手动停下的任务也是 completed 加一堆 waiting 条目，拉回去就等于重启一次就自动重开。
         database
           .prepare(
-            `UPDATE import_tasks SET status = 'completed', updated_at = ?
-              WHERE status = 'running'
-                AND NOT EXISTS (
-                  SELECT 1 FROM import_items
-                   WHERE import_items.task_id = import_tasks.id
-                     AND import_items.status IN ('waiting', 'processing')
-                )`
+            `UPDATE import_tasks SET status = 'completed', updated_at = ? WHERE ${drained}`
           )
           .run(timestamp);
         database.exec("COMMIT");

@@ -83,8 +83,13 @@ export const api = {
         ["scope", scope],
       ]),
     }),
-  continueImports: (known) =>
-    send("/imports/continue", { body: form([["known", known.join(",")]]) }),
+  continueImports: (known, scope) =>
+    send("/imports/continue", {
+      body: form([
+        ["known", known.join(",")],
+        ["scope", scope],
+      ]),
+    }),
   stopImport: () => send("/imports/stop"),
   retryImport: (itemId) => send(`/imports/items/${itemId}/retry`),
   /** 头像菜单里的开关：收藏对朋友公开、允许新朋友加入（只有管理员能拨） */

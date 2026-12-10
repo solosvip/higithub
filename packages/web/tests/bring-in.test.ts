@@ -231,14 +231,20 @@ const bring = async (rids: number[]) =>
 
 /** 像页面那样记着：占位换成正式的那些，下次问进度时报上去 */
 const onPage = new Set<number>();
+/** 页面拿到过正式卡片的全部编号，收起时随请求报上去 */
+const delivered = new Set<number>();
 const state = async (known: number[] = [...onPage]) => {
   const next = (await post("/imports/state", { known: known.join(",") })).body
     .state;
   for (const entry of next.entries) {
+    if (entry.item) delivered.add(entry.rid);
     if (entry.onWall && entry.item) onPage.add(entry.rid);
   }
   return next;
 };
+
+const shelve = (scope = "group") =>
+  post("/imports/shelve", { known: [...delivered].join(","), scope });
 
 async function until(predicate: (value: Json) => boolean): Promise<Json> {
   for (let attempt = 0; attempt < 300; attempt += 1) {
@@ -334,7 +340,7 @@ test("第一次同步：做到一半，带回来的已经能在墙上搜到", as
   assert.equal((await home()).items.length, 2);
 
   // 横幅上点「知道了」：收起横幅，没整理成的照旧摆在墙上能再试
-  await post("/imports/shelve", { scope: "banner" });
+  await shelve("banner");
   const dismissed = await state();
   assert.equal(dismissed.firstRun, null, "收起横幅以后不再出现");
   assert.deepEqual(
@@ -388,7 +394,7 @@ test("之后多了星标：数字对得上，点头才整理，失败的写原�
   assert.equal(fixed.entries.length, 2);
   assert.equal(aiCalls, before + 2);
 
-  await post("/imports/shelve");
+  await shelve();
   assert.deepEqual((await state()).entries, [], "收进墙里以后不再单独摆着");
   assert.equal((await home()).items.length, 5);
 });
@@ -416,7 +422,7 @@ test("停下的一批关掉页面再打开还在，能接着整理", async () =>
     value.entries.every((entry: Json) => entry.status === "succeeded")
   );
   assert.equal((await home()).items.length, 7);
-  await post("/imports/shelve");
+  await shelve();
 });
 
 test("停下以后：手上那条做完自己落下，没轮到的还停着", async () => {
@@ -448,7 +454,7 @@ test("停下以后：手上那条做完自己落下，没轮到的还停着", as
   await until((value) =>
     value.entries.every((entry: Json) => entry.status === "succeeded")
   );
-  await post("/imports/shelve");
+  await shelve();
 });
 
 test("停下的一批里单个再试，只整理这一个", async () => {
@@ -491,7 +497,7 @@ test("停下的一批里单个再试，只整理这一个", async () => {
   await until((value) =>
     value.entries.every((entry: Json) => entry.status === "succeeded")
   );
-  await post("/imports/shelve");
+  await shelve();
 });
 
 test("取消了星标的照旧归档，并且列得出来", async () => {
@@ -537,7 +543,7 @@ test("收进墙里：没整理成的回到按时间该在的位置，原因和�
   await look();
   await bring([201, 200]);
   await until((value) => !value.working && value.entries.length === 2);
-  await post("/imports/shelve");
+  await shelve();
 
   const after = await state();
   assert.deepEqual(brief(after.entries), [[201, "failed", true]]);
@@ -555,7 +561,7 @@ test("收进墙里：没整理成的回到按时间该在的位置，原因和�
   await look();
   await bring([202]);
   await until((value) => !value.working);
-  await post("/imports/shelve");
+  await shelve();
   assert.deepEqual(brief((await state()).entries), [[201, "failed", true]]);
 
   unreadable.delete("broken-tool");
@@ -581,7 +587,7 @@ test("停下的一批收进墙里：没轮到的留在墙上，还能接着整�
   await post("/imports/stop");
   release();
   await until((value) => !value.working);
-  await post("/imports/shelve");
+  await shelve();
 
   const kept = await state();
   assert.deepEqual(brief(kept.entries), [[203, "waiting", true]]);
@@ -599,7 +605,7 @@ test("没整理成的取消了星标，下次看星标时从墙上拿掉", async
   await look();
   await bring([205]);
   await until((value) => !value.working);
-  await post("/imports/shelve");
+  await shelve();
   assert.ok((await state()).entries.some((entry: Json) => entry.rid === 205));
 
   stars = stars.filter((entry) => entry.name !== "gone-tool");
@@ -624,7 +630,7 @@ test("没轮到就取消了星标的：占位撤掉，接着整理也不再替�
   await post("/imports/stop");
   release();
   await until((value) => !value.working);
-  await post("/imports/shelve");
+  await shelve();
 
   stars = stars.filter((entry) => entry.name !== "dropped-queued");
   await look();
@@ -639,6 +645,128 @@ test("没轮到就取消了星标的：占位撤掉，接着整理也不再替�
       )
   );
   assert.equal(aiCalls, calls + 1, "只整理还有星的那一个");
+});
+
+test("排队的全取消了星标：那一批当场收尾，不会一直算在整理中", async () => {
+  // 批里还留着一个没整理成的，这一批就一直摆在墙上、跟着首页
+  stars = [
+    star(209, "drain-broken"),
+    star(212, "drain-running"),
+    star(211, "drain-queued"),
+    star(210, "drain-more"),
+    ...stars,
+  ];
+  unreadable.add("drain-broken");
+  const first = hold("drain-running");
+  await look();
+  await bring([209, 212, 211, 210]);
+  await until((value) =>
+    value.entries.some((entry: Json) => entry.status === "processing")
+  );
+  await post("/imports/stop");
+  first();
+  await until((value) => !value.working);
+  await shelve();
+
+  // 另一批正占着手，接着整理的那一批只能排队
+  stars = [star(213, "drain-busy"), ...stars];
+  const busy = hold("drain-busy");
+  await look();
+  await bring([213]);
+  await post("/imports/continue", { scope: "group" });
+
+  stars = stars.filter(
+    (entry) => !["drain-queued", "drain-more"].includes(entry.name)
+  );
+  // 设置页的「看看有没有新星标」读到的，和首页自己看的一样算数
+  await post("/imports/preview");
+  assert.ok(
+    !(await state()).entries.some((entry: Json) =>
+      [210, 211].includes(entry.rid)
+    )
+  );
+  busy();
+  await until((value) => !value.working);
+
+  stars = [star(214, "drain-next"), ...stars];
+  await look();
+  assert.equal((await bring([214])).status, 200, "新星标照样带得回来");
+  await until((value) => !value.working);
+  await shelve();
+  unreadable.delete("drain-broken");
+});
+
+test("收进墙里以后接着整理：进度从 0 走到总数，做完的不从总数里消失", async () => {
+  stars = [
+    star(217, "count-third"),
+    star(216, "count-second"),
+    star(215, "count-first"),
+    ...stars,
+  ];
+  const first = hold("count-third");
+  await look();
+  await bring([217, 216, 215]);
+  await until((value) =>
+    value.entries.some((entry: Json) => entry.status === "processing")
+  );
+  await post("/imports/stop");
+  first();
+  await until((value) => !value.working);
+  await shelve();
+
+  const last = hold("count-first");
+  await post("/imports/continue", { scope: "group" });
+  await until((value) =>
+    value.entries.some(
+      (entry: Json) => entry.rid === 216 && entry.status === "succeeded"
+    )
+  );
+  // 页面已经换上了正式卡片，进度照样认它
+  assert.deepEqual((await state()).working, { done: 1, total: 2 });
+  last();
+  await until((value) => !value.working);
+});
+
+test("横幅上的「接着带回」只接第一次同步那几批", async () => {
+  stars = [star(219, "other-running"), star(218, "other-queued"), ...stars];
+  const first = hold("other-running");
+  await look();
+  await bring([219, 218]);
+  await until((value) =>
+    value.entries.some((entry: Json) => entry.status === "processing")
+  );
+  await post("/imports/stop");
+  first();
+  await until((value) => !value.working);
+
+  const calls = aiCalls;
+  await post("/imports/continue", { scope: "banner" });
+  assert.equal((await state()).working, null);
+  assert.equal(aiCalls, calls, "别的批次没被带着跑");
+
+  await post("/imports/continue", { scope: "group" });
+  await until((value) => !value.working);
+  assert.equal(aiCalls, calls + 1);
+  await shelve();
+});
+
+test("收起那一下刚整理好、页面还没拿到的，不从墙上消失", async () => {
+  stars = [star(220, "late-tool"), ...stars];
+  await look();
+  await bring([220]);
+  // 页面没来得及问进度就点了「收进墙里」
+  for (let attempt = 0; attempt < 300; attempt += 1) {
+    if ((await home()).items.some((item: Json) => item.rid === 220)) break;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  const response = await shelve();
+  const late = response.body.state.entries.find(
+    (entry: Json) => entry.rid === 220
+  );
+  assert.ok(late?.item, "正式卡片跟着收起的回应交给页面");
+  delivered.add(220);
+  onPage.add(220);
+  assert.ok(!(await state()).entries.some((entry: Json) => entry.rid === 220));
 });
 
 test("从「已归档」里恢复过的，下次看星标不再归档；重新点星又取消才归档", async () => {
