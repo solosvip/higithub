@@ -6,6 +6,10 @@ const roots = [path.join(projectRoot, "packages/web")];
 const excluded = new Set([
   path.join(projectRoot, "packages/web/public/tokens.css"),
 ]);
+// 时长和叠放层级也只能引用令牌；旧页面的 app.css 还没改版，先不查
+const legacyStyles = new Set([
+  path.join(projectRoot, "packages/web/public/app.css"),
+]);
 const violations = [];
 
 for (const root of roots) scan(root);
@@ -29,9 +33,21 @@ function scan(target) {
     if (
       /#[\da-f]{3,8}\b/iu.test(line) ||
       /\b\d+(?:\.\d+)?px\b/u.test(line) ||
-      /style\s*=/u.test(line)
+      /style\s*=/u.test(line) ||
+      (target.endsWith(".css") &&
+        !legacyStyles.has(target) &&
+        hasMotionOrLayerLiteral(line))
     ) {
       violations.push(`${path.relative(projectRoot, target)}:${index + 1}`);
     }
   }
+}
+
+// 写死的时长（0 除外）或 z-index 数字
+function hasMotionOrLayerLiteral(line) {
+  if (/z-index\s*:\s*-?\d/u.test(line)) return true;
+  for (const [, value] of line.matchAll(/(?<![\w.-])(\d*\.?\d+)m?s\b/gu)) {
+    if (Number.parseFloat(value) !== 0) return true;
+  }
+  return false;
 }

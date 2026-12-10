@@ -8,7 +8,7 @@ import { escapeHtml } from "./html.ts";
 import type { TagKind } from "./library-search.ts";
 
 /**
- * 收藏卡片：首页、详情页的相关收藏、好朋友的收藏、归档共用这一种。
+ * 收藏卡片：好朋友的收藏、归档共用这一种（首页换成了封面墙，见 home-page.ts）。
  * 各页面的差别只在「点了去哪」「标签在哪个页面筛选」「卡片上另外带什么按钮」。
  */
 export interface CardOptions {
@@ -29,8 +29,6 @@ export interface CardOptions {
 }
 
 const maxCardTags = 3;
-const maxRowTags = 2;
-const recentCount = 8;
 
 export function renderCollectionCard(
   collection: Collection,
@@ -56,21 +54,6 @@ export function renderCollectionCard(
   </article>`;
 }
 
-/** 紧凑列表的一行：不带封面，项目名和用途各一行，一屏能扫十几条 */
-export function renderCollectionRow(
-  collection: Collection,
-  options: CardOptions = {}
-): string {
-  const { repository, organization, category } = collection;
-  return `<article class="collection-row ${toneClass(category.color)}${options.link ? " is-linked" : ""}"${itemAttributes(collection, options)}>
-    ${renderCategoryBadge(collection)}
-    <div class="row-main"><h2>${renderTitle(collection, options)}</h2><p class="row-purpose">${escapeHtml(organization.oneLine)}</p></div>
-    <ul class="card-tags row-tags">${renderCardTags(collection, options.tagHref, maxRowTags)}</ul>
-    <span class="card-language">${renderLanguage(repository.primaryLanguage)}</span>
-    ${renderStars(repository.stars)}
-  </article>`;
-}
-
 function itemAttributes(collection: Collection, options: CardOptions): string {
   return `${options.anchor ? ` id="collection-${collection.id}"` : ""}${options.draggable ? ` data-collection-id="${collection.id}"` : ""}`;
 }
@@ -90,30 +73,12 @@ function renderStars(stars: number): string {
   return `<span class="card-stars"><span class="star-icon" aria-hidden="true">★</span><span class="visually-hidden">Stars </span>${stars.toLocaleString("zh-CN")}</span>`;
 }
 
-/** 首页顶上那一排；传进来的收藏要已经按收藏时间从新到旧排好 */
-export function renderRecentStrip(
-  collections: Collection[],
-  coverUrls: Map<number, string>
-): string {
-  const cards = collections
-    .slice(0, recentCount)
-    .map(
-      (collection) =>
-        `<li><a class="recent-card" href="/collections/${collection.id}">${renderCover(collection, "recent-cover", coverUrls.get(collection.id))}<span class="recent-name">${escapeHtml(collection.repository.name)}</span><span class="recent-purpose">${escapeHtml(collection.organization.oneLine)}</span></a></li>`
-    )
-    .join("");
-  return `<section class="recent-strip" aria-labelledby="recent-title">
-    <h2 class="library-heading" id="recent-title">最近收藏</h2>
-    <ul class="recent-row">${cards}</ul>
-  </section>`;
-}
-
 /**
  * 封面：先画色块封面（兜底封面）打底——分类色、分类图标和项目名直接画出来，不依赖外部图片；
  * 有图片封面就盖在上面，图片打不开时自动藏起来，露出下面的色块。
  * 封面只是装饰，项目名在卡片正文里另有一份，所以对读屏隐藏。
  */
-export function renderCover(
+function renderCover(
   collection: Collection,
   className: string,
   photoSrc?: string
@@ -181,7 +146,7 @@ const languageDotSuffixes: Record<string, string> = {
   Markdown: "markdown",
 };
 
-export function renderLanguage(language: string | null | undefined): string {
+function renderLanguage(language: string | null | undefined): string {
   if (!language) return "未标注语言";
   const suffix = languageDotSuffixes[language];
   return `<span class="lang-dot${suffix ? ` lang-${suffix}` : ""}" aria-hidden="true"></span>${escapeHtml(language)}`;

@@ -1,0 +1,359 @@
+/* 纸、墨、荧光笔：首页「找」和登录页共用的底子——字体、页面变量、分类色、重置、按钮、键帽、焦点。
+   颜色、字号、间距都来自 DESIGN.md 生成的令牌（tokens.css），这里只引用。 */
+
+@font-face {
+  font-family: "Geist";
+  src: url("/assets/fonts/Geist-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+2000-206F, U+2190-2193, U+2212, U+2215;
+}
+@font-face {
+  font-family: "Geist Mono";
+  src: url("/assets/fonts/GeistMono-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+2000-206F, U+2190-2193, U+2212, U+2215;
+}
+
+/* 页面级变量：版心左右留白、右侧预览栏宽度、三档动效时长，随屏幕宽度和系统设置变 */
+:root {
+  color-scheme: light;
+  --page-pad: var(--components-paper-page-pad-wide);
+  --page-dock: 0%;
+  --page-dock-width: var(--components-paper-page-dock-width);
+  --motion-fast: var(--components-paper-motion-fast);
+  --motion-base: var(--components-paper-motion-base);
+  --motion-slow: var(--components-paper-motion-slow);
+}
+@media (width < 80rem) {
+  :root {
+    --page-pad: var(--components-paper-page-pad-mid);
+    --page-dock-width: var(--components-paper-page-dock-width-mid);
+  }
+}
+@media (width < 48rem) {
+  :root {
+    --page-pad: var(--components-paper-page-pad-narrow);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0s;
+    --motion-base: 0s;
+    --motion-slow: 0s;
+  }
+}
+
+/* 分类色：数据里存的是色板名字，这里换成色值 */
+.tone-violet {
+  --tone: var(--colors-category-violet);
+}
+.tone-blue {
+  --tone: var(--colors-category-blue);
+}
+.tone-pink {
+  --tone: var(--colors-category-pink);
+}
+.tone-orange {
+  --tone: var(--colors-category-orange);
+}
+.tone-cyan {
+  --tone: var(--colors-category-cyan);
+}
+.tone-emerald {
+  --tone: var(--colors-category-emerald);
+}
+.tone-slate {
+  --tone: var(--colors-category-slate);
+}
+.tone-red {
+  --tone: var(--colors-category-red);
+}
+.tone-amber {
+  --tone: var(--colors-category-amber);
+}
+.tone-indigo {
+  --tone: var(--colors-category-indigo);
+}
+.tone-teal {
+  --tone: var(--colors-category-teal);
+}
+.tone-gray {
+  --tone: var(--colors-category-gray);
+}
+
+/* 基础：重置、正文、按钮、键帽、焦点。只引用 tokens.css 里的变量。 */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--colors-paper);
+  color: var(--colors-ink-1);
+  font-family: var(--typography-paper-family-ui);
+  font-size: var(--typography-paper-size-base);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  -webkit-text-size-adjust: 100%;
+  scrollbar-color: var(--colors-line-3) transparent;
+  scrollbar-gutter: stable;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-x: hidden;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd,
+figure {
+  margin: 0;
+  padding: 0;
+}
+ul,
+ol {
+  list-style: none;
+}
+img,
+svg {
+  display: block;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+button {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+[hidden] {
+  display: none !important;
+}
+i {
+  font-style: normal;
+}
+/* 对上的字：像用荧光笔划过一道。字本身还是墨色。 */
+mark {
+  margin: 0 calc(var(--spacing-u0-25) * -1);
+  padding: 0 var(--spacing-u0-25);
+  border-radius: var(--spacing-u0-5);
+  background: linear-gradient(
+    transparent 14%,
+    var(--colors-marker) 14%,
+    var(--colors-marker) 90%,
+    transparent 90%
+  );
+  color: inherit;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+::selection {
+  background: var(--colors-marker);
+  color: var(--colors-ink-1);
+}
+
+/* 焦点：键盘走到哪，哪里有一圈墨线。四边一致的描边。 */
+:focus {
+  outline: none;
+}
+:focus-visible {
+  outline: var(--spacing-u0-5) solid var(--colors-ink-1);
+  outline-offset: var(--spacing-u0-5);
+}
+
+.icon {
+  width: var(--spacing-u4);
+  height: var(--spacing-u4);
+  flex: none;
+}
+
+.skip {
+  position: fixed;
+  left: var(--spacing-u4);
+  top: var(--spacing-u4);
+  z-index: var(--components-paper-layer-skip);
+  padding: var(--spacing-u2) var(--spacing-u4);
+  border-radius: var(--rounded-paper-sm);
+  background: var(--colors-ink-1);
+  color: var(--colors-on-ink);
+  font-weight: 600;
+  transform: translateY(-200%);
+}
+.skip:focus-visible {
+  transform: none;
+}
+
+/* 键帽 */
+kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--spacing-u5);
+  height: var(--spacing-u5);
+  padding: 0 var(--spacing-u1-25);
+  border-radius: var(--spacing-u1-25);
+  background: var(--colors-fill-2);
+  color: var(--colors-ink-2);
+  font: 500 var(--typography-paper-size-xxs) / 1
+    var(--typography-paper-family-ui);
+  white-space: nowrap;
+}
+
+/* 按钮 */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-u2);
+  height: var(--spacing-u9);
+  padding: 0 var(--spacing-u3-5);
+  border-radius: var(--rounded-paper-md);
+  background: var(--colors-paper-raised);
+  box-shadow: var(--shadows-paper-button);
+  color: var(--colors-ink-1);
+  font-size: var(--typography-paper-size-base);
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background var(--motion-fast) ease,
+    box-shadow var(--motion-fast) ease,
+    transform var(--motion-fast) ease;
+}
+.btn .icon {
+  width: var(--spacing-u4);
+  height: var(--spacing-u4);
+}
+.btn kbd {
+  margin-left: var(--spacing-u0-5);
+  margin-right: calc(var(--spacing-u1) * -1);
+}
+.btn:active {
+  transform: scale(0.97);
+}
+.btn--primary {
+  background: var(--colors-ink-1);
+  box-shadow: none;
+  color: var(--colors-on-ink);
+  font-weight: 600;
+}
+.btn--primary kbd {
+  background: var(--colors-on-ink-fill);
+  color: var(--colors-on-ink-key);
+}
+.btn--icon {
+  width: var(--spacing-u9);
+  padding: 0;
+}
+.btn--lg {
+  height: var(--spacing-u11);
+  padding: 0 var(--spacing-u4-5);
+  font-size: var(--typography-paper-size-md);
+  border-radius: var(--rounded-paper-lg);
+}
+.btn--lg.btn--icon {
+  width: var(--spacing-u11);
+  padding: 0;
+}
+.btn--ghost {
+  background: transparent;
+  box-shadow: none;
+  color: var(--colors-ink-2);
+}
+.btn[disabled] {
+  opacity: 0.4;
+  cursor: default;
+}
+@media (hover: hover) {
+  .btn:hover {
+    background: var(--colors-paper-raised);
+    box-shadow: var(--shadows-paper-button-hover);
+  }
+  .btn--primary:hover {
+    background: var(--colors-ink-pressed);
+    box-shadow: none;
+  }
+  .btn--ghost:hover {
+    background: var(--colors-fill-2);
+    box-shadow: none;
+    color: var(--colors-ink-1);
+  }
+}
+
+/* 转圈：正在整理 */
+.spinner {
+  display: inline-block;
+  width: var(--spacing-u2-5);
+  height: var(--spacing-u2-5);
+  border-radius: 50%;
+  border: var(--spacing-u0-5) solid var(--colors-line-3);
+  border-top-color: var(--colors-ink-1);
+  animation: spin var(--components-paper-motion-spin) linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* 开关 */
+.switch::after {
+  content: "";
+  position: absolute;
+  left: var(--spacing-u0-75);
+  top: var(--spacing-u0-75);
+  width: var(--spacing-u4-5);
+  height: var(--spacing-u4-5);
+  border-radius: 50%;
+  background: var(--colors-paper-raised);
+  box-shadow: var(--shadows-paper-knob);
+  transition: transform var(--motion-base)
+    var(--components-paper-motion-ease-out);
+}
+.switch[aria-checked="true"]::after {
+  transform: translateX(var(--spacing-u4));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: var(--components-paper-motion-instant) !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: var(--components-paper-motion-instant) !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+  .spinner {
+    animation: none;
+    border-top-color: var(--colors-ink-2);
+  }
+}

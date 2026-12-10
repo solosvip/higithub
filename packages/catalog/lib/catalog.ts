@@ -89,8 +89,8 @@ export interface Collection {
 }
 
 export const maxCollectionOneLineLength = 40;
-const maxUsageTagLength = 12;
-const maxTechTagLength = 20;
+export const maxUsageTagLength = 12;
+export const maxTechTagLength = 20;
 
 type CollectionDetails = Pick<
   Organization,

@@ -338,10 +338,15 @@ test("未登录用户只看见中文登录入口", async () => {
   const html = await response.text();
 
   assert.equal(response.status, 200);
-  assert.match(html, /<title>HiGitHub<\/title>/u);
-  assert.match(html, /登录 HiGitHub/u);
-  assert.match(html, /使用 GitHub 登录/);
-  assert.doesNotMatch(html, /还没有收藏项目/);
+  assert.match(html, /<title>登录 · HiGitHub<\/title>/u);
+  assert.match(html, /星标过的，/u);
+  assert.match(
+    html,
+    /<a class="btn btn--primary login-btn" href="\/login\/github">/u
+  );
+  assert.match(html, /用 GitHub 登录/);
+  assert.match(html, /登录后，从 GitHub 读取你点过的星/u);
+  assert.doesNotMatch(html, /library-data/u, "没登录拿不到任何收藏数据");
 });
 
 test("白名单账号登录后进入空收藏库并可退出", async () => {
@@ -369,10 +374,10 @@ test("白名单账号登录后进入空收藏库并可退出", async () => {
   const libraryResponse = await fetch(serverUrl("/"), {
     headers: { cookie: sessionCookie },
   });
-  const libraryHtml = await libraryResponse.text();
+  const library = readHomeData(await libraryResponse.text());
 
-  assert.match(libraryHtml, /还没有收藏项目/);
-  assert.match(libraryHtml, /owner/);
+  assert.deepEqual(library.items, [], "进来是空的收藏库");
+  assert.equal(library.viewer.login, "owner");
   assert.equal(libraryResponse.headers.get("cache-control"), "no-store");
 
   const logoutResponse = await fetch(serverUrl("/logout"), {
@@ -386,7 +391,7 @@ test("白名单账号登录后进入空收藏库并可退出", async () => {
   const afterLogout = await fetch(serverUrl("/"), {
     headers: { cookie: sessionCookie },
   });
-  assert.match(await afterLogout.text(), /使用 GitHub 登录/);
+  assert.match(await afterLogout.text(), /用 GitHub 登录/);
 });
 
 test("跨站写请求会被拒绝", async () => {
@@ -423,8 +428,9 @@ test("开放注册时新账号进来是自己的空收藏库，关闭注册后�
   const friendLibrary = await fetch(serverUrl("/"), {
     headers: { cookie: friendCookie },
   });
-  const friendHtml = await friendLibrary.text();
-  assert.match(friendHtml, /还没有收藏/, "新账号看到的是自己的空收藏库");
+  const friendHome = readHomeData(await friendLibrary.text());
+  assert.equal(friendHome.viewer.login, "friend");
+  assert.deepEqual(friendHome.items, [], "新账号看到的是自己的空收藏库");
 
   // 站主关掉注册后，没来过的账号连会话都建不了
   const closed = await fetch(serverUrl("/settings/registration"), {
@@ -438,6 +444,15 @@ test("开放注册时新账号进来是自己的空收藏库，关闭注册后�
     redirect: "manual",
   });
   assert.equal(closed.status, 303);
+  // 登录页照实说：新朋友进不来，已经加入的照常登录
+  const closedLogin = await (await fetch(serverUrl("/"))).text();
+  assert.match(closedLogin, /class="login-page is-closed"/u);
+  assert.match(
+    closedLogin,
+    /这里现在不接受新朋友加入。已经加入的朋友，照常用 GitHub 登录。/u
+  );
+  assert.match(closedLogin, /还没加入过？请联系这个站的主人。/u);
+  assert.match(closedLogin, /href="\/login\/github"/u);
 
   githubLogin = "stranger";
   githubUserId = 99;
@@ -670,41 +685,42 @@ test("用户可重新生成、删减标签、改分类并确认收藏", async ()
   });
   assert.equal(save.status, 303);
 
-  const library = await fetch(
-    new URL(save.headers.get("location") ?? "/", serverUrl("/")),
-    {
-      headers: { cookie: sessionCookie },
-    }
+  // 存好回首页，直接打开这一条的预览栏，底部提示「保存好了」
+  const location = save.headers.get("location") ?? "";
+  assert.match(location, /^\/\?open=\d+&saved=1$/u);
+  const collectionId = Number(requiredMatch(location, /open=(\d+)/u));
+  const item = (await homeData(sessionCookie)).items.find(
+    (entry) => entry.id === collectionId
   );
-  const libraryHtml = await library.text();
-  assert.match(libraryHtml, /openai-node/);
-  assert.match(libraryHtml, /开发与编程/);
-  assert.match(libraryHtml, /收藏成功/);
-  assert.match(libraryHtml, /AI 开发/);
-  assert.doesNotMatch(libraryHtml, /API 客户端/);
+  assert.ok(item);
+  assert.equal(item.name, "openai-node");
+  assert.equal(item.cat, "development");
+  assert.deepEqual(item.utags, ["AI 开发"]);
+  assert.deepEqual(item.ttags, ["TypeScript"]);
   assert.match(
-    libraryHtml,
-    /class="cover-avatar" src="https:\/\/avatars\.githubusercontent\.com\//u,
-    "作者头像画在封面上"
+    item.face ?? "",
+    /^https:\/\/avatars\.githubusercontent\.com\//u,
+    "作者头像跟着数据走，封面和预览栏都用"
   );
-  const collectionId = requiredMatch(
-    libraryHtml,
-    /<h2><a href="\/collections\/(\d+)"/u
-  );
+  assert.equal(item.desc, "Official JavaScript library for the OpenAI API");
+  assert.ok(item.caps.length && item.scenes.length && item.sum);
+  assert.equal(item.atKind, "collect", "贴链接收的没有点星时间，按收藏时间算");
+
+  // 旧的详情页地址（书签、别处的链接）回首页，打开这一条的预览栏
   const detail = await fetch(serverUrl(`/collections/${collectionId}`), {
     headers: { cookie: sessionCookie },
+    redirect: "manual",
   });
-  const detailHtml = await detail.text();
-  assert.match(detailHtml, /核心能力/);
-  assert.match(detailHtml, /适合什么时候用/);
-  assert.match(detailHtml, /打开 GitHub/);
-  assert.match(detailHtml, /让 AI 重新整理/);
-  assert.match(detailHtml, /Official JavaScript library/);
-  assert.match(detailHtml, /收藏于 \d{4}-\d{2}-\d{2}/u);
+  assert.equal(detail.status, 302);
+  assert.equal(detail.headers.get("location"), `/?open=${collectionId}`);
 
   const callsBeforeDuplicate = organizationNumber;
   const duplicate = await previewRepository(sessionCookie);
-  assert.match(await duplicate.text(), /这个项目已经收藏过了/);
+  assert.equal(
+    new URL(duplicate.url).search,
+    `?open=${collectionId}&exists=1`,
+    "收藏过的不再整理，回首页打开它并说一声"
+  );
   assert.equal(organizationNumber, callsBeforeDuplicate);
 });
 
@@ -797,18 +813,10 @@ test("AI 整理失败时预览页显示错误并可重试成功", async () => {
 test("重新整理在确认前保留旧内容，确认后才替换", async () => {
   const sessionCookie = await login();
   await ensureMainCollection(sessionCookie);
-  const before = await fetch(serverUrl("/"), {
-    headers: { cookie: sessionCookie },
-  });
-  const beforeHtml = await before.text();
-  const collectionId = requiredMatch(
-    beforeHtml,
-    /<h2><a href="\/collections\/(\d+)"/u
-  );
-  const oldOneLine = requiredMatch(
-    beforeHtml,
-    /<p class="card-purpose">([^<]+)</u
-  );
+  const [first] = (await homeData(sessionCookie)).items;
+  assert.ok(first);
+  const collectionId = first.id;
+  const oldOneLine = first.one;
 
   const reorganize = await fetch(
     serverUrl(`/collections/${collectionId}/reorganize`),
@@ -818,10 +826,11 @@ test("重新整理在确认前保留旧内容，确认后才替换", async () =>
   const draftId = requiredMatch(reorganizeHtml, /\/drafts\/([^/]+)\/save/u);
   assert.doesNotMatch(reorganizeHtml, new RegExp(escapeRegex(oldOneLine)));
 
-  const unchanged = await fetch(serverUrl("/"), {
-    headers: { cookie: sessionCookie },
-  });
-  assert.match(await unchanged.text(), new RegExp(escapeRegex(oldOneLine)));
+  assert.equal(
+    (await collectionState(sessionCookie, collectionId)).item.one,
+    oldOneLine,
+    "确认之前原来的简介不动"
+  );
 
   const save = await fetch(serverUrl(`/drafts/${draftId}/save`), {
     method: "POST",
@@ -838,29 +847,31 @@ test("重新整理在确认前保留旧内容，确认后才替换", async () =>
   });
   assert.equal(save.status, 303);
 
-  const updated = await fetch(serverUrl("/"), {
-    headers: { cookie: sessionCookie },
-  });
-  const updatedHtml = await updated.text();
-  assert.doesNotMatch(updatedHtml, new RegExp(escapeRegex(oldOneLine)));
-  assert.match(updatedHtml, /AI 与智能工具/);
+  const updated = (await collectionState(sessionCookie, collectionId)).item;
+  assert.notEqual(updated.one, oldOneLine);
+  assert.equal(updated.cat, "ai-tools");
 });
 
-test("搜索条件可见、无结果可一键清空", async () => {
+test("首页带着旧的筛选参数打开也照常给出全部收藏，找和筛都在浏览器里做", async () => {
   const sessionCookie = await login();
   await ensureMainCollection(sessionCookie);
   const response = await fetch(
-    serverUrl("/?q=不存在的用途&categoryId=ai-tools&sort=stars"),
+    serverUrl("/?q=不存在的用途&categoryId=ai-tools&sort=stars&view=list"),
     { headers: { cookie: sessionCookie } }
   );
   const html = await response.text();
 
   assert.equal(response.status, 200);
-  assert.match(html, /当前条件没有匹配项目/);
-  assert.match(html, /不存在的用途/);
-  assert.match(html, /AI 与智能工具/);
-  assert.match(html, /Stars 最多/);
-  assert.match(html, /清空全部条件/);
+  const data = readHomeData(html);
+  assert.ok(data.items.length > 0, "数据不随网址上的条件变，条件由页面脚本读");
+  assert.ok(data.categories.some((category) => category.id === "ai-tools"));
+  // 首页不再有排序、语言、视图切换和左侧分类栏
+  assert.doesNotMatch(html, /name="sort"|name="language"|view-toggle|sidebar/u);
+  assert.match(html, /id="q"/u);
+  assert.match(
+    html,
+    /<script type="module" src="\/assets\/[a-z0-9]+\/home\/main\.js">/u
+  );
 });
 
 test("分类设置页面可新增分类并显示稳定顺序", async () => {
@@ -909,23 +920,17 @@ test("分类设置页面可新增分类并显示稳定顺序", async () => {
   assert.match(categoryHtml, /category-row-child/);
   assert.match(categoryHtml, /前端工具/);
 
-  const library = await fetch(serverUrl("/"), {
-    headers: { cookie: sessionCookie },
-  });
-  assert.match(await library.text(), /前端工具/);
+  const child2 = (await homeData(sessionCookie)).categories.find(
+    (category) => category.name === "前端工具"
+  );
+  assert.equal(child2?.parent, "development", "首页的分类条知道它是子分类");
 });
 
 test("收藏可以归档并从独立列表恢复", async () => {
   const sessionCookie = await login();
   await ensureMainCollection(sessionCookie);
-  const library = await fetch(serverUrl("/"), {
-    headers: { cookie: sessionCookie },
-  });
-  const libraryHtml = await library.text();
-  const collectionId = requiredMatch(
-    libraryHtml,
-    /<h2><a href="\/collections\/(\d+)"/u
-  );
+  const collectionId = (await homeItem(sessionCookie, "openai-node"))?.id;
+  assert.ok(collectionId);
 
   const archived = await fetch(
     serverUrl(`/collections/${collectionId}/archive`),
@@ -937,10 +942,13 @@ test("收藏可以归档并从独立列表恢复", async () => {
   );
   assert.equal(archived.status, 303);
 
-  const activeLibrary = await fetch(serverUrl("/"), {
-    headers: { cookie: sessionCookie },
-  });
-  assert.doesNotMatch(await activeLibrary.text(), /openai-node/);
+  const afterArchive = await homeData(sessionCookie);
+  assert.equal(
+    afterArchive.items.some((item) => item.id === collectionId),
+    false,
+    "归档的不上墙"
+  );
+  assert.ok(afterArchive.archivedCount >= 1, "头像菜单里写着归档了几个");
 
   const archivePage = await fetch(serverUrl("/archive"), {
     headers: { cookie: sessionCookie },
@@ -960,10 +968,11 @@ test("收藏可以归档并从独立列表恢复", async () => {
   );
   assert.equal(restored.status, 303);
 
-  const restoredLibrary = await fetch(serverUrl("/"), {
-    headers: { cookie: sessionCookie },
-  });
-  assert.match(await restoredLibrary.text(), /openai-node/);
+  assert.ok(
+    (await homeData(sessionCookie)).items.some(
+      (item) => item.id === collectionId
+    )
+  );
 });
 
 test("Stars 导入先预览，后台部分失败后可单项重试", async () => {
@@ -1348,10 +1357,7 @@ async function collectRepository(
 }
 
 async function ensureMainCollection(sessionCookie: string): Promise<void> {
-  const library = await fetch(serverUrl("/"), {
-    headers: { cookie: sessionCookie },
-  });
-  if ((await library.text()).includes("/collections/")) return;
+  if ((await homeData(sessionCookie)).items.length) return;
   const preview = await previewRepository(sessionCookie);
   const draftId = requiredMatch(
     await waitForOrganized(preview, sessionCookie),
@@ -1371,6 +1377,85 @@ async function ensureMainCollection(sessionCookie: string): Promise<void> {
     redirect: "manual",
   });
   assert.equal(saved.status, 303);
+}
+
+/** 首页嵌在页面里的收藏数据（浏览器里的找、筛、预览都靠它） */
+interface HomeTestItem {
+  id: number;
+  owner: string;
+  name: string;
+  url: string;
+  face: string | null;
+  desc: string;
+  one: string;
+  sum: string;
+  caps: string[];
+  scenes: string[];
+  cat: string;
+  utags: string[];
+  ttags: string[];
+  lang: string | null;
+  stars: number;
+  at: string;
+  atKind: "star" | "collect";
+  source: "stars" | "manual";
+  cover: string | null;
+}
+interface HomeTestData {
+  viewer: { login: string; isOwner: boolean };
+  categories: Array<{
+    id: string;
+    name: string;
+    parent: string | null;
+    color: string;
+    icon: string;
+    enabled: boolean;
+    svg: string;
+  }>;
+  items: HomeTestItem[];
+  archivedCount: number;
+  notice: string | null;
+}
+
+function readHomeData(html: string): HomeTestData {
+  const json = requiredMatch(
+    html,
+    /<script type="application\/json" id="library-data">([\s\S]*?)<\/script>/u
+  );
+  return JSON.parse(json) as HomeTestData;
+}
+
+async function homeData(cookie: string): Promise<HomeTestData> {
+  const response = await fetch(serverUrl("/"), { headers: { cookie } });
+  assert.equal(response.status, 200);
+  return readHomeData(await response.text());
+}
+
+async function homeItem(
+  cookie: string,
+  name: string
+): Promise<HomeTestItem | undefined> {
+  return (await homeData(cookie)).items.find((item) => item.name === name);
+}
+
+/** 预览栏取一条收藏的最新情况（封面在画时它隔一会儿来问一次） */
+async function collectionState(cookie: string, id: number) {
+  const response = await fetch(serverUrl(`/collections/${id}/state`), {
+    headers: { cookie },
+  });
+  assert.equal(response.status, 200);
+  return (await response.json()) as {
+    item: HomeTestItem;
+    cover: {
+      sources: string[];
+      task: {
+        status: string;
+        regenerate: boolean;
+        errorMessage: string | null;
+      } | null;
+      canGenerate: boolean;
+    };
+  };
 }
 
 function requiredMatch(input: string, pattern: RegExp): string {
@@ -1656,50 +1741,40 @@ test("侧栏菜单可以改名、加子分类、删分类，兜底分类删不�
   assert.equal(added.status, 303);
   assert.equal(added.headers.get("location"), "/", "从侧栏加完回收藏库");
 
-  const library = await (
-    await fetch(serverUrl("/"), { headers: { cookie: sessionCookie } })
-  ).text();
-  const categoryId = requiredMatch(
-    library,
-    /data-category-id="(category-[^"]+)"/u
-  );
+  const categoryNames = async () =>
+    (await homeData(sessionCookie)).categories.map((category) => category.name);
+  const categoryId = (await homeData(sessionCookie)).categories.find(
+    (category) => category.name === "待删分类"
+  )?.id;
+  assert.ok(categoryId);
 
   const renamed = await post("/settings/categories/rename", {
     categoryId,
     name: "改过名的分类",
   });
   assert.equal(renamed.status, 303);
-  assert.match(
-    await (
-      await fetch(serverUrl("/"), { headers: { cookie: sessionCookie } })
-    ).text(),
-    /改过名的分类/
-  );
+  assert.ok((await categoryNames()).includes("改过名的分类"));
 
-  // 兜底分类不能删，并且就地在收藏库页面说明原因
+  // 兜底分类不能删，并且就地在首页说明原因
   const blocked = await post("/settings/categories/delete", {
     categoryId: "other",
   });
   assert.equal(blocked.status, 400);
-  assert.match(await blocked.text(), /「其他」是兜底分类/);
+  assert.match(
+    readHomeData(await blocked.text()).notice ?? "",
+    /「其他」是兜底分类/
+  );
 
   const deleted = await post("/settings/categories/delete", { categoryId });
   assert.equal(deleted.status, 303);
-  assert.doesNotMatch(
-    await (
-      await fetch(serverUrl("/"), { headers: { cookie: sessionCookie } })
-    ).text(),
-    /改过名的分类/
-  );
+  assert.ok(!(await categoryNames()).includes("改过名的分类"));
 });
 
 test("把收藏拖到别的分类后，分类立刻变了", async () => {
   const sessionCookie = await login();
   await ensureMainCollection(sessionCookie);
-  const library = await (
-    await fetch(serverUrl("/"), { headers: { cookie: sessionCookie } })
-  ).text();
-  const collectionId = requiredMatch(library, /data-collection-id="(\d+)"/u);
+  const collectionId = (await homeItem(sessionCookie, "openai-node"))?.id;
+  assert.ok(collectionId);
 
   const moved = await fetch(
     serverUrl(`/collections/${collectionId}/category`),
@@ -1716,12 +1791,48 @@ test("把收藏拖到别的分类后，分类立刻变了", async () => {
   );
   assert.equal(moved.status, 303);
 
-  const detail = await (
-    await fetch(serverUrl(`/collections/${collectionId}`), {
-      headers: { cookie: sessionCookie },
-    })
-  ).text();
-  assert.match(detail, /设计与创作/, "详情页显示新的分类");
+  assert.equal(
+    (await collectionState(sessionCookie, collectionId)).item.cat,
+    "design"
+  );
+
+  // 预览栏「⋯」里移分类：要的是新数据，不整页跳转
+  const viaPreview = await fetch(
+    serverUrl(`/collections/${collectionId}/category`),
+    {
+      method: "POST",
+      headers: {
+        cookie: sessionCookie,
+        "content-type": "application/x-www-form-urlencoded",
+        origin: serverOrigin(),
+        "x-hotgithub-json": "1",
+      },
+      body: new URLSearchParams({ categoryId: "development" }),
+    }
+  );
+  assert.equal(viaPreview.status, 200);
+  const changed = (await viaPreview.json()) as { item: HomeTestItem };
+  assert.equal(changed.item.cat, "development");
+  assert.equal(changed.item.id, collectionId);
+
+  const refusedJson = await fetch(
+    serverUrl(`/collections/${collectionId}/category`),
+    {
+      method: "POST",
+      headers: {
+        cookie: sessionCookie,
+        "content-type": "application/x-www-form-urlencoded",
+        origin: serverOrigin(),
+        "x-hotgithub-json": "1",
+      },
+      body: new URLSearchParams({ categoryId: "不存在" }),
+    }
+  );
+  assert.equal(refusedJson.status, 400);
+  assert.match(
+    ((await refusedJson.json()) as { error: string }).error,
+    /目标分类不存在/
+  );
 
   const rejected = await fetch(
     serverUrl(`/collections/${collectionId}/category`),
@@ -1737,7 +1848,10 @@ test("把收藏拖到别的分类后，分类立刻变了", async () => {
     }
   );
   assert.equal(rejected.status, 400);
-  assert.match(await rejected.text(), /目标分类不存在/);
+  assert.match(
+    readHomeData(await rejected.text()).notice ?? "",
+    /目标分类不存在/
+  );
 });
 
 test("侧栏操作完停在原来的筛选上，删掉的分类不再留在筛选条件里", async () => {
@@ -1776,13 +1890,10 @@ test("侧栏操作完停在原来的筛选上，删掉的分类不再留在筛�
   });
   assert.equal(added.headers.get("location"), "/?q=abc&language=Go");
 
-  const library = await (
-    await fetch(serverUrl("/"), { headers: { cookie: sessionCookie } })
-  ).text();
-  const temporaryId = requiredMatch(
-    library,
-    /data-category-id="(category-[^"]+)"/u
-  );
+  const temporaryId = (await homeData(sessionCookie)).categories.find(
+    (category) => category.name === "临时分类"
+  )?.id;
+  assert.ok(temporaryId);
   const deleted = await post("/settings/categories/delete", {
     categoryId: temporaryId,
     returnTo: "/",
@@ -2302,19 +2413,24 @@ test("侧栏每个分类显示自己的颜色和图标，可以在分类设置�
       body: new URLSearchParams(fields),
       redirect: "manual",
     });
-  const sidebarIconOf = (html: string, categoryId: string) =>
-    new RegExp(
-      `href="/\\?categoryId=${categoryId}"[^>]*>\\s*<span class="category-icon tone-([a-z]+)" data-icon="([a-z]+)"`,
-      "u"
-    )
-      .exec(html)
-      ?.slice(1, 3);
+  // 首页分类条用的颜色和图标（图标由服务器画好跟着数据走）
+  const appearanceOf = async (
+    match: (category: { id: string; name: string }) => boolean
+  ) => {
+    const category = (await homeData(ownerCookie)).categories.find(match);
+    assert.ok(category);
+    assert.match(category.svg, /^<svg /u);
+    return [category.color, category.icon];
+  };
+  const byId = (id: string) => (category: { id: string }) => category.id === id;
+  const byName = (name: string) => (category: { name: string }) =>
+    category.name === name;
 
-  const home = await (
-    await fetch(serverUrl("/"), { headers: { cookie: ownerCookie } })
-  ).text();
-  assert.deepEqual(sidebarIconOf(home, "ai-tools"), ["violet", "sparkles"]);
-  assert.deepEqual(sidebarIconOf(home, "other"), ["gray", "folder"]);
+  assert.deepEqual(await appearanceOf(byId("ai-tools")), [
+    "violet",
+    "sparkles",
+  ]);
+  assert.deepEqual(await appearanceOf(byId("other")), ["gray", "folder"]);
 
   const changed = await post("/settings/categories/appearance", {
     categoryId: "ai-tools",
@@ -2322,10 +2438,7 @@ test("侧栏每个分类显示自己的颜色和图标，可以在分类设置�
     icon: "globe",
   });
   assert.equal(changed.status, 303);
-  const afterChange = await (
-    await fetch(serverUrl("/"), { headers: { cookie: ownerCookie } })
-  ).text();
-  assert.deepEqual(sidebarIconOf(afterChange, "ai-tools"), ["teal", "globe"]);
+  assert.deepEqual(await appearanceOf(byId("ai-tools")), ["teal", "globe"]);
 
   const rejected = await post("/settings/categories/appearance", {
     categoryId: "ai-tools",
@@ -2361,17 +2474,7 @@ test("侧栏每个分类显示自己的颜色和图标，可以在分类设置�
     color: "pink",
     icon: "music",
   });
-  const withNew = await (
-    await fetch(serverUrl("/"), { headers: { cookie: ownerCookie } })
-  ).text();
-  const newId = requiredMatch(
-    withNew,
-    /href="\/\?categoryId=([^"]+)"[^>]*>(?:(?!<\/a>)[\s\S])*播客与音频/u
-  );
-  assert.deepEqual(sidebarIconOf(withNew, escapeRegex(newId)), [
-    "pink",
-    "music",
-  ]);
+  assert.deepEqual(await appearanceOf(byName("播客与音频")), ["pink", "music"]);
 
   // 颜色选「自动」：由系统从色板里配，图标照用户选的
   await post("/settings/categories/add", {
@@ -2380,15 +2483,7 @@ test("侧栏每个分类显示自己的颜色和图标，可以在分类设置�
     color: "",
     icon: "book",
   });
-  const withAuto = await (
-    await fetch(serverUrl("/"), { headers: { cookie: ownerCookie } })
-  ).text();
-  const autoId = requiredMatch(
-    withAuto,
-    /href="\/\?categoryId=([^"]+)"[^>]*>(?:(?!<\/a>)[\s\S])*有声书/u
-  );
-  const [autoColor, autoIcon] =
-    sidebarIconOf(withAuto, escapeRegex(autoId)) ?? [];
+  const [autoColor, autoIcon] = await appearanceOf(byName("有声书"));
   assert.ok(
     categoryColors.some((color) => color === autoColor),
     "自动配的颜色来自色板"
@@ -2406,9 +2501,11 @@ test("侧栏每个分类显示自己的颜色和图标，可以在分类设置�
 test("色板里的每个颜色在设计令牌和样式表里都有对应", async () => {
   const tokens = await (await fetch(serverUrl("/assets/tokens.css"))).text();
   const styles = await (await fetch(serverUrl("/assets/app.css"))).text();
+  const paper = await (await fetch(serverUrl("/assets/paper.css"))).text();
   for (const color of categoryColors) {
     assert.match(tokens, new RegExp(`--colors-category-${color}:`), color);
     assert.match(styles, new RegExp(`\\.tone-${color}\\b`), color);
+    assert.match(paper, new RegExp(`\\.tone-${color}\\b`), `首页 ${color}`);
   }
   // 反过来：规范里增删了颜色，代码里的色板名单也得跟着改，否则这里报错
   const tokenColors = [...tokens.matchAll(/--colors-category-([a-z]+):/gu)].map(
@@ -2417,97 +2514,66 @@ test("色板里的每个颜色在设计令牌和样式表里都有对应", async
   assert.deepEqual(tokenColors.sort(), [...categoryColors].sort());
 });
 
-test("首页卡片带色块封面，项目名、用途、语言和可点的标签都在，不显示收藏日期", async () => {
+test("首页把本人在用的收藏整份嵌进页面：预览栏要的内容都在，脚本、样式、字体由本站给", async () => {
   const ownerCookie = await login();
   await ensureMainCollection(ownerCookie);
-  const home = await (
-    await fetch(serverUrl("/"), { headers: { cookie: ownerCookie } })
-  ).text();
-  const card = cardWith(home, "openai-node");
-
-  assert.match(
-    card,
-    /<div class="card-cover cover-generated tone-[a-z]+" aria-hidden="true">/u
-  );
-  assert.match(card, /<span class="cover-name">openai-node<\/span>/u);
-  assert.match(
-    card,
-    /<h2><a href="\/collections\/\d+">openai-node<\/a><\/h2>/u
-  );
-  assert.match(card, /<p class="card-purpose">[^<]+<\/p>/u);
-  assert.match(card, /class="card-language">[\s\S]*?TypeScript/u);
-  assert.doesNotMatch(card, /收藏于|\d{4}-\d{2}-\d{2}/u, "卡片不显示收藏日期");
-
-  const tagLinks = [
-    ...card.matchAll(/<a class="tag" href="([^"]+)">([^<]+)<\/a>/gu),
-  ];
-  assert.ok(tagLinks.length > 0, "标签可以点");
-  assert.ok(tagLinks.length <= 3, "最多 3 个标签");
-  assert.ok(
-    tagLinks.every(([, , label]) => label !== "TypeScript"),
-    "跟主要语言同名的技术标签不再重复显示"
-  );
-  for (const [, href, label] of tagLinks) {
-    const target = new URL(href ?? "", serverUrl("/"));
-    assert.equal(target.pathname, "/");
-    assert.deepEqual(
-      [
-        ...target.searchParams.getAll("usageTag"),
-        ...target.searchParams.getAll("techTag"),
-      ],
-      [label]
-    );
-  }
-  const filtered = await (
-    await fetch(new URL(tagLinks[0]?.[1] ?? "", serverUrl("/")), {
-      headers: { cookie: ownerCookie },
-    })
-  ).text();
-  assert.match(
-    filtered,
-    />openai-node<\/a><\/h2>/u,
-    "点标签筛出带这个标签的项目"
-  );
-});
-
-test("首页顶部「最近收藏」只放最近 8 条，有任何搜索或筛选条件时整排不出现", async () => {
-  const ownerCookie = await login();
-  const names = seedCollections("owner", "recent-tool", 9);
-  const home = await (
-    await fetch(serverUrl("/"), { headers: { cookie: ownerCookie } })
-  ).text();
-  const strip = requiredMatch(
-    home,
-    /(<section class="recent-strip"[\s\S]*?<\/section>)/u
-  );
-  const recentNames = [
-    ...strip.matchAll(/<span class="recent-name">([^<]+)<\/span>/gu),
-  ].map((match) => match[1]);
-  assert.deepEqual(
-    recentNames,
-    names.slice(1).reverse(),
-    "最新的 8 条，新的在前"
-  );
-  assert.equal(countOccurrences(strip, 'href="/collections/'), 8);
-  assert.equal(
-    countOccurrences(cardWith(home, "recent-tool-9"), '<a class="tag"'),
-    3,
-    "标签再多，卡片上也只放 3 个"
-  );
-
-  for (const query of [
-    "q=recent",
-    "categoryId=ai-tools",
-    "language=Go",
-    "usageTag=AI+%E5%BC%80%E5%8F%91",
-    "techTag=Go",
-    "sort=stars",
+  const response = await fetch(serverUrl("/"), {
+    headers: { cookie: ownerCookie },
+  });
+  const html = await response.text();
+  const data = readHomeData(html);
+  const item = data.items.find((entry) => entry.name === "openai-node");
+  assert.ok(item);
+  assert.equal(item.owner, "openai");
+  assert.equal(item.lang, "TypeScript");
+  assert.equal(item.url, "https://github.com/openai/openai-node");
+  assert.ok(item.one.length > 0);
+  assert.ok(Date.parse(item.at) > 0);
+  assert.equal(data.viewer.isOwner, true);
+  // 页面架子：输入框、分类条、时间轴、封面墙、预览栏，脚本和样式都是本站的
+  for (const id of [
+    "q",
+    "cats",
+    "subcats",
+    "timeline",
+    "wall",
+    "inspector",
+    "me",
   ]) {
-    const filtered = await (
-      await fetch(serverUrl(`/?${query}`), { headers: { cookie: ownerCookie } })
-    ).text();
-    assert.doesNotMatch(filtered, /class="recent-strip"/u, query);
+    assert.match(html, new RegExp(`id="${id}"`, "u"), id);
   }
+  assert.match(html, /href="\/assets\/paper\.css\?v=/u);
+  assert.match(html, /href="\/assets\/home\.css\?v=/u);
+  assert.doesNotMatch(html, / style(?==")/u, "页面安全策略不许写行内样式");
+  // 收藏里就算写了 </script> 也关不掉数据那一段
+  assert.equal(
+    countOccurrences(html, "</script>"),
+    2,
+    "只有模块脚本和数据两段"
+  );
+
+  // 首页脚本按版本号地址给，互相引用的模块一起换
+  const version = requiredMatch(
+    html,
+    /src="\/assets\/([a-z0-9]+)\/home\/main\.js"/u
+  );
+  for (const name of ["main", "search", "timecue", "wall", "inspector"]) {
+    const script = await fetch(serverUrl(`/assets/${version}/home/${name}.js`));
+    assert.equal(script.status, 200, name);
+    assert.match(script.headers.get("content-type") ?? "", /javascript/u);
+    assert.match(script.headers.get("cache-control") ?? "", /immutable/u);
+  }
+  const font = await fetch(serverUrl("/assets/fonts/Geist-latin.woff2"));
+  assert.equal(font.status, 200);
+  assert.equal(font.headers.get("content-type"), "font/woff2");
+  assert.equal(
+    (
+      await fetch(serverUrl(`/assets/${version}/home/nope.js`), {
+        headers: { cookie: ownerCookie },
+      })
+    ).status,
+    404
+  );
 });
 
 test("好朋友的收藏和归档也用同一种卡片，各自原来的按钮还在", async () => {
@@ -2553,13 +2619,8 @@ test("好朋友的收藏和归档也用同一种卡片，各自原来的按钮�
   );
   assert.doesNotMatch(friendCard, /data-collection-id/u, "别人的收藏不能拖");
 
-  const home = await (
-    await fetch(serverUrl("/"), { headers: { cookie: ownerCookie } })
-  ).text();
-  const collectionId = requiredMatch(
-    cardWith(home, "archive-card-tool-1"),
-    /href="\/collections\/(\d+)"/u
-  );
+  const collectionId = (await homeItem(ownerCookie, "archive-card-tool-1"))?.id;
+  assert.ok(collectionId);
   const archived = await fetch(
     serverUrl(`/collections/${collectionId}/archive`),
     {
@@ -2583,187 +2644,6 @@ test("好朋友的收藏和归档也用同一种卡片，各自原来的按钮�
   );
 });
 
-test("首页先放 30 张，下面是「再显示 30 个」；整页、结果区片段和分批加载给的是同一串卡片，不重不漏", async () => {
-  const ownerCookie = await login();
-  seedCollections("owner", "batch-tool", 70);
-  const page = (url: string, partial?: "results" | "more") =>
-    fetch(serverUrl(url), {
-      headers: {
-        cookie: ownerCookie,
-        ...(partial ? { "x-hotgithub-partial": partial } : {}),
-      },
-    });
-
-  const full = await (await page("/")).text();
-  assert.match(full, /<script src="\/assets\/library\.js\?v=[^"]+" defer>/u);
-  const script = await fetch(serverUrl("/assets/library.js"));
-  assert.equal(script.status, 200);
-  assert.match(script.headers.get("content-type") ?? "", /javascript/u);
-  const archive = await (await page("/archive")).text();
-  assert.doesNotMatch(archive, /library\.js/u, "即时筛选脚本只在首页加载");
-  const firstIds = gridCardIds(full);
-  assert.equal(firstIds.length, 30, "先放 30 张");
-  const total = Number(requiredMatch(full, /已显示 30 \/ 共 (\d+)/u));
-  assert.ok(total > 60);
-  const loadMore = requiredMatch(
-    full,
-    /<a class="[^"]*\bload-more" href="([^"]+)" data-next-from="30">/u
-  );
-  const loadMoreUrl = new URL(htmlDecode(loadMore), serverUrl("/"));
-  assert.equal(
-    loadMoreUrl.searchParams.get("limit"),
-    "60",
-    "没有脚本时点链接就多显示 30 张"
-  );
-
-  const fragmentResponse = await page("/", "results");
-  assert.equal(fragmentResponse.status, 200);
-  const fragment = await fragmentResponse.text();
-  assert.match(fragment, /^<div class="library-results" id="library-results"/u);
-  assert.doesNotMatch(fragment, /<html|class="sidebar"/u, "片段只有结果区");
-  assert.deepEqual(gridCardIds(fragment), firstIds);
-
-  const sixty = gridCardIds(await (await page("/?limit=60")).text());
-  assert.equal(sixty.length, 60);
-  assert.deepEqual(sixty.slice(0, 30), firstIds);
-  assert.equal(
-    loadMoreUrl.hash,
-    `#collection-${sixty[30]}`,
-    "整页刷新后停在新的第一张"
-  );
-
-  const allIds = [...firstIds];
-  let nextFrom: string | undefined = "30";
-  while (nextFrom) {
-    const batch = await (await page(`/?from=${nextFrom}`, "more")).text();
-    const ids = gridCardIds(batch);
-    assert.ok(ids.length > 0 && ids.length <= 30);
-    allIds.push(...ids);
-    assert.match(
-      batch,
-      new RegExp(`已显示 ${allIds.length} / 共 ${total}`, "u")
-    );
-    nextFrom = /data-next-from="(\d+)"/u.exec(batch)?.[1];
-  }
-  assert.equal(allIds.length, total, "全部加载完");
-  assert.equal(new Set(allIds).size, total, "没有重复");
-  assert.deepEqual(allIds.slice(0, 60), sixty, "顺序跟整页一致");
-});
-
-test("当前条件显示成小块，每块只去掉自己那一项；卡片标签点了叠加到当前条件", async () => {
-  const ownerCookie = await login();
-  seedCollections("owner", "chip-tool", 1);
-  const conditions = [
-    ["q", "chip-tool"],
-    ["categoryId", "ai-tools"],
-    ["language", "Go"],
-    ["usageTag", "批量造数"],
-    ["sort", "stars"],
-  ];
-  const query = new URLSearchParams(conditions).toString();
-  const idsByPath: string[][] = [];
-  for (const partial of [undefined, "results"]) {
-    const html = await (
-      await fetch(serverUrl(`/?${query}`), {
-        headers: {
-          cookie: ownerCookie,
-          ...(partial ? { "x-hotgithub-partial": partial } : {}),
-        },
-      })
-    ).text();
-    const chips = [
-      ...html.matchAll(/<a class="condition-chip" href="([^"]+)"/gu),
-    ].map((match) => pairsOf(match[1] ?? ""));
-    assert.equal(chips.length, conditions.length, "每个条件一块");
-    const removed = chips.map((pairs) => {
-      const missing = conditions.filter(
-        ([key, value]) =>
-          !pairs.some(
-            ([pairKey, pairValue]) => pairKey === key && pairValue === value
-          )
-      );
-      assert.equal(missing.length, 1, "每块只去掉一项");
-      assert.equal(pairs.length, conditions.length - 1, "别的条件都留着");
-      return missing[0]?.[0];
-    });
-    assert.deepEqual(removed.sort(), conditions.map(([key]) => key).sort());
-    assert.match(
-      html,
-      /<a class="condition-clear" href="\/">清空全部条件<\/a>/u
-    );
-
-    idsByPath.push(gridCardIds(html));
-    const card = cardWith(html, "chip-tool-1");
-    const tagHrefs = [
-      ...card.matchAll(/<a class="tag" href="([^"]+)">([^<]+)<\/a>/gu),
-    ].map((match) => [pairsOf(match[1] ?? ""), match[2]] as const);
-    const added = tagHrefs.find(([, label]) => label === "测试样本");
-    assert.ok(added, "卡片上有「测试样本」标签");
-    assert.deepEqual(
-      added[0].map((pair) => pair.join("=")).sort(),
-      [...conditions, ["usageTag", "测试样本"]]
-        .map((pair) => pair.join("="))
-        .sort(),
-      "点标签是在原有条件上加一项"
-    );
-    const existing = tagHrefs.find(([, label]) => label === "批量造数");
-    assert.ok(existing);
-    assert.equal(
-      existing[0].filter(
-        ([key, value]) => key === "usageTag" && value === "批量造数"
-      ).length,
-      1,
-      "已经在条件里的标签不会重复加"
-    );
-  }
-  assert.ok(idsByPath[0]?.length, "带条件时有结果");
-  assert.deepEqual(idsByPath[0], idsByPath[1], "片段和整页是同一批卡片");
-});
-
-test("结果区片段只给本人的收藏，没登录拿不到", async () => {
-  const anonymous = await fetch(serverUrl("/"), {
-    headers: { "x-hotgithub-partial": "results" },
-  });
-  assert.equal(anonymous.status, 401);
-  assert.doesNotMatch(await anonymous.text(), /collection-card/u);
-
-  const store = openCatalog(databasePath);
-  const wasOpen = store.isRegistrationOpen();
-  store.setRegistrationOpen(true);
-  const resolved = store.resolveUser({
-    githubId: 150,
-    login: "results-friend",
-    name: null,
-    avatarUrl: null,
-  });
-  store.setRegistrationOpen(wasOpen);
-  store.close();
-  assert.equal(resolved.status, "ok");
-  seedCollections("results-friend", "own-only-tool", 1);
-
-  githubLogin = "results-friend";
-  githubUserId = 150;
-  const friendCookie = cookiePair(
-    (
-      await fetch(
-        serverUrl(
-          `/auth/github/callback?code=results-friend&state=${await beginLogin()}`
-        ),
-        { redirect: "manual" }
-      )
-    ).headers.get("set-cookie")
-  );
-  githubLogin = "owner";
-  githubUserId = 42;
-  const fragment = await (
-    await fetch(serverUrl("/"), {
-      headers: { cookie: friendCookie, "x-hotgithub-partial": "results" },
-    })
-  ).text();
-  assert.match(fragment, /own-only-tool-1/u);
-  assert.doesNotMatch(fragment, /openai-node|batch-tool/u, "别人的收藏不出现");
-});
-
 /** 结果网格里卡片的收藏编号，按页面上的先后顺序 */
 function gridCardIds(html: string): string[] {
   return [
@@ -2784,81 +2664,7 @@ function pairsOf(href: string): string[][] {
     .map(([key, value]) => [key, value]);
 }
 
-test("紧凑列表：view=list 时一行一个、不带封面；切换按钮、条件链接和分批加载都带着视图", async () => {
-  const ownerCookie = await login();
-  seedCollections("owner", "row-tool", 31);
-  const get = async (url: string, partial?: "results" | "more") =>
-    (
-      await fetch(serverUrl(url), {
-        headers: {
-          cookie: ownerCookie,
-          ...(partial ? { "x-hotgithub-partial": partial } : {}),
-        },
-      })
-    ).text();
-  const viewOf = (href: string) =>
-    new URL(htmlDecode(href), serverUrl("/")).searchParams.get("view");
-
-  const list = await get("/?view=list&q=row-tool");
-  assert.match(list, /<section class="collection-list"/u);
-  assert.doesNotMatch(
-    list,
-    /<article class="collection-card/u,
-    "列表里没有卡片"
-  );
-  const row = rowWith(list, "row-tool-31");
-  assert.doesNotMatch(row, /cover-generated/u, "列表不带封面");
-  assert.match(row, /<h2><a href="\/collections\/\d+">row-tool-31<\/a><\/h2>/u);
-  assert.match(row, /<p class="row-purpose">row-tool-31 的中文用途<\/p>/u);
-  assert.match(row, /class="card-language">[\s\S]*?Go/u);
-  assert.match(row, /class="card-stars"/u);
-  const tagHrefs = [...row.matchAll(/<a class="tag" href="([^"]+)"/gu)].map(
-    (match) => match[1] ?? ""
-  );
-  assert.ok(tagHrefs.length > 0 && tagHrefs.length <= 2, "最多 2 个标签");
-  for (const href of [
-    ...tagHrefs,
-    ...[
-      ...list.matchAll(/<a class="condition-(?:chip|clear)" href="([^"]+)"/gu),
-    ].map((match) => match[1] ?? ""),
-  ]) {
-    assert.equal(viewOf(href), "list", `点了还停在列表：${href}`);
-  }
-
-  assert.match(
-    list,
-    /<a class="control-button view-option" href="[^"]+" data-view="list" aria-current="true"/u
-  );
-  const cardsHref = requiredMatch(
-    list,
-    /<a class="control-button view-option" href="([^"]+)" data-view="cards"/u
-  );
-  assert.equal(viewOf(cardsHref), null);
-  assert.equal(
-    new URL(htmlDecode(cardsHref), serverUrl("/")).searchParams.get("q"),
-    "row-tool",
-    "切换视图不丢条件"
-  );
-  assert.match(
-    list,
-    /<input type="hidden" name="view" value="list">/u,
-    "没有脚本时提交表单也不丢视图"
-  );
-
-  const fragment = await get("/?view=list&q=row-tool", "results");
-  assert.match(fragment, /<section class="collection-list"/u);
-  assert.equal(
-    viewOf(
-      requiredMatch(fragment, /<a class="[^"]*\bload-more" href="([^"]+)"/u)
-    ),
-    "list"
-  );
-  const more = await get("/?view=list&q=row-tool&from=30", "more");
-  assert.match(more, /<article class="collection-row/u);
-  assert.doesNotMatch(more, /<article class="collection-card/u);
-});
-
-test("标签面板：默认列出常用标签和次数、按次数排；能搜；已选的排在前面，点了是去掉", async () => {
+test("好朋友页的标签面板按全部公开收藏数次数，点了在好朋友页里筛（首页不再有标签面板）", async () => {
   const store = openCatalog(databasePath);
   const wasOpen = store.isRegistrationOpen();
   store.setRegistrationOpen(true);
@@ -2909,71 +2715,6 @@ test("标签面板：默认列出常用标签和次数、按次数排；能搜�
       count: Number(match[4]),
     }));
 
-  const common = await panel("/");
-  assert.deepEqual(
-    options(common, "usageTag").map(({ label, count }) => [label, count]),
-    [
-      ["写作", 5],
-      ["翻译", 2],
-      ["排版", 2],
-      ["绘图", 1],
-    ],
-    "按出现次数从多到少，一样多按名字（拼音）"
-  );
-  assert.deepEqual(
-    options(common, "techTag").map(({ label, count }) => [label, count]),
-    [
-      ["Go", 4],
-      ["Rust", 2],
-    ]
-  );
-
-  const searched = await panel("/", "tagQuery=%E7%BF%BB");
-  assert.deepEqual(
-    options(searched, "usageTag").map(({ label }) => label),
-    ["翻译"],
-    "输入时只列匹配的"
-  );
-
-  const withSelection = options(
-    await panel("/", "usageTag=%E7%BB%98%E5%9B%BE"),
-    "usageTag"
-  );
-  assert.equal(withSelection[0]?.label, "绘图", "已选的排在最前");
-  assert.equal(withSelection[0]?.selected, true);
-  assert.deepEqual(
-    new URL(withSelection[0]?.href ?? "", serverUrl("/")).searchParams.getAll(
-      "usageTag"
-    ),
-    [],
-    "点已选的是去掉"
-  );
-  const writing = withSelection.find(({ label }) => label === "写作");
-  assert.deepEqual(
-    new URL(writing?.href ?? "", serverUrl("/")).searchParams.getAll(
-      "usageTag"
-    ),
-    ["绘图", "写作"],
-    "点没选的是加上"
-  );
-
-  const full = await (
-    await fetch(serverUrl("/?usageTag=%E7%BB%98%E5%9B%BE"), {
-      headers: { cookie },
-    })
-  ).text();
-  assert.match(full, /data-tag-panel/u, "整页里就有标签面板");
-  assert.match(
-    full,
-    /<input type="hidden" name="usageTag" value="绘图">/u,
-    "没有脚本时提交表单也不丢已选标签"
-  );
-  assert.doesNotMatch(
-    full,
-    /type="checkbox" name="usageTag"/u,
-    "不再摊开几百个勾选框"
-  );
-
   // 好朋友页：面板按全部公开收藏统计，筛得一个不剩时标签也还在
   const sharerStore = openCatalog(databasePath);
   sharerStore.setRegistrationOpen(true);
@@ -3004,272 +2745,18 @@ test("标签面板：默认列出常用标签和次数、按次数排；能搜�
   assert.match(shared?.href ?? "", /^\/friends\?/u, "点了在好朋友页里筛选");
 });
 
-test("详情页：大封面、分类、项目名、用途、事实信息、唯一的主按钮、⋯ 菜单、可点的标签、能力与场景、README 占位", async () => {
-  const ownerCookie = await login();
-  seedCollections("owner", "detail-tool", 1);
-  const id = await collectionIdOf(ownerCookie, "detail-tool-1");
-  const page = await (
-    await fetch(serverUrl(`/collections/${id}`), {
-      headers: { cookie: ownerCookie },
-    })
-  ).text();
-  const article = requiredMatch(
-    page,
-    /(<article class="collection-detail[\s\S]*?<\/article>)/u
-  );
-
-  assert.match(
-    article,
-    /<div class="detail-cover cover-generated tone-[a-z]+" aria-hidden="true">/u
-  );
-  assert.match(article, /<h1 class="detail-name">detail-tool-1<\/h1>/u);
-  assert.match(
-    article,
-    /class="detail-category" href="\/\?categoryId=ai-tools"/u
-  );
-  assert.match(article, /detail-tool-1 的中文用途/u);
-  assert.match(article, /detail-tool-1 的详细说明/u);
-  assert.equal(
-    countOccurrences(article, "button-primary"),
-    1,
-    "只有一个主按钮"
-  );
-  assert.match(
-    article,
-    /<a class="button button-primary" href="https:\/\/github\.com\/example\/detail-tool-1" target="_blank" rel="noreferrer">[\s\S]*?打开 GitHub<\/a>/u
-  );
-
-  const menu = requiredMatch(
-    article,
-    /(<details class="detail-menu"[\s\S]*?<\/details>)/u
-  );
-  assert.match(menu, new RegExp(`action="/collections/${id}/category"`, "u"));
-  assert.match(menu, /<select[^>]*name="categoryId"/u);
-  assert.match(menu, new RegExp(`action="/collections/${id}/reorganize"`, "u"));
-  assert.match(menu, new RegExp(`action="/collections/${id}/archive"`, "u"));
-
-  const tags = [
-    ...article.matchAll(/<a class="tag" href="([^"]+)">([^<]+)<\/a>/gu),
-  ];
-  assert.ok(tags.length >= 2, "详情页的标签可以点");
-  for (const [, href, label] of tags) {
-    const target = new URL(htmlDecode(href ?? ""), serverUrl("/"));
-    assert.equal(target.pathname, "/");
-    assert.deepEqual([...target.searchParams.values()], [label]);
-  }
-
-  assert.match(article, /class="detail-panel"[\s\S]*?核心能力/u);
-  assert.match(article, /class="detail-panel"[\s\S]*?适合什么时候用/u);
-  assert.match(
-    article,
-    new RegExp(`data-readme-src="/collections/${id}/readme"`, "u")
-  );
-  assert.match(
-    article,
-    /href="https:\/\/github\.com\/example\/detail-tool-1#readme"/u,
-    "没有脚本或取不到时可以去 GitHub 看"
-  );
-  assert.match(page, /<script src="\/assets\/detail\.js\?v=[^"]+" defer>/u);
-});
-
-test("详情页的相关收藏用首页那种卡片，最多 3 张：带封面、点进详情、标签能筛选，顶上一行小字写共同点", async () => {
-  const ownerCookie = await login();
-  seedCollections("owner", "related-card", 3, {
-    usage: ["相关卡片测试"],
-    tech: ["Elixir"],
-  });
-  // 再来两条只沾一点边的，候选比 3 条多
-  seedCollections("owner", "related-extra", 2, {
-    usage: ["相关卡片测试"],
-    tech: ["Rust"],
-  });
-  const [id, firstId, secondId] = await Promise.all(
-    ["related-card-1", "related-card-2", "related-card-3"].map((name) =>
-      collectionIdOf(ownerCookie, name)
-    )
-  );
-  const form = new FormData();
-  const png = await sharp({
-    create: {
-      width: 800,
-      height: 400,
-      channels: 3,
-      background: { r: 34, g: 136, b: 85 },
-    },
-  })
-    .png()
-    .toBuffer();
-  form.append("cover", new Blob([png], { type: "image/png" }), "cover.png");
-  await fetch(serverUrl(`/collections/${firstId}/cover`), {
-    method: "POST",
-    headers: { cookie: ownerCookie },
-    body: form,
-    redirect: "manual",
-  });
-
-  const page = await (
-    await fetch(serverUrl(`/collections/${id}`), {
-      headers: { cookie: ownerCookie },
-    })
-  ).text();
-  const section = requiredMatch(
-    page,
-    /(<section class="detail-related"[\s\S]*?<\/section>)/u
-  );
-  assert.match(section, /<h2 id="related-title">相关收藏<\/h2>/u);
-  assert.equal(
-    countOccurrences(section, '<article class="collection-card'),
-    3,
-    "电脑上一排正好放 3 张"
-  );
-  assert.doesNotMatch(section, /related-card-1</u, "不推荐自己");
-
-  const first = cardWith(section, "related-card-2");
-  assert.match(
-    first,
-    new RegExp(`<h2><a href="/collections/${firstId}">related-card-2</a>`, "u"),
-    "点进去是这条收藏的详情页"
-  );
-  assert.match(
-    first,
-    new RegExp(`<img class="cover-photo" src="/covers/${firstId}\\?v=`, "u"),
-    "上传过封面的用那张图"
-  );
-  assert.match(
-    first,
-    /<p class="card-note">共同点：[^<]*相关卡片测试[^<]*<\/p>/u
-  );
-  const tag = requiredMatch(
-    first,
-    /<a class="tag" href="([^"]+)">相关卡片测试<\/a>/u
-  );
-  const target = new URL(htmlDecode(tag), serverUrl("/"));
-  assert.equal(target.pathname, "/");
-  assert.equal(target.searchParams.get("usageTag"), "相关卡片测试");
-
-  const second = cardWith(section, "related-card-3");
-  assert.match(second, new RegExp(`href="/collections/${secondId}"`, "u"));
-  assert.match(second, /cover-generated/u, "没封面的用色块封面");
-  assert.doesNotMatch(second, /cover-photo/u);
-});
-
-test("README 接口：只给自己的收藏；一小时内同一项目只向 GitHub 取一次；取不到时给原因和去 GitHub 的链接", async () => {
-  const ownerCookie = await login();
-  seedCollections("owner", "readme-ok", 1);
-  seedCollections("owner", "readme-missing", 1);
-  seedCollections("owner", "readme-fail", 1);
-  const okId = await collectionIdOf(ownerCookie, "readme-ok-1");
-  const missingId = await collectionIdOf(ownerCookie, "readme-missing-1");
-  const failId = await collectionIdOf(ownerCookie, "readme-fail-1");
-  const readme = (id: string, cookie?: string) =>
-    fetch(serverUrl(`/collections/${id}/readme`), {
-      headers: cookie ? { cookie } : {},
-    });
-
-  const ok = await readme(okId, ownerCookie);
-  assert.equal(ok.status, 200);
-  const okHtml = await ok.text();
-  assert.match(okHtml, /class="markdown-body"/u);
-  assert.match(okHtml, /README of readme-ok-1/u);
-  const requestsAfterFirst = readmeRequests.length;
-  assert.equal((await readme(okId, ownerCookie)).status, 200);
-  assert.equal(readmeRequests.length, requestsAfterFirst, "第二次直接用缓存");
-
-  const missing = await readme(missingId, ownerCookie);
-  assert.equal(missing.status, 404);
-  const missingHtml = await missing.text();
-  assert.match(missingHtml, /没有 README/u);
-  assert.match(
-    missingHtml,
-    /href="https:\/\/github\.com\/example\/readme-missing-1"/u
-  );
-
-  const failed = await readme(failId, ownerCookie);
-  assert.equal(failed.status, 502);
-  const failedHtml = await failed.text();
-  assert.match(failedHtml, /GitHub 请求次数已达上限/u);
-  assert.match(
-    failedHtml,
-    /href="https:\/\/github\.com\/example\/readme-fail-1#readme"/u
-  );
-  const requestsAfterFailure = readmeRequests.length;
-  await readme(failId, ownerCookie);
-  assert.equal(
-    readmeRequests.length,
-    requestsAfterFailure + 1,
-    "取失败的不记，下次照样去 GitHub 取"
-  );
-
-  const anonymous = await readme(okId);
-  assert.equal(anonymous.status, 401, "没登录拿不到");
-  assert.match(await anonymous.text(), /登录/u, "告诉用户为什么看不到");
-  assert.match(
-    ok.headers.get("content-security-policy") ?? "",
-    /script-src 'self';/u,
-    "README 放进页面后，仍然只允许本站自己的脚本"
-  );
-  assert.match(
-    ok.headers.get("content-security-policy") ?? "",
-    /img-src 'self' https: data:;/u,
-    "图片放宽为任意 https"
-  );
-  assert.match(
-    ok.headers.get("content-security-policy") ?? "",
-    /media-src 'self' https:;/u,
-    "README 里的视频也放宽为任意 https；除了图片和视频，别的都没放宽"
-  );
-
-  seedCollections("owner", "readme-archived", 1);
-  const archivedId = await collectionIdOf(ownerCookie, "readme-archived-1");
-  await fetch(serverUrl(`/collections/${archivedId}/archive`), {
-    method: "POST",
-    headers: { cookie: ownerCookie },
-    redirect: "manual",
-  });
-  assert.equal(
-    (await readme(archivedId, ownerCookie)).status,
-    404,
-    "归档的收藏跟详情页一样打不开"
-  );
-  const store = openCatalog(databasePath);
-  const wasOpen = store.isRegistrationOpen();
-  store.setRegistrationOpen(true);
-  store.resolveUser({
-    githubId: 170,
-    login: "readme-stranger",
-    name: null,
-    avatarUrl: null,
-  });
-  store.setRegistrationOpen(wasOpen);
-  store.close();
-  const strangerCookie = await loginAs("readme-stranger", 170);
-  const stranger = await readme(okId, strangerCookie);
-  assert.equal(stranger.status, 404, "别人的收藏拿不到");
-  assert.doesNotMatch(await stranger.text(), /README of/u);
-});
-
 /** 用搜索找到某个项目的收藏编号 */
 async function collectionIdOf(cookie: string, name: string): Promise<string> {
-  const page = await (
-    await fetch(serverUrl(`/?q=${encodeURIComponent(name)}`), {
-      headers: { cookie },
-    })
-  ).text();
-  return requiredMatch(cardWith(page, name), /href="\/collections\/(\d+)"/u);
+  const item = await homeItem(cookie, name);
+  assert.ok(item, `首页数据里找不到 ${name}`);
+  return String(item.id);
 }
 
-test("手机框架：每个页面都有底部导航，当前页标出来；顶栏搜索按钮能找到搜索框；设置页能退出登录", async () => {
+test("手机框架：首页以外的页面都有底部导航，当前页标出来；顶栏搜索按钮能找到搜索框；设置页能退出登录", async () => {
   const ownerCookie = await login();
   await ensureMainCollection(ownerCookie);
-  const detailId = requiredMatch(
-    await (
-      await fetch(serverUrl("/"), { headers: { cookie: ownerCookie } })
-    ).text(),
-    /<h2><a href="\/collections\/(\d+)"/u
-  );
+  // 首页换成了自己的顶栏（我的 / 朋友 / 头像菜单），这里查的是其余各页
   const pages: Array<[string, string]> = [
-    ["/", "/"],
-    [`/collections/${detailId}`, "/"],
     ["/friends", "/friends"],
     ["/imports", "/imports"],
     ["/archive", "/archive"],
@@ -3317,8 +2804,8 @@ test("手机框架：每个页面都有底部导航，当前页标出来；顶�
   ).text();
   assert.match(
     home,
-    /<input id="search" name="q"/u,
-    "搜索按钮的落点就是搜索框"
+    /<input class="finder-input" id="q"/u,
+    "搜索按钮的落点就是输入框"
   );
 
   const settings = await (
@@ -3338,7 +2825,7 @@ test("手机框架：每个页面都有底部导航，当前页标出来；顶�
   );
 });
 
-test("上传封面：卡片和详情页换成这张图；图片地址带版本号、长期缓存，只有能看这条收藏的人拿得到；恢复默认后回到色块", async () => {
+test("上传封面：墙上和预览栏换成这张图；图片地址带版本号、长期缓存，只有能看这条收藏的人拿得到；恢复默认后回到色块", async () => {
   const ownerCookie = await login();
   seedCollections("owner", "cover-tool", 1);
   const id = await collectionIdOf(ownerCookie, "cover-tool-1");
@@ -3365,40 +2852,25 @@ test("上传封面：卡片和详情页换成这张图；图片地址带版本�
     .png()
     .toBuffer();
 
-  const menuBefore = requiredMatch(
-    await page(`/collections/${id}`),
-    /(<details class="detail-menu"[\s\S]*?<\/details>)/u
-  );
+  // 预览栏「⋯」靠这份情况决定给不给「恢复默认封面」
+  const before = await collectionState(ownerCookie, Number(id));
+  assert.ok(!before.cover.sources.includes("upload"), "还没上传时没有恢复默认");
+  assert.equal(before.item.cover, null);
   assert.match(
-    menuBefore,
-    new RegExp(
-      `action="/collections/${id}/cover" method="post" enctype="multipart/form-data"`,
-      "u"
-    ),
-    "「⋯」里有上传封面"
+    requiredMatch(await page("/"), /"coverUpload":\{"accept":"([^"]+)"/u),
+    /^image\//u,
+    "选图片的框只认图片"
   );
-  assert.match(
-    menuBefore,
-    /<input[^>]*type="file"[^>]*name="cover"[^>]*accept="image\//u
-  );
-  assert.doesNotMatch(menuBefore, /恢复默认封面/u, "还没上传时没有恢复默认");
 
   const uploaded = await upload(
     new Blob([png], { type: "image/png" }),
     "cover.png"
   );
   assert.equal(uploaded.status, 303);
+  assert.equal(uploaded.headers.get("location"), `/?open=${id}`);
 
-  const card = cardWith(await page("/?q=cover-tool-1"), "cover-tool-1");
-  const src = htmlDecode(
-    requiredMatch(card, /<img class="cover-photo" src="([^"]+)"/u)
-  );
+  const src = (await homeItem(ownerCookie, "cover-tool-1"))?.cover ?? "";
   assert.match(src, new RegExp(`^/covers/${id}\\?v=[0-9a-f]+$`, "u"));
-  assert.match(
-    card,
-    /cover-generated/u,
-    "色块封面垫在下面，图片打不开时露出来"
-  );
 
   const image = await fetch(serverUrl(src), {
     headers: { cookie: ownerCookie },
@@ -3409,13 +2881,25 @@ test("上传封面：卡片和详情页换成这张图；图片地址带版本�
   const bytes = new Uint8Array(await image.arrayBuffer());
   assert.equal(new TextDecoder().decode(bytes.slice(8, 12)), "WEBP");
 
-  const detail = await page(`/collections/${id}`);
-  assert.match(
-    detail,
-    new RegExp(`<img class="cover-photo" src="${escapeRegex(src)}"`, "u"),
-    "详情页的大封面也换了"
-  );
-  assert.match(detail, /恢复默认封面/u);
+  const after = await collectionState(ownerCookie, Number(id));
+  assert.equal(after.item.cover, src, "预览栏的大封面也换了");
+  assert.equal(after.cover.sources[0], "upload", "「⋯」里出现恢复默认封面");
+
+  // 预览栏里上传：要的是新数据，不整页跳转
+  const jsonForm = new FormData();
+  jsonForm.append("cover", new Blob([png], { type: "image/png" }), "again.png");
+  const viaPreview = await fetch(serverUrl(`/collections/${id}/cover`), {
+    method: "POST",
+    headers: { cookie: ownerCookie, "x-hotgithub-json": "1" },
+    body: jsonForm,
+  });
+  assert.equal(viaPreview.status, 200);
+  const fresh = (await viaPreview.json()) as {
+    item: HomeTestItem;
+    cover: { sources: string[] };
+  };
+  assert.match(fresh.item.cover ?? "", new RegExp(`^/covers/${id}\\?v=`, "u"));
+  assert.equal(fresh.cover.sources[0], "upload");
 
   assert.equal((await fetch(serverUrl(src))).status, 401, "没登录拿不到");
   const store = openCatalog(databasePath);
@@ -3473,7 +2957,10 @@ test("上传封面：卡片和详情页换成这张图；图片地址带版本�
     "a.txt"
   );
   assert.equal(notImage.status, 400);
-  assert.match(await notImage.text(), /不是能识别的图片/u);
+  assert.match(
+    readHomeData(await notImage.text()).notice ?? "",
+    /不是能识别的图片/u
+  );
 
   const removed = await fetch(serverUrl(`/collections/${id}/cover/remove`), {
     method: "POST",
@@ -3481,9 +2968,9 @@ test("上传封面：卡片和详情页换成这张图；图片地址带版本�
     redirect: "manual",
   });
   assert.equal(removed.status, 303);
-  assert.doesNotMatch(
-    cardWith(await page("/?q=cover-tool-1"), "cover-tool-1"),
-    /cover-photo/u,
+  assert.equal(
+    (await homeItem(ownerCookie, "cover-tool-1"))?.cover,
+    null,
     "恢复默认后回到色块封面"
   );
   assert.equal(
@@ -3606,19 +3093,12 @@ test("原生表单可给草稿和收藏增删标签并编辑收藏简介", async
   assert.equal((await post(saveDraft, draftFields)).status, 303);
 
   const id = await collectionIdOf(cookie, name);
-  const detail = `/collections/${id}`;
-  const before = await get(detail);
-  assert.match(before, /href="\?edit=1#collection-edit"/u);
-  assert.match(before, /草稿手写标签/);
-  assert.match(before, />SQLite<\/a>/u);
-  assert.doesNotMatch(before, />AI 开发<\/a>/u);
-  const editor = await get(`${detail}?edit=1`);
-  const editAction = requiredMatch(
-    editor,
-    /id="collection-edit" action="([^"]+)" method="post"/u
-  );
-  assert.match(editor, /name="oneLine"[^>]+required[^>]+value="自动整理/u);
-  assert.match(editor, /name="usageTag" value="草稿手写标签" checked/u);
+  const editAction = `/collections/${id}/edit`;
+  const itemNow = async () => (await collectionState(cookie, Number(id))).item;
+  const before = await itemNow();
+  assert.deepEqual(before.utags, ["草稿手写标签"]);
+  assert.deepEqual(before.ttags, ["SQLite"]);
+  assert.match(before.one, /^自动整理/u);
   const fields = {
     oneLine: "手写 <协作> 简介",
     usageTagAdded: " 团队   文档 \n更新记录",
@@ -3637,10 +3117,18 @@ test("原生表单可给草稿和收藏增删标签并编辑收藏简介", async
   );
   const blank = await post(editAction, { ...fields, oneLine: "  " });
   assert.equal(blank.status, 400);
-  const retry = await blank.text();
-  assert.match(retry, /简介不能为空/);
-  assert.match(retry, /更新记录/u);
-  assert.match(retry, /name="usageTag" value="草稿手写标签">/u);
+  assert.match(readHomeData(await blank.text()).notice ?? "", /简介不能为空/);
+  // 预览栏里改：出错时回 JSON 的原因，表单里刚写的留在页面上不丢
+  const blankJson = await post(
+    editAction,
+    { ...fields, oneLine: "  " },
+    { cookie, "x-hotgithub-json": "1" }
+  );
+  assert.equal(blankJson.status, 400);
+  assert.match(
+    ((await blankJson.json()) as { error: string }).error,
+    /简介不能为空/
+  );
   assert.equal(
     (await post(editAction, { ...fields, oneLine: "长".repeat(41) })).status,
     400
@@ -3654,31 +3142,34 @@ test("原生表单可给草稿和收藏增删标签并编辑收藏简介", async
       .status,
     400
   );
-  assert.doesNotMatch(await get(detail), /手写 &lt;协作&gt; 简介/);
+  assert.notEqual((await itemNow()).one, fields.oneLine, "没存成的不改");
 
   const saved = await post(editAction, fields, { cookie, origin });
   assert.equal(saved.status, 303);
-  assert.equal(saved.headers.get("location"), detail);
-  assert.match(cardWith(await get("/"), name), /手写 &lt;协作&gt; 简介/);
-  const filter = new URLSearchParams({
-    q: "协作",
-    usageTag: "团队 文档",
-    techTag: "Rust",
-  });
-  assert.match(cardWith(await get(`/?${filter}`), name), /团队 文档/);
-  assert.doesNotMatch(
-    await get(
-      `/?${new URLSearchParams({ usageTag: draftFields.usageTagAdded })}`
-    ),
-    new RegExp(`<h2><a[^>]+>${name}<`, "u")
-  );
+  assert.equal(saved.headers.get("location"), `/?open=${id}&saved=1`);
+  const edited = await itemNow();
+  assert.equal(edited.one, "手写 <协作> 简介");
+  assert.deepEqual(edited.utags, ["团队 文档", "更新记录"]);
+  assert.deepEqual(edited.ttags, ["SQLite", "Rust"]);
+  assert.equal((await homeItem(cookie, name))?.one, "手写 <协作> 简介");
 
-  const reorganized = await fetch(serverUrl(`${detail}/reorganize`), {
+  const viaPreview = await post(
+    editAction,
+    { oneLine: "预览栏里改的", usageTag: "团队 文档", techTag: "Rust" },
+    { cookie, "x-hotgithub-json": "1" }
+  );
+  assert.equal(viaPreview.status, 200);
+  const changed = (await viaPreview.json()) as { item: HomeTestItem };
+  assert.equal(changed.item.one, "预览栏里改的");
+  assert.deepEqual(changed.item.utags, ["团队 文档"]);
+  assert.deepEqual(changed.item.ttags, ["Rust"]);
+
+  const reorganized = await fetch(serverUrl(`/collections/${id}/reorganize`), {
     method: "POST",
     headers: { cookie },
   });
   const newDraft = await waitForOrganized(reorganized, cookie);
-  assert.match(await get(detail), /手写 &lt;协作&gt; 简介/);
+  assert.equal((await itemNow()).one, "预览栏里改的", "确认之前不替换");
   const confirm = requiredMatch(
     newDraft,
     /action="(\/drafts\/[^"]+\/save)" method="post"/u
@@ -3693,10 +3184,9 @@ test("原生表单可给草稿和收藏增删标签并编辑收藏简介", async
     ).status,
     303
   );
-  const after = await get(detail);
-  assert.match(after, /自动整理 no-cover-editable 项目/u);
-  assert.match(after, />AI 开发<\/a>/u);
-  assert.doesNotMatch(after, /手写 &lt;协作&gt; 简介|团队 文档/);
+  const after = await itemNow();
+  assert.match(after.one, /自动整理 no-cover-editable 项目/u);
+  assert.deepEqual(after.utags, ["AI 开发"]);
 });
 
 /** 取出页面里某个项目的那一行（紧凑列表） */
@@ -3786,28 +3276,15 @@ test("收藏入库后后台取项目自带封面：有就换成图片封面，�
 
   const own = await waitForCoverTask(await idOf("own-cover-manual"));
   assert.equal(own.status, "saved");
-  const card = cardWith(
-    await (
-      await fetch(serverUrl("/?q=own-cover-manual"), {
-        headers: { cookie: ownerCookie },
-      })
-    ).text(),
-    "own-cover-manual"
-  );
+  const src = (await homeItem(ownerCookie, "own-cover-manual"))?.cover ?? "";
   assert.match(
-    card,
-    new RegExp(
-      `<img class="cover-photo" src="/covers/${own.collectionId}\\?v=`,
-      "u"
-    ),
-    "卡片换成了项目自带的封面"
+    src,
+    new RegExp(`^/covers/${own.collectionId}\\?v=`, "u"),
+    "墙上换成了项目自带的封面"
   );
-  const image = await fetch(
-    serverUrl(
-      htmlDecode(requiredMatch(card, /<img class="cover-photo" src="([^"]+)"/u))
-    ),
-    { headers: { cookie: ownerCookie } }
-  );
+  const image = await fetch(serverUrl(src), {
+    headers: { cookie: ownerCookie },
+  });
   const metadata = await sharp(
     new Uint8Array(await image.arrayBuffer())
   ).metadata();
@@ -3824,15 +3301,12 @@ test("收藏入库后后台取项目自带封面：有就换成图片封面，�
     [broken.status, broken.errorMessage],
     ["failed", "项目封面下载失败（图片服务器返回 404）"]
   );
-  const library = await (
-    await fetch(serverUrl("/?q=cover-manual"), {
-      headers: { cookie: ownerCookie },
-    })
-  ).text();
   for (const name of ["no-cover-manual", "broken-cover-manual"]) {
-    const plain = cardWith(library, name);
-    assert.match(plain, /cover-generated/u, `${name} 仍是色块封面`);
-    assert.doesNotMatch(plain, /cover-photo/u);
+    assert.equal(
+      (await homeItem(ownerCookie, name))?.cover,
+      null,
+      `${name} 仍是色块封面`
+    );
   }
 
   assert.ok(
@@ -3909,14 +3383,8 @@ test("网站启动时给还没封面的老收藏补排任务、只取项目自�
   assert.equal(covers.getTask(stuckId)?.status, "processing");
   covers.close();
   assert.equal(
-    (
-      await (
-        await fetch(serverUrl(`/?q=own-cover-old`), {
-          headers: { cookie: ownerCookie },
-        })
-      ).text()
-    ).includes("cover-photo"),
-    false,
+    (await homeItem(ownerCookie, ownOld ?? ""))?.cover,
+    null,
     "老收藏原来没有图片封面"
   );
 
@@ -3942,15 +3410,8 @@ test("网站启动时给还没封面的老收藏补排任务、只取项目自�
     );
   }
   assert.match(
-    cardWith(
-      await (
-        await fetch(serverUrl(`/?q=own-cover-old`), {
-          headers: { cookie: ownerCookie },
-        })
-      ).text(),
-      ownOld ?? ""
-    ),
-    /cover-photo/u
+    (await homeItem(ownerCookie, ownOld ?? ""))?.cover ?? "",
+    /^\/covers\//u
   );
 });
 
@@ -4420,15 +3881,8 @@ test("没有自带封面就用 README 第一张图，两样都没有就留色块
     "自动找封面不让 AI 画"
   );
   assert.match(
-    cardWith(
-      await (
-        await fetch(serverUrl("/?q=no-cover-readme-image"), {
-          headers: { cookie },
-        })
-      ).text(),
-      "no-cover-readme-image"
-    ),
-    new RegExp(`<img class="cover-photo" src="/covers/${readmeId}\\?v=`, "u")
+    (await homeItem(cookie, "no-cover-readme-image"))?.cover ?? "",
+    new RegExp(`^/covers/${readmeId}\\?v=`, "u")
   );
   assert.ok(
     !readmeImageReads.includes("example/own-cover-manual"),
@@ -4436,7 +3890,7 @@ test("没有自带封面就用 README 第一张图，两样都没有就留色块
   );
 });
 
-test("没配生图接口时，详情页「⋯」里告诉他重新生成封面要先去哪里填", async () => {
+test("没配生图接口时，预览栏「⋯」里告诉他重新生成封面要先去哪里填，硬点也不画", async () => {
   const friendCookie = await loginAs("cover-ai-friend", 192);
   await collectRepository(
     friendCookie,
@@ -4446,18 +3900,22 @@ test("没配生图接口时，详情页「⋯」里告诉他重新生成封面�
     await collectionIdOf(friendCookie, "no-cover-friend-later")
   );
   assert.equal((await waitForCoverTask(id)).status, "no_cover");
-  const menu = requiredMatch(
-    await (
-      await fetch(serverUrl(`/collections/${id}`), {
-        headers: { cookie: friendCookie },
-      })
-    ).text(),
-    /(<details class="detail-menu"[\s\S]*?<\/details>)/u
+  // 预览栏「⋯」看到不能让 AI 画，就把「重新生成」换成去数据设置填生图接口的链接
+  assert.equal(
+    (await collectionState(friendCookie, id)).cover.canGenerate,
+    false
   );
-  assert.doesNotMatch(menu, /cover\/regenerate/u);
+  const refused = await fetch(
+    serverUrl(`/collections/${id}/cover/regenerate`),
+    {
+      method: "POST",
+      headers: { cookie: friendCookie, "x-hotgithub-json": "1" },
+    }
+  );
+  assert.equal(refused.status, 409);
   assert.match(
-    menu,
-    /href="\/settings\/data#cover-generation"[^>]*>[\s\S]*?先填好生图接口/u
+    ((await refused.json()) as { error: string }).error,
+    /还没配置生图接口/u
   );
 });
 
@@ -4469,17 +3927,11 @@ test("重新生成封面：作者的封面难看时点一下，AI 画一张盖�
   assert.equal((await waitForCoverTask(id)).status, "saved");
   assert.deepEqual(storedCoverSources(id), ["project"], "先用作者的封面");
 
-  const detail = async () =>
-    (
-      await fetch(serverUrl(`/collections/${id}`), { headers: { cookie } })
-    ).text();
-  const menu = (html: string) =>
-    requiredMatch(html, /(<details class="detail-menu"[\s\S]*?<\/details>)/u);
-  assert.match(
-    menu(await detail()),
-    new RegExp(`action="/collections/${id}/cover/regenerate"`, "u")
-  );
-  assert.doesNotMatch(menu(await detail()), /换回原来的封面/u);
+  // 预览栏「⋯」按这份情况给按钮：能让 AI 画就给「重新生成」，AI 画的盖住了原来的才给「换回」
+  const state = () => collectionState(cookie, id);
+  const initial = await state();
+  assert.equal(initial.cover.canGenerate, true);
+  assert.deepEqual(initial.cover.sources, ["project"]);
 
   await waitForCoversIdle();
   let release = (): void => undefined;
@@ -4489,48 +3941,42 @@ test("重新生成封面：作者的封面难看时点一下，AI 画一张盖�
   try {
     const regenerated = await fetch(
       serverUrl(`/collections/${id}/cover/regenerate`),
-      { method: "POST", headers: { cookie }, redirect: "manual" }
+      { method: "POST", headers: { cookie, "x-hotgithub-json": "1" } }
     );
-    assert.equal(regenerated.status, 303);
-    const drawing = await detail();
-    assert.match(drawing, /正在让 AI 画封面/u);
-    assert.match(drawing, /<meta http-equiv="refresh"/u, "画的时候自动刷新");
-    assert.doesNotMatch(
-      menu(drawing),
-      /cover\/regenerate/u,
-      "画的时候不能再点，免得画两张"
+    assert.equal(regenerated.status, 200);
+    const drawing = (await regenerated.json()) as {
+      cover: { task: { status: string; regenerate: boolean } | null };
+    };
+    assert.ok(
+      ["waiting", "processing"].includes(drawing.cover.task?.status ?? ""),
+      "画的时候「⋯」里不给再点，预览栏隔一会儿来问画好没有"
     );
+    assert.equal(drawing.cover.task?.regenerate, true);
   } finally {
     release();
     imageGate = null;
   }
   assert.equal((await waitForCoverTask(id)).status, "saved");
   assert.deepEqual(storedCoverSources(id), ["ai", "project"]);
-  const after = await detail();
-  assert.doesNotMatch(after, /<meta http-equiv="refresh"/u, "画好了就不刷新");
   const covers = openCovers(databasePath);
   const shown = covers.current([id]).get(id);
   covers.close();
   assert.equal(shown?.source, "ai", "AI 画的盖过作者的");
-  assert.match(
-    after,
-    new RegExp(
-      `<img class="cover-photo" src="/covers/${id}\\?v=${shown?.version}"`,
-      "u"
-    )
-  );
-  assert.match(menu(after), /换回原来的封面/u);
+  const after = await state();
+  assert.equal(after.item.cover, `/covers/${id}?v=${shown?.version}`);
+  assert.deepEqual(after.cover.sources, ["ai", "project"], "可以换回原来的");
 
   const restored = await fetch(
     serverUrl(`/collections/${id}/cover/use-original`),
     { method: "POST", headers: { cookie }, redirect: "manual" }
   );
   assert.equal(restored.status, 303);
+  assert.equal(restored.headers.get("location"), `/?open=${id}`);
   assert.deepEqual(storedCoverSources(id), ["project"]);
-  assert.doesNotMatch(menu(await detail()), /换回原来的封面/u);
+  assert.deepEqual((await state()).cover.sources, ["project"]);
 });
 
-test("AI 画封面偶发失败自动重试；鉴权这类失败不重试，详情页显示原因", async () => {
+test("AI 画封面偶发失败自动重试；鉴权这类失败不重试，预览栏显示原因", async () => {
   const cookie = await login();
   await collectRepository(cookie, "https://github.com/example/no-cover-retry");
   const id = Number(await collectionIdOf(cookie, "no-cover-retry"));
@@ -4580,11 +4026,11 @@ test("AI 画封面偶发失败自动重试；鉴权这类失败不重试，详�
     1,
     "鉴权失败只试一次"
   );
-  assert.match(
-    await (
-      await fetch(serverUrl(`/collections/${id}`), { headers: { cookie } })
-    ).text(),
-    /封面没生成成功：生图接口报错（HTTP 401）：令牌无效，请检查 API Key/u
+  // 预览栏拿到原因，写成「封面没生成成功：……」
+  const task = (await collectionState(cookie, id)).cover.task;
+  assert.deepEqual(
+    [task?.status, task?.errorMessage],
+    ["failed", "生图接口报错（HTTP 401）：令牌无效，请检查 API Key"]
   );
   await saveImageConfiguration(cookie, "test-image-model");
 });

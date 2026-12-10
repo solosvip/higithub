@@ -1,0 +1,316 @@
+/* ==== login.css ==== */
+/* 登录页。 */
+
+body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow: hidden;
+}
+
+/* 背景：一面斜着的星图墙，慢慢往上漂 */
+.sky {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  -webkit-mask-image: radial-gradient(
+    120% 90% at 78% 46%,
+    var(--colors-mask) 0,
+    var(--colors-mask-half) 42%,
+    transparent 74%
+  );
+  mask-image: radial-gradient(
+    120% 90% at 78% 46%,
+    var(--colors-mask) 0,
+    var(--colors-mask-half) 42%,
+    transparent 74%
+  );
+}
+.sky-plane {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--components-login-sky-width);
+  transform: translate3d(0, -50%, 0)
+    perspective(var(--components-login-sky-perspective)) rotateY(-22deg)
+    rotateX(14deg) rotateZ(4deg);
+  transform-origin: 0 50%;
+}
+.sky-drift {
+  animation: sky-drift var(--components-paper-motion-drift) linear infinite;
+}
+.sky-sheet {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: var(--spacing-u5);
+  padding-bottom: var(--spacing-u5);
+}
+.sky-tile {
+  aspect-ratio: 2 / 1;
+  border-radius: var(--rounded-paper-md);
+  overflow: hidden;
+  box-shadow: var(--shadows-paper-sky);
+}
+.sky-tile .constellation {
+  width: 100%;
+  height: 100%;
+}
+@keyframes sky-drift {
+  to {
+    transform: translate3d(0, -50%, 0);
+  }
+}
+
+.login-top {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--spacing-u15);
+  padding: 0 var(--page-pad);
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-u2-25);
+}
+.brand-star {
+  width: var(--spacing-u5);
+  height: var(--spacing-u5);
+  color: var(--colors-star);
+}
+.brand-name {
+  font: 600 var(--typography-paper-size-lg) / 1
+    var(--typography-paper-family-ui);
+  letter-spacing: -0.015em;
+}
+.login-back {
+  display: inline-flex;
+  align-items: center;
+  height: var(--spacing-u8-5);
+  padding: 0 var(--spacing-u3-25);
+  border-radius: var(--rounded-full);
+  font-size: var(--typography-paper-size-base);
+  color: var(--colors-ink-2);
+  transition:
+    background var(--motion-fast) ease,
+    color var(--motion-fast) ease;
+}
+@media (hover: hover) {
+  .login-back:hover {
+    background: var(--colors-fill-2);
+    color: var(--colors-ink-1);
+  }
+}
+
+.login {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  max-width: var(--components-paper-page-content-max);
+  margin: 0 auto;
+  padding: var(--spacing-u6) var(--page-pad) var(--spacing-u18);
+}
+.login-title {
+  font-family: var(--typography-paper-family-serif);
+  font-size: clamp(
+    var(--typography-paper-size-hero-min),
+    var(--typography-paper-size-hero-fluid),
+    var(--typography-paper-size-hero-max)
+  );
+  font-weight: 900;
+  line-height: 1.12;
+  letter-spacing: 0.01em;
+  color: var(--colors-ink-1);
+}
+.login-title span {
+  display: block;
+  animation: rise var(--components-paper-motion-rise)
+    var(--components-paper-motion-ease-out) both;
+}
+.login-title span + span {
+  animation-delay: var(--components-paper-motion-rise-delay1);
+}
+/* 第二行：像用荧光笔划过一道 */
+.login-title span + span i {
+  /* 左边和正文左边缘严格对齐，不往外探 */
+  margin: 0;
+  padding: 0 0.06em 0 0;
+  border-radius: 0.06em;
+  background: linear-gradient(
+    transparent 56%,
+    var(--colors-marker) 56%,
+    var(--colors-marker) 90%,
+    transparent 90%
+  );
+}
+.login-lead {
+  max-width: 30em;
+  margin-top: var(--spacing-u7);
+  font-size: var(--typography-paper-size-xl);
+  line-height: var(--spacing-u7-5);
+  color: var(--colors-ink-2);
+  animation: rise var(--components-paper-motion-rise)
+    var(--components-paper-motion-ease-out)
+    var(--components-paper-motion-rise-delay2) both;
+}
+.login-act {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-u3-5) var(--spacing-u5);
+  margin-top: var(--spacing-u10);
+  animation: rise var(--components-paper-motion-rise)
+    var(--components-paper-motion-ease-out)
+    var(--components-paper-motion-rise-delay3) both;
+}
+.login-btn {
+  height: var(--spacing-u13);
+  padding: 0 var(--spacing-u6) 0 var(--spacing-u5);
+  border-radius: var(--rounded-full);
+  gap: var(--spacing-u3);
+  font-size: var(--typography-paper-size-lg);
+}
+.login-btn .icon {
+  width: var(--spacing-u5-5);
+  height: var(--spacing-u5-5);
+}
+.login-note {
+  font-size: var(--typography-paper-size-base);
+  color: var(--colors-ink-3);
+}
+.login-facts {
+  display: grid;
+  grid-template-columns: repeat(
+    3,
+    minmax(0, var(--components-login-fact-width))
+  );
+  gap: var(--spacing-u7);
+  margin-top: var(--spacing-u22);
+  animation: rise var(--components-paper-motion-rise)
+    var(--components-paper-motion-ease-out)
+    var(--components-paper-motion-rise-delay4) both;
+}
+.login-facts li {
+  padding-top: var(--spacing-u4);
+  border-top: var(--spacing-u0-25) solid var(--colors-line-2);
+}
+.login-facts b {
+  display: block;
+  font-size: var(--typography-paper-size-md);
+  font-weight: 600;
+  color: var(--colors-ink-1);
+}
+.login-facts span {
+  display: block;
+  margin-top: var(--spacing-u1-5);
+  font-size: var(--typography-paper-size-base);
+  line-height: var(--spacing-u5-5);
+  color: var(--colors-ink-3);
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, var(--spacing-u4-5), 0);
+  }
+}
+
+.is-closed .login-title span + span i {
+  background: none;
+}
+
+.login-demo {
+  position: absolute;
+  left: var(--page-pad);
+  right: var(--page-pad);
+  bottom: var(--spacing-u5);
+  font-size: var(--typography-paper-size-sm);
+  line-height: var(--spacing-u5);
+  color: var(--colors-ink-3);
+}
+.login-demo b {
+  display: inline-block;
+  margin-right: var(--spacing-u2);
+  padding: 0 var(--spacing-u1-5);
+  border: var(--spacing-u0-25) dashed var(--colors-line-3);
+  border-radius: var(--spacing-u1-25);
+  font-size: var(--typography-paper-size-xs);
+  font-weight: 500;
+  line-height: var(--spacing-u4-5);
+  color: var(--colors-ink-2);
+  vertical-align: var(--spacing-u0-25);
+}
+
+@media (width < 56.25rem) {
+  .sky {
+    -webkit-mask-image: linear-gradient(
+      180deg,
+      var(--colors-mask) 0,
+      var(--colors-mask-faint) 34%,
+      transparent 58%
+    );
+    mask-image: linear-gradient(
+      180deg,
+      var(--colors-mask) 0,
+      var(--colors-mask-faint) 34%,
+      transparent 58%
+    );
+  }
+  .sky-plane {
+    left: -6%;
+    top: 0;
+    width: var(--components-login-sky-width-narrow);
+    transform: perspective(var(--components-login-sky-perspective-narrow))
+      rotateX(24deg) rotateZ(-6deg);
+    transform-origin: 50% 0;
+  }
+  body {
+    overflow-y: auto;
+  }
+  .login {
+    justify-content: flex-end;
+    padding-top: var(--components-login-top-space-narrow);
+    padding-bottom: var(--spacing-u24);
+  }
+  .login-lead {
+    margin-top: var(--spacing-u5);
+    font-size: var(--typography-paper-size-md);
+    line-height: var(--spacing-u6-5);
+  }
+  .login-act {
+    margin-top: var(--spacing-u7);
+  }
+  .login-btn {
+    width: 100%;
+  }
+  .login-facts {
+    grid-template-columns: 1fr;
+    gap: 0;
+    margin-top: var(--spacing-u10);
+  }
+  .login-facts li {
+    padding: var(--spacing-u3-5) 0;
+  }
+  .login-demo {
+    position: relative;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    padding: 0 var(--page-pad) var(--spacing-u5);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sky-drift,
+  .login-title span,
+  .login-lead,
+  .login-act,
+  .login-facts {
+    animation: none;
+  }
+}

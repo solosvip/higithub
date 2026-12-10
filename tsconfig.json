@@ -8,7 +8,12 @@
     "noUncheckedIndexedAccess": true,
     "strict": true,
     "target": "ES2024",
-    "types": ["node"]
+    "types": [
+      "node"
+    ],
+    "allowJs": true
   },
-  "include": ["packages/**/*.ts"]
+  "include": [
+    "packages/**/*.ts"
+  ]
 }

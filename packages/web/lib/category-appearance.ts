@@ -92,6 +92,11 @@ export function renderCoverMark(icon: CategoryIcon): string {
   return svg(iconShapes[icon], "cover-mark");
 }
 
+/** 只要分类图标的线稿本身（不带底色小方块），首页的分类条和预览栏菜单用 */
+export function renderCategoryGlyph(icon: CategoryIcon): string {
+  return svg(iconShapes[icon]);
+}
+
 export function renderAllCollectionsIcon(): string {
   return `<span class="category-icon category-icon-all">${svg(allCollectionsShape)}</span>`;
 }
