@@ -87,12 +87,7 @@ export function renderCategoryIcon(appearance: CategoryAppearance): string {
   return `<span class="category-icon ${toneClass(appearance.color)}" data-icon="${appearance.icon}">${svg(iconShapes[appearance.icon])}</span>`;
 }
 
-/** 色块封面右下角那个放大、淡化的分类图标 */
-export function renderCoverMark(icon: CategoryIcon): string {
-  return svg(iconShapes[icon], "cover-mark");
-}
-
-/** 只要分类图标的线稿本身（不带底色小方块），首页的分类条和预览栏菜单用 */
+/** 只要分类图标的线稿本身（不带底色小方块），首页的分类条、预览栏菜单和星图左上角用 */
 export function renderCategoryGlyph(icon: CategoryIcon): string {
   return svg(iconShapes[icon]);
 }

@@ -136,9 +136,9 @@ const appScript = readFileSync(
   new URL("../public/app.js", import.meta.url),
   "utf8"
 );
-// 首页「找」和登录页用的样式：纸、墨、荧光笔
+// 首页「找」和登录页用的样式：纸、墨、荧光笔；星图封面的样式朋友页、归档页也用
 const paperStyles: Record<string, string> = Object.fromEntries(
-  ["paper", "home", "login", "settings"].map((name) => [
+  ["paper", "home", "login", "settings", "constellation"].map((name) => [
     name,
     readFileSync(new URL(`../public/${name}.css`, import.meta.url), "utf8"),
   ])
@@ -2744,6 +2744,7 @@ function renderDocument(
     <title>HiGitHub</title>
     <link rel="stylesheet" href="/assets/tokens.css?v=${assetVersion}">
     <link rel="stylesheet" href="/assets/app.css?v=${assetVersion}">
+    <link rel="stylesheet" href="/assets/constellation.css?v=${assetVersion}">
     <script src="/assets/app.js?v=${assetVersion}" defer></script>
   </head>
   <body>${content}</body>

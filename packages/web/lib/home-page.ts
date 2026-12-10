@@ -13,7 +13,7 @@ import {
   type CoverSource,
   type CoverTask,
 } from "../../covers/index.ts";
-import { renderCategoryGlyph, renderCoverMark } from "./category-appearance.ts";
+import { renderCategoryGlyph } from "./category-appearance.ts";
 import { escapeHtml } from "./html.ts";
 
 /**
@@ -25,6 +25,8 @@ import { escapeHtml } from "./html.ts";
 /** 浏览器里一条收藏的样子；字段名短，几百条收藏嵌进页面时省一点 */
 export interface HomeItem {
   id: number;
+  /** GitHub 上的仓库编号：星图按它画，同一个项目在谁那里、什么时候打开都一样 */
+  rid: number;
   owner: string;
   name: string;
   url: string;
@@ -48,7 +50,7 @@ export interface HomeItem {
   atKind: "star" | "collect";
   source: Collection["source"];
   status: Collection["status"];
-  /** 图片封面的地址；没有图片封面时是 null，页面画分类色块 */
+  /** 图片封面的地址；没有图片封面时是 null，页面画星图 */
   cover: string | null;
 }
 
@@ -64,6 +66,7 @@ export function homeItem(
   const { repository, organization } = collection;
   return {
     id: collection.id,
+    rid: repository.id,
     owner: repository.owner,
     name: repository.name,
     url: repository.canonicalUrl,
@@ -126,7 +129,6 @@ function homeCategory(category: Category) {
     icon: category.icon,
     // 图标形状只在服务器这一份，页面直接用画好的
     svg: renderCategoryGlyph(category.icon),
-    mark: renderCoverMark(category.icon),
   };
 }
 
@@ -219,7 +221,7 @@ export function paperDocument(input: {
 export function renderHomePage(input: HomePageInput): string {
   return paperDocument({
     title: "HiGitHub",
-    styles: ["home"],
+    styles: ["home", "constellation"],
     script: "home/main",
     assetVersion: input.assetVersion,
     bodyClass: "is-booting",
@@ -289,7 +291,7 @@ export function renderLoginPage(input: {
   const closed = !input.registrationOpen;
   return paperDocument({
     title: "登录 · HiGitHub",
-    styles: ["login"],
+    styles: ["login", "constellation"],
     script: "home/login",
     assetVersion: input.assetVersion,
     bodyClass: `login-page${closed ? " is-closed" : ""}`,
