@@ -2,7 +2,6 @@
 // 浮层和提示的做法、样子都照首页原型（popover.js、toast.js），这里合成一个文件。
 
 import { icon, categoryIcon } from "./icons.js";
-import { dateLabel } from "../home/data.js";
 
 export function escapeHtml(text) {
   return String(text ?? "").replace(
@@ -27,7 +26,7 @@ export const narrow = () => window.matchMedia("(width < 56.25rem)").matches;
 export const phone = () => window.matchMedia("(width < 48rem)").matches;
 export const pad2 = (n) => String(n).padStart(2, "0");
 // 库里存的是世界时；给人看的日期按浏览器本地时间，和首页同一个写法
-export const dayLabel = (iso) => dateLabel(new Date(iso));
+export { dayLabel } from "../home/data.js";
 
 /** 分类的小图标（带分类色） */
 export const toneIcon = (cat, cls = "icon") =>

@@ -5,6 +5,7 @@ import { test } from "node:test";
 import {
   computeLayout,
   createSearcher,
+  dayLabel,
   highlight,
   parseTerms,
   parseTimeCue,
@@ -305,4 +306,16 @@ test("首页的样式和脚本用到的设计令牌都存在（改了令牌名�
     }
   }
   assert.deepEqual(missing, []);
+});
+
+test("时间点按看的人本地时间写成哪一天：晚上点的星不会写成第二天", () => {
+  const zone = process.env.TZ;
+  process.env.TZ = "America/Los_Angeles";
+  try {
+    // 美西 12 月 9 日晚上，世界时已经是 10 日
+    assert.equal(dayLabel("2026-12-10T04:09:00.000Z"), "2026.12.09");
+  } finally {
+    if (zone === undefined) delete process.env.TZ;
+    else process.env.TZ = zone;
+  }
 });
