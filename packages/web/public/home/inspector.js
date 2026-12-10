@@ -113,14 +113,21 @@ export function createInspector(
 
   // 改简介和标签：就在预览栏里改，保存后墙和搜索马上用新的
   function tagEditor(kind, label, tags, limit) {
-    return `<fieldset class="edit-tags" data-kind="${kind}"><legend>${label}<small>最多 4 个，每个不超过 ${limit} 个字</small></legend><div class="edit-chips">${tags
+    const fromTable = kind === "utags";
+    const hint = fromTable
+      ? "从标签表里挑，最多 4 个；表里没有的会收进表"
+      : `最多 4 个，每个不超过 ${limit} 个字`;
+    const placeholder = fromTable
+      ? "从标签表里挑一个，回车确定"
+      : "加一个标签，回车确定";
+    return `<fieldset class="edit-tags" data-kind="${kind}"><legend>${label}<small>${hint}</small></legend><div class="edit-chips">${tags
       .map(
         (tag) =>
           `<span class="edit-chip"><span>${escapeHtml(tag)}</span><button type="button" data-remove-tag aria-label="去掉「${escapeHtml(tag)}」">${icon("close")}</button></span>`
       )
       .join(
         ""
-      )}</div><div class="edit-add"><input type="text" maxlength="${limit}" list="${kind}-suggestions" placeholder="加一个标签，回车确定" aria-label="加一个${label}"><button class="btn" type="button" data-add-tag>加上</button></div><datalist id="${kind}-suggestions">${db.tagSuggestions[
+      )}</div><div class="edit-add"><input type="text" maxlength="${limit}" list="${kind}-suggestions" placeholder="${placeholder}" aria-label="加一个${label}"><button class="btn" type="button" data-add-tag>加上</button></div><datalist id="${kind}-suggestions">${db.tagSuggestions[
       kind
     ]
       .map((tag) => `<option value="${escapeHtml(tag)}"></option>`)
@@ -264,15 +271,32 @@ export function createInspector(
   }
 
   // ---------- 改简介和标签 ----------
+  // 同一个标签：不分大小写、全半角，不管空格
+  const tagKey = (tag) =>
+    tag.normalize("NFKC").toLowerCase().replace(/\s+/gu, "");
+
   function addTag(fieldset) {
     const input = fieldset.querySelector("input");
-    const value = input.value.trim();
+    let value = input.value.trim();
     if (!value) return;
     const chips = fieldset.querySelector(".edit-chips");
     const existing = [...chips.querySelectorAll(".edit-chip > span")].map(
       (node) => node.textContent
     );
-    if (!existing.includes(value)) {
+    const error = fieldset.closest("form").querySelector(".edit-error");
+    error.hidden = true;
+    if (fieldset.dataset.kind === "utags") {
+      // 表里有同一个就用表里的写法
+      value =
+        db.usageTags.find((tag) => tagKey(tag) === tagKey(value)) ?? value;
+    }
+    const already = existing.some((tag) => tagKey(tag) === tagKey(value));
+    if (!already && existing.length >= 4) {
+      error.textContent = "最多 4 个，先去掉一个再加";
+      error.hidden = false;
+      return;
+    }
+    if (!already) {
       const chip = document.createElement("span");
       chip.className = "edit-chip";
       chip.innerHTML = `<span>${escapeHtml(value)}</span><button type="button" data-remove-tag aria-label="去掉「${escapeHtml(value)}」">${icon("close")}</button>`;
@@ -303,6 +327,11 @@ export function createInspector(
         })
     );
     if (data) {
+      // 手动加的新标签服务器已经收进表，下次挑的时候就有它
+      for (const tag of data.item?.utags ?? []) {
+        if (!db.usageTags.some((name) => tagKey(name) === tagKey(tag)))
+          db.usageTags.push(tag);
+      }
       editing = false;
       render({ keepScroll: false });
       toast("已保存");

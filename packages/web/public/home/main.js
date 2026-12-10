@@ -72,7 +72,8 @@ const tagCounts = (key) => {
       counts.set(tag, (counts.get(tag) ?? 0) + 1);
   return [...counts].sort((a, b) => b[1] - a[1]).map(([tag]) => tag);
 };
-db.tagSuggestions = { utags: tagCounts("utags"), ttags: tagCounts("ttags") };
+// 用途标签只从自己的标签表里挑（按表里排的顺序）；表里没有的，保存时当场收进表
+db.tagSuggestions = { utags: db.usageTags, ttags: tagCounts("ttags") };
 
 /** 现在的条件 */
 const state = {

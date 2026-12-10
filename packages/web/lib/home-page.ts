@@ -140,6 +140,8 @@ export interface HomePageInput {
   /** 头像菜单里的两个开关：允许新朋友加入（只有管理员看得到）、已经加入了几位 */
   registrationOpen: boolean;
   friendCount: number;
+  /** 自己的用途标签表：预览栏手动加标签时从这里挑 */
+  usageTags: string[];
   covers: Map<number, CoverInfo>;
   assetVersion: string;
   /** 刚才的操作没办成时，一进页面就告诉他为什么 */
@@ -162,6 +164,7 @@ export function homeData(input: HomePageInput) {
     share: input.account.sharesCollections,
     join: input.account.isOwner ? input.registrationOpen : null,
     friends: input.account.isOwner ? input.friendCount : null,
+    usageTags: input.usageTags,
     limits: {
       oneLine: maxCollectionOneLineLength,
       usageTag: maxUsageTagLength,

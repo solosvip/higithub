@@ -1382,6 +1382,7 @@ interface HomeTestData {
   share: boolean;
   join: boolean | null;
   friends: number | null;
+  usageTags: string[];
   notice: string | null;
 }
 
@@ -4955,4 +4956,35 @@ test("首页头像菜单：两个开关的状态跟着设置走；「允许新�
     ["open", "1"],
   ]);
   assert.equal(refused.status, 403);
+});
+
+test("预览栏手动加用途标签：候选是自己的标签表；表里没有的保存时当场收进表，表里有的用表里的写法", async () => {
+  const cookie = await loginAs("picker-user", 332);
+  seedCollections("picker-user", "picker-tool", 1, {
+    usage: ["AI 助手"],
+    tech: [],
+  });
+  const before = await homeData(cookie);
+  assert.equal(before.usageTags.length, 54, "候选就是自己的标签表");
+  assert.deepEqual(
+    before.usageTags,
+    (await settingsOf(cookie)).tags.map((tag: { name: string }) => tag.name),
+    "顺序和设置里排的一样"
+  );
+  const id = await collectionIdOf(cookie, "picker-tool-1");
+  const saved = await settingsPost(cookie, `/collections/${id}/edit`, [
+    ["oneLine", "picker-tool-1 的中文用途"],
+    ["usageTag", "AI 助手"],
+    ["usageTag", "ai编程"],
+    ["usageTag", "自己起的新标签"],
+  ]);
+  assert.equal(saved.status, 200, JSON.stringify(saved.body));
+  assert.deepEqual(saved.body.item.utags, [
+    "AI 助手",
+    "AI 编程",
+    "自己起的新标签",
+  ]);
+  const after = await homeData(cookie);
+  assert.ok(after.usageTags.includes("自己起的新标签"), "新标签收进了表");
+  assert.equal(after.usageTags.length, 55);
 });
