@@ -9,7 +9,10 @@ import {
   type ImageGenerator,
   type ImageGeneratorConfiguration,
 } from "../../covers/index.ts";
-import type { RepositoryReader } from "../../github/index.ts";
+import {
+  GitHubRepositoryError,
+  type RepositoryReader,
+} from "../../github/index.ts";
 
 /** 封面任务的主人：用他的 GitHub 授权查封面和 README，用他的生图配置画封面 */
 export interface CoverOwner {
@@ -154,6 +157,7 @@ async function findAuthorImage(
     }
     covers.rememberProjectChecked(collection.id);
   }
+  let unreadable: GitHubRepositoryError | null = null;
   const tiers = [
     {
       read: () => input.repositories.readReadmeImage(repository, accessToken),
@@ -166,18 +170,23 @@ async function findAuthorImage(
     },
   ];
   for (const tier of tiers) {
-    const image = await tier.read();
-    if (!image) continue;
     try {
+      const image = await tier.read();
+      if (!image) continue;
       await tier.save(collection.id, image);
     } catch (error) {
       // 认得出是图片但处理不了（比如损坏了），当作这一档没有，接着找下一档
-      if (!(error instanceof CoverError)) throw error;
+      if (error instanceof CoverError) continue;
+      // 这一档的图读不到（比如 README 里的图床连不上），也先接着找下一档
+      if (!(error instanceof GitHubRepositoryError)) throw error;
+      unreadable ??= error;
       continue;
     }
     covers.markFinished(collection.id, "saved");
     return;
   }
+  // 后面的档也没拿到图：按读不到的原因记失败，下次启动或重新登录时再试
+  if (unreadable) throw unreadable;
   covers.markFinished(collection.id, "no_cover");
 }
 

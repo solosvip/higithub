@@ -2160,8 +2160,10 @@ body.has-sheet {
   }
 }
 
-/* 封面：星图打底（样式在 constellation.css），铺满外面的框；图片封面盖在上面，加载好了再淡入，打不开会被藏起来 */
-.cover-fill {
+/* 封面：星图打底（样式在 constellation.css），铺满外面的框；图片封面盖在上面，加载好了再淡入，打不开会被藏起来。
+   图片层垫一层白纸：很多封面图带透明区域，不垫的话底下的星图和大字会透上来 */
+/* 两个类连写：constellation.css 后加载，里面的 .cover-star 是 relative，单写 .cover-fill 会被它盖掉 */
+.cover-star.cover-fill {
   position: absolute;
   inset: 0;
 }
@@ -2171,6 +2173,7 @@ body.has-sheet {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  background: var(--colors-paper-raised);
   opacity: 0;
   transition: opacity var(--motion-base) ease;
 }

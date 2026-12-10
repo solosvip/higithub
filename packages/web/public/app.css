@@ -1113,8 +1113,10 @@ h1 {
   flex: 0 0 auto;
 }
 
-/* 图片封面盖在星图上面；图片打不开时会被藏起来，露出下面的星图 */
+/* 图片封面盖在星图上面；图片打不开时会被藏起来，露出下面的星图。
+   图片层垫一层白纸：很多封面图带透明区域，不垫的话底下的星图和大字会透上来 */
 .cover-photo {
+  background: var(--colors-paper-raised);
   height: 100%;
   inset: 0;
   object-fit: cover;

@@ -2522,6 +2522,25 @@ test("色板里的每个颜色在设计令牌和样式表里都有对应", async
   assert.deepEqual(tokenColors.sort(), [...categoryColors].sort());
 });
 
+test("封面图片层垫着不透明的白纸：带透明区域的图不会透出底下的星图", async () => {
+  const tokens = await (await fetch(serverUrl("/assets/tokens.css"))).text();
+  assert.match(
+    tokens,
+    /--colors-paper-raised: #[\da-f]{6};/iu,
+    "纸色本身不透明"
+  );
+  // 首页的墙和预览栏用 home.css，朋友页、归档页的卡片用 app.css
+  for (const file of ["home.css", "app.css"]) {
+    const styles = await (await fetch(serverUrl(`/assets/${file}`))).text();
+    const rule = /^\.cover-photo \{[^}]*\}/mu.exec(styles)?.[0] ?? "";
+    assert.match(
+      rule,
+      /\n {2}background: var\(--colors-paper-raised\);/u,
+      file
+    );
+  }
+});
+
 test("首页把本人在用的收藏整份嵌进页面：预览栏要的内容都在，脚本、样式、字体由本站给", async () => {
   const ownerCookie = await login();
   await ensureMainCollection(ownerCookie);
@@ -3953,6 +3972,20 @@ test("README 里没有图、仓库里有截图的项目拿到截图当封面；�
     0,
     "找封面不调用生图接口"
   );
+});
+
+test("README 的图下载不下来、仓库里有截图时先用仓库里的截图，不停在星图上", async () => {
+  const name = "no-cover-repo-image-dead-readme-host";
+  brokenReadmeImages.add(name);
+  try {
+    const cookie = await login();
+    await collectRepository(cookie, `https://github.com/example/${name}`);
+    const id = Number(await collectionIdOf(cookie, name));
+    assert.equal((await waitForCoverTask(id)).status, "saved");
+    assert.deepEqual(storedCoverSources(id), ["repository"]);
+  } finally {
+    brokenReadmeImages.delete(name);
+  }
 });
 
 test("没配生图接口时，预览栏「⋯」里告诉他重新生成封面要先去哪里填，硬点也不画", async () => {

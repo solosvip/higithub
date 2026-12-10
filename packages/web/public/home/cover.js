@@ -6,9 +6,9 @@ import { escapeHtml } from "./search.js";
 
 /**
  * @param item  收藏
- * @param size  "s" 墙上和缩略图 | "l" 预览栏
+ * @param lazy  墙上滚到跟前才下载图片；预览栏马上下载
  */
-export function coverHtml(item, { size = "s", lazy = true } = {}) {
+export function coverHtml(item, { lazy = true } = {}) {
   const photo = item.cover
     ? `<img class="cover-photo" src="${escapeHtml(item.cover)}" alt=""${lazy ? ' loading="lazy"' : ""} decoding="async" draggable="false" data-cover-photo>`
     : "";
@@ -20,7 +20,7 @@ export function coverHtml(item, { size = "s", lazy = true } = {}) {
       tone: item.category?.color,
       mark: item.category?.svg,
     },
-    { className: `cover-fill cover-star--${size}`, photo }
+    { className: "cover-fill", photo }
   );
 }
 
