@@ -3438,6 +3438,7 @@ button.row:focus-visible {
   line-height: var(--spacing-u5);
   color: var(--colors-ink-2);
 }
+/* 开关下面的说明和单独的一段说明一样宽，分隔线一样长 */
 .switch-more {
   text-wrap: pretty;
   padding: var(--spacing-u0-5) var(--spacing-u16) var(--spacing-u4) 0;
@@ -3445,6 +3446,9 @@ button.row:focus-visible {
   font-size: var(--typography-paper-size-sm);
   line-height: var(--spacing-u5);
   color: var(--colors-ink-3);
+}
+.switch-more + .switch-more {
+  padding-top: var(--spacing-u4);
 }
 @container sec (width < 28.8125rem) {
   .me-card {
