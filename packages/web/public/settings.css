@@ -3664,6 +3664,14 @@ button.row:focus-visible {
 .if.is-soon .if-for {
   color: var(--colors-ink-3);
 }
+/* 右边只放「即将提供」这个小标签，不套按钮的框：套了框里外两层，字还偏到右边 */
+.if.is-soon .if-edit {
+  padding: 0;
+  box-shadow: none;
+}
+.if.is-soon .if-edit .pill {
+  margin-left: 0;
+}
 .noscript {
   padding: var(--spacing-u6) 0;
   color: var(--colors-ink-3);
