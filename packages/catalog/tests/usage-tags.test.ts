@@ -68,7 +68,7 @@ const tagsOf = (catalog: Catalog, id: number) =>
 const tableNames = (catalog: Catalog) =>
   catalog.listUsageTags().map((tag) => tag.name);
 
-test("默认标签表是浪哥定的 54 个通用词，各带一句说明；对照表只会换成表里的标签或丢掉", () => {
+test("默认标签表是定稿的 54 个通用词，各带一句说明；对照表只会换成表里的标签或丢掉", () => {
   assert.equal(defaultUsageTags.length, 54);
   const names = new Set(defaultUsageTags.map((tag) => tag.name));
   assert.equal(names.size, 54, "没有重名");
