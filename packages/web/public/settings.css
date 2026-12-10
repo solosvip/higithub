@@ -3376,6 +3376,24 @@ button.row:focus-visible {
   flex: none;
   border-radius: 50%;
 }
+/* 没有头像图时，名片和头像菜单里的字母头像也是一个圆 */
+.me-card .me-letter,
+.acct-head .me-letter {
+  flex: none;
+  border-radius: 50%;
+  background: var(--colors-fill-2);
+  box-shadow: var(--shadows-paper-ring);
+}
+.me-card .me-letter {
+  width: var(--spacing-u14);
+  height: var(--spacing-u14);
+  font-size: var(--typography-paper-size-xl);
+}
+.acct-head .me-letter {
+  width: var(--spacing-u10);
+  height: var(--spacing-u10);
+  font-size: var(--typography-paper-size-lg);
+}
 .me-text {
   flex: 1;
   min-width: 0;
