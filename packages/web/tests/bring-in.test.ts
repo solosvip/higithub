@@ -229,8 +229,16 @@ const look = async (force = true) =>
 const bring = async (rids: number[]) =>
   post("/stars/bring", { ids: rids.join(",") });
 
-const state = async (known: number[] = []) =>
-  (await post("/imports/state", { known: known.join(",") })).body.state;
+/** 像页面那样记着：占位换成正式的那些，下次问进度时报上去 */
+const onPage = new Set<number>();
+const state = async (known: number[] = [...onPage]) => {
+  const next = (await post("/imports/state", { known: known.join(",") })).body
+    .state;
+  for (const entry of next.entries) {
+    if (entry.onWall && entry.item) onPage.add(entry.rid);
+  }
+  return next;
+};
 
 async function until(predicate: (value: Json) => boolean): Promise<Json> {
   for (let attempt = 0; attempt < 300; attempt += 1) {
@@ -326,7 +334,7 @@ test("第一次同步：做到一半，带回来的已经能在墙上搜到", as
   assert.equal((await home()).items.length, 2);
 
   // 横幅上点「知道了」：收起横幅，没整理成的照旧摆在墙上能再试
-  await post("/imports/shelve", { keep: "failed" });
+  await post("/imports/shelve", { scope: "banner" });
   const dismissed = await state();
   assert.equal(dismissed.firstRun, null, "收起横幅以后不再出现");
   assert.deepEqual(
@@ -342,7 +350,6 @@ test("第一次同步：做到一半，带回来的已经能在墙上搜到", as
   assert.equal(retried.firstRun, null, "补上一个不会把横幅又叫出来");
   assert.equal(aiCalls, 3, "说几次就是几次");
   assert.equal((await home()).items.length, 3);
-  await post("/imports/shelve");
 });
 
 test("之后多了星标：数字对得上，点头才整理，失败的写原因、能单个重试", async () => {
@@ -519,6 +526,119 @@ test("贴没收藏过的链接：确认以前不入库", async () => {
   });
   assert.equal(preview.status, 200);
   assert.equal((await home()).items.length, before);
+});
+
+const brief = (entries: Json[]) =>
+  entries.map((entry) => [entry.rid, entry.status, Boolean(entry.onWall)]);
+
+test("收进墙里：没整理成的回到按时间该在的位置，原因和再试都还在", async () => {
+  stars = [star(201, "broken-tool"), star(200, "fine-tool"), ...stars];
+  unreadable.add("broken-tool");
+  await look();
+  await bring([201, 200]);
+  await until((value) => !value.working && value.entries.length === 2);
+  await post("/imports/shelve");
+
+  const after = await state();
+  assert.deepEqual(brief(after.entries), [[201, "failed", true]]);
+  assert.equal(after.entries[0].pending.error, "GitHub 暂时读不到这个仓库");
+  assert.equal(after.entries[0].pending.retriesLeft, 3);
+  assert.deepEqual(
+    brief((await home()).sync.entries),
+    [[201, "failed", true]],
+    "刷新以后还在"
+  );
+  assert.deepEqual((await look(false)).news.items, [], "在墙上的不算新星标");
+
+  // 后面另一批「收进墙里」也带不走它
+  stars = [star(202, "next-tool"), ...stars];
+  await look();
+  await bring([202]);
+  await until((value) => !value.working);
+  await post("/imports/shelve");
+  assert.deepEqual(brief((await state()).entries), [[201, "failed", true]]);
+
+  unreadable.delete("broken-tool");
+  const calls = aiCalls;
+  await post(`/imports/items/${after.entries[0].itemId}/retry`);
+  const fixed = await until(
+    (value) => !value.working && value.entries[0]?.status === "succeeded"
+  );
+  assert.equal(aiCalls, calls + 1);
+  assert.equal(fixed.entries[0].item.one, "整理好的 broken-tool");
+  assert.equal(fixed.entries[0].onWall, true, "补上的也不跳回墙顶");
+  assert.deepEqual((await state([201])).entries, [], "页面拿到了就不用再给");
+});
+
+test("停下的一批收进墙里：没轮到的留在墙上，还能接着整理", async () => {
+  stars = [star(204, "busy-tool"), star(203, "queued-tool"), ...stars];
+  const release = hold("busy-tool");
+  await look();
+  await bring([204, 203]);
+  await until((value) =>
+    value.entries.some((entry: Json) => entry.status === "processing")
+  );
+  await post("/imports/stop");
+  release();
+  await until((value) => !value.working);
+  await post("/imports/shelve");
+
+  const kept = await state();
+  assert.deepEqual(brief(kept.entries), [[203, "waiting", true]]);
+  assert.equal(kept.entries[0].pending.paused, true);
+  await post("/imports/continue");
+  const done = await until(
+    (value) => !value.working && value.entries[0]?.status === "succeeded"
+  );
+  assert.equal(done.entries[0].item.name, "queued-tool");
+});
+
+test("没整理成的取消了星标，下次看星标时从墙上拿掉", async () => {
+  stars = [star(205, "gone-tool"), ...stars];
+  unreadable.add("gone-tool");
+  await look();
+  await bring([205]);
+  await until((value) => !value.working);
+  await post("/imports/shelve");
+  assert.ok((await state()).entries.some((entry: Json) => entry.rid === 205));
+
+  stars = stars.filter((entry) => entry.name !== "gone-tool");
+  await look();
+  assert.ok(!(await state()).entries.some((entry: Json) => entry.rid === 205));
+  unreadable.delete("gone-tool");
+});
+
+test("没轮到就取消了星标的：占位撤掉，接着整理也不再替它花钱", async () => {
+  stars = [
+    star(208, "kept-busy"),
+    star(207, "kept-queued"),
+    star(206, "dropped-queued"),
+    ...stars,
+  ];
+  const release = hold("kept-busy");
+  await look();
+  await bring([208, 207, 206]);
+  await until((value) =>
+    value.entries.some((entry: Json) => entry.status === "processing")
+  );
+  await post("/imports/stop");
+  release();
+  await until((value) => !value.working);
+  await post("/imports/shelve");
+
+  stars = stars.filter((entry) => entry.name !== "dropped-queued");
+  await look();
+  assert.ok(!(await state()).entries.some((entry: Json) => entry.rid === 206));
+  const calls = aiCalls;
+  await post("/imports/continue");
+  await until(
+    (value) =>
+      !value.working &&
+      value.entries.some(
+        (entry: Json) => entry.rid === 207 && entry.status === "succeeded"
+      )
+  );
+  assert.equal(aiCalls, calls + 1, "只整理还有星的那一个");
 });
 
 test("从「已归档」里恢复过的，下次看星标不再归档；重新点星又取消才归档", async () => {

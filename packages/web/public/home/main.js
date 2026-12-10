@@ -428,7 +428,7 @@ function applyState(next) {
   const waiting = new Set();
   let changed = false;
   for (const entry of next.entries) {
-    if (!entry.firstRun) fresh.add(entry.rid);
+    if (!entry.firstRun && !entry.onWall) fresh.add(entry.rid);
     const have = byRid.get(entry.rid);
     if (entry.pending) {
       waiting.add(entry.rid);

@@ -92,6 +92,7 @@ import {
 } from "./home-page.ts";
 import {
   createStarCheck,
+  firstRunBatches,
   newStars,
   readStars,
   syncState,
@@ -364,7 +365,12 @@ export function createWebServer(options: WebServerOptions): Server {
   };
   const starCheck = createStarCheck(
     options.repositories,
-    options.starCheckTtlMs
+    options.starCheckTtlMs,
+    (userId, starred) =>
+      importQueue.dropUnstarred(
+        userId,
+        starred.repositories.map((repository) => repository.id)
+      )
   );
   const coverTests = createCoverTestRunner(
     options.imageGeneratorFor ??
@@ -1146,7 +1152,16 @@ async function handleRequest(
           runImportWorker();
         }
       } else if (pathname === "/imports/shelve") {
-        importQueue.shelve(userId, form.get("keep") === "failed");
+        // 「知道了」收的是第一次同步那几批，「收进墙里」收的是其余几批
+        const open = importQueue.listOpen(userId);
+        const first = firstRunBatches(open, catalog());
+        const banner = form.get("scope") === "banner";
+        importQueue.shelve(
+          userId,
+          open
+            .filter((task) => first.has(task.id) === banner)
+            .map((task) => task.id)
+        );
       } else if (pathname === "/imports/continue") {
         if (!aiReady())
           throw new Error("请先到设置的「接口」里填好基础分析接口");

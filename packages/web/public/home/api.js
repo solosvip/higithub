@@ -75,11 +75,12 @@ export const api = {
   /** 正在带回、刚带回的项目现在是什么样子 */
   importState: (known) =>
     send("/imports/state", { body: form([["known", known.join(",")]]) }),
-  shelveImports: (known, keepFailed = false) =>
+  /** scope 是 "banner"（第一次同步的横幅）或 "group"（刚带回来的那一组） */
+  shelveImports: (known, scope) =>
     send("/imports/shelve", {
       body: form([
         ["known", known.join(",")],
-        ["keep", keepFailed ? "failed" : ""],
+        ["scope", scope],
       ]),
     }),
   continueImports: (known) =>

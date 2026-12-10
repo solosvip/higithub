@@ -56,8 +56,13 @@ export function createSync({
   // 第一次同步的横幅还挂着时，它带回来的哪些没整理成、哪些停下了由它说，提示不重复
   const apart = () =>
     state.entries.filter((entry) => !state.firstRun || !entry.firstRun);
+  // 收进墙里又试满了次数的，提示不再一直挂着；卡片上照样写着原因
   const failedEntries = () =>
-    apart().filter((entry) => entry.status === "failed");
+    apart().filter(
+      (entry) =>
+        entry.status === "failed" &&
+        !(entry.onWall && !entry.pending.retriesLeft)
+    );
   const pausedCount = () =>
     apart().filter((entry) => entry.pending?.paused).length;
 
@@ -343,22 +348,16 @@ export function createSync({
       await refresh();
     });
   }
+  /** 「收进墙里」：只收起墙顶那一组，没整理成的照样留在墙上 */
   function shelve() {
-    const failed = state.entries.filter(
-      (entry) => entry.status === "failed"
-    ).length;
-    return run(async () => {
-      apply(await api.shelveImports([...known]));
-      if (failed)
-        toast(`没整理成的 ${failed} 个先放着，下次打开这里还会提醒你`, {
-          hold: 6000,
-        });
-    });
+    return run(async () => apply(await api.shelveImports([...known], "group")));
   }
 
-  /** 收起第一次同步的横幅；没整理成的留在墙上 */
+  /** 收起第一次同步的横幅 */
   function dismiss() {
-    return run(async () => apply(await api.shelveImports([...known], true)));
+    return run(async () =>
+      apply(await api.shelveImports([...known], "banner"))
+    );
   }
 
   return {

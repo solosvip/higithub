@@ -252,8 +252,8 @@ test("升级前跑完的导入直接算收进墙里，没跑完的照常摆着",
   }
   raw.close();
   queue = openImportQueue(databasePath);
-  assert.equal(queue.getTask(done.id, user1)?.items[0]?.shelved, true);
-  assert.equal(queue.getTask(open.id, user1)?.items[0]?.shelved, false);
+  assert.equal(queue.getTask(done.id, user1)?.items[0]?.shelf, "history");
+  assert.equal(queue.getTask(open.id, user1)?.items[0]?.shelf, "fresh");
   assert.deepEqual(
     queue.listOpen("user-1").map((task) => task.id),
     [open.id]

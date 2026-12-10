@@ -36,11 +36,19 @@ export interface ImportItem {
   failureStage: ImportFailureStage | null;
   errorMessage: string | null;
   retryCount: number;
-  /** 首页上点过「收进墙里」：不再单独摆在墙顶上 */
-  shelved: boolean;
+  /**
+   * 首页上摆在哪儿。fresh：还在「刚带回来的」或第一次同步里；wall：收进墙里时还没
+   * 整理成，仍按点星时间摆着（后来整理好了也记在这一档）；history：首页不用再管它
+   */
+  shelf: ImportShelf;
   /** 停下的那批里点了「再试一次」：只有这一个接着跑 */
   solo: boolean;
 }
+
+export type ImportShelf = "fresh" | "wall" | "history";
+
+// 库里 shelved 那一列的取值
+const shelves: ImportShelf[] = ["fresh", "wall", "history"];
 
 export interface ImportTask {
   id: string;
@@ -73,14 +81,16 @@ export interface ImportQueue {
   /** 不是这个人的任务就当不存在。 */
   getTask(id: string, viewer: ImportViewer): ImportTask | null;
   getLatestTask(userId: string): ImportTask | null;
-  /** 首页还要单独摆出来的任务：里面有没「收进墙里」的条目，早的在前。 */
+  /** 首页还要跟着的任务（里面有 history 以外的条目），早的在前。 */
   listOpen(userId: string): ImportTask[];
   /**
-   * 「收进墙里」：整理好的和没整理成的都收起来，正在跑的任务里还没轮到的留着；
-   * 停下的任务整个收起来。keepFailed 时没整理成的不动（只收横幅用）。
+   * 「收进墙里」：把这几批里还摆在墙顶上的收起来。正在跑的任务里还没轮到的留着，
+   * 停下的任务整个收起来。只是换个位置摆，没整理成的不会因此不见。
    */
-  shelve(userId: string, keepFailed?: boolean): void;
-  /** 把这个人停下的、还有没收起来条目的任务都接着跑。 */
+  shelve(userId: string, taskIds: string[]): void;
+  /** 取消了星标的，墙上那个没整理成的占位撤掉（和已收藏的自动归档对应）。 */
+  dropUnstarred(userId: string, starredRepositoryIds: number[]): void;
+  /** 把这个人停下的、首页上还摆着没轮到条目的任务都接着跑。 */
   resumeOpen(userId: string): void;
   claimNext(): ImportItem | null;
   markSucceeded(itemId: number): void;
@@ -172,7 +182,7 @@ export function openImportQueue(databasePath: string): ImportQueue {
     database.exec(`
       BEGIN IMMEDIATE;
       ALTER TABLE import_items ADD COLUMN shelved INTEGER NOT NULL DEFAULT 0;
-      UPDATE import_items SET shelved = 1
+      UPDATE import_items SET shelved = 2
        WHERE task_id IN (SELECT id FROM import_tasks WHERE status = 'completed');
       COMMIT;
     `);
@@ -331,7 +341,7 @@ export function openImportQueue(databasePath: string): ImportQueue {
               AND EXISTS (
                 SELECT 1 FROM import_items
                  WHERE import_items.task_id = import_tasks.id
-                   AND import_items.shelved = 0
+                   AND import_items.shelved < 2
               )
             ORDER BY created_at, id`
         )
@@ -342,18 +352,38 @@ export function openImportQueue(databasePath: string): ImportQueue {
       }>;
       return rows.map((row) => taskFromRow(database, row));
     },
-    shelve(userId, keepFailed = false) {
+    shelve(userId, taskIds) {
       database
         .prepare(
-          `UPDATE import_items SET shelved = 1
-            WHERE task_id IN (SELECT id FROM import_tasks WHERE user_id = ?)
+          // 整理好的就此了结（它已经是收藏了）；没整理成、没轮到的跟着留在墙上
+          `UPDATE import_items
+              SET shelved = CASE status WHEN 'succeeded' THEN 2 ELSE 1 END
+            WHERE shelved = 0
+              AND task_id IN (
+                SELECT id FROM import_tasks
+                 WHERE user_id = ? AND id IN (SELECT value FROM json_each(?))
+              )
               AND (
                 status IN ('succeeded', 'failed')
                 OR task_id IN (SELECT id FROM import_tasks WHERE status <> 'running')
-              )
-              AND NOT (status = 'failed' AND ?)`
+              )`
         )
-        .run(userId, keepFailed ? 1 : 0);
+        .run(userId, JSON.stringify(taskIds));
+    },
+    dropUnstarred(userId, starredRepositoryIds) {
+      database
+        .prepare(
+          // 还在排队的一并记成没整理成：不然「接着整理」会照样替它花一次钱
+          `UPDATE import_items
+              SET shelved = 2,
+                  failure_stage = CASE status WHEN 'waiting' THEN 'github' ELSE failure_stage END,
+                  error_message = CASE status WHEN 'waiting' THEN '已经在 GitHub 上取消了星标' ELSE error_message END,
+                  status = 'failed'
+            WHERE shelved = 1 AND status IN ('waiting', 'failed')
+              AND task_id IN (SELECT id FROM import_tasks WHERE user_id = ?)
+              AND repository_id NOT IN (SELECT value FROM json_each(?))`
+        )
+        .run(userId, JSON.stringify(starredRepositoryIds));
     },
     resumeOpen(userId) {
       database
@@ -364,7 +394,7 @@ export function openImportQueue(databasePath: string): ImportQueue {
                 SELECT 1 FROM import_items
                  WHERE import_items.task_id = import_tasks.id
                    AND import_items.status = 'waiting'
-                   AND import_items.shelved = 0
+                   AND import_items.shelved < 2
               )`
         )
         .run(new Date().toISOString(), userId);
@@ -661,7 +691,7 @@ function itemFromRow(row: unknown): ImportItem {
     failureStage: item.failure_stage,
     errorMessage: item.error_message,
     retryCount: item.retry_count,
-    shelved: item.shelved === 1,
+    shelf: shelves[item.shelved] ?? "history",
     solo: item.solo === 1,
   };
 }

@@ -50,7 +50,9 @@ export interface StarCheck {
 
 export function createStarCheck(
   repositories: RepositoryReader,
-  ttlMs = defaultStarCheckTtlMs
+  ttlMs = defaultStarCheckTtlMs,
+  /** 真的读了一遍 GitHub 以后（用缓存的那次不算） */
+  onRead: (userId: string, starred: StarredRepositories) => void = () => {}
 ): StarCheck {
   const seen = new Map<string, StarLook>();
   const reading = new Map<string, Promise<StarLook>>();
@@ -65,6 +67,7 @@ export function createStarCheck(
       if (!work) {
         work = readStars(repositories, catalog, accessToken)
           .then((result) => {
+            onRead(userId, result.starred);
             const look = { ...result, at: Date.now() };
             seen.set(userId, look);
             return look;
@@ -84,7 +87,7 @@ function allCollections(catalog: Catalog): Collection[] {
   ];
 }
 
-/** 还没带回来的星标：收藏里没有（归档的也算有），也不在正摆着的那几批里 */
+/** 还没带回来的星标：收藏里没有（归档的也算有），首页上也没有它的位置 */
 export function newStars(
   starred: StarredRepository[],
   catalog: Catalog,
@@ -95,7 +98,12 @@ export function newStars(
   );
   for (const task of open) {
     for (const item of task.items) {
-      if (!item.shelved) have.add(item.repository.id);
+      // 墙顶上摆着的、墙上占着位置的都算「有」。整理好的看收藏就够了
+      if (
+        item.shelf === "fresh" ||
+        (item.shelf === "wall" && item.status !== "succeeded")
+      )
+        have.add(item.repository.id);
     }
   }
   return starred.filter((repository) => !have.has(repository.id));
@@ -108,6 +116,8 @@ export interface SyncEntry {
   status: ImportItemStatus;
   /** 第一次同步带回来的：直接落到墙上它该在的位置，不摆进「刚带回来的」 */
   firstRun: boolean;
+  /** 收进墙里了：同样按时间摆，不进「刚带回来的」 */
+  onWall?: true;
   /** 还没整理好、没整理成的带这几项，页面先拿它们摆一块 */
   pending?: {
     owner: string;
@@ -145,6 +155,27 @@ export interface SyncState {
 /** 单条最多重试这么多次，和导入队列的上限一致 */
 const maxRetries = 3;
 
+/** 哪几批算第一次同步：开始之前还从来没有从 Stars 收进过任何东西 */
+export function firstRunBatches(
+  open: ImportTask[],
+  catalog: Catalog
+): Set<string> {
+  let earliest = "";
+  if (open.length) {
+    for (const collection of allCollections(catalog)) {
+      if (collection.source !== "stars") continue;
+      if (!earliest || collection.collectedAt < earliest) {
+        earliest = collection.collectedAt;
+      }
+    }
+  }
+  return new Set(
+    open
+      .filter((task) => !earliest || earliest >= task.createdAt)
+      .map((task) => task.id)
+  );
+}
+
 export function syncState(input: {
   /** importQueue.listOpen 的结果 */
   open: ImportTask[];
@@ -156,16 +187,7 @@ export function syncState(input: {
     coverPending: boolean;
   };
 }): SyncState {
-  // 第一次同步：这一批开始之前，还从来没有从 Stars 收进过任何东西
-  let earliest = "";
-  if (input.open.length) {
-    for (const collection of allCollections(input.catalog)) {
-      if (collection.source !== "stars") continue;
-      if (!earliest || collection.collectedAt < earliest) {
-        earliest = collection.collectedAt;
-      }
-    }
-  }
+  const firstBatches = firstRunBatches(input.open, input.catalog);
   const working = { done: 0, total: 0 };
   const firstRun = {
     done: 0,
@@ -177,11 +199,13 @@ export function syncState(input: {
   };
   // 横幅只替第一遍带回说话：收起过以后，单个补上的那几个不再把它叫出来
   let announce = false;
-  const entries: SyncEntry[] = [];
+  // 同一个仓库在两批里都有时，后一批说了算
+  const entries = new Map<number, SyncEntry>();
   for (const task of input.open) {
     const running = task.status === "running";
-    const isFirst = !earliest || earliest >= task.createdAt;
-    if (isFirst) {
+    const isFirst = firstBatches.has(task.id);
+    // 整批都收进墙里的不再计进横幅
+    if (isFirst && task.items.some((item) => item.shelf === "fresh")) {
       const { total, succeeded, failed } = task.progress;
       firstRun.total += total;
       firstRun.done += succeeded + failed;
@@ -193,15 +217,23 @@ export function syncState(input: {
       }
     }
     for (const item of task.items) {
-      if (item.shelved) continue;
+      if (item.shelf === "history") continue;
+      const onWall = item.shelf === "wall";
+      // 收进墙里以后才整理好的：把正式那一条交给页面换掉占位，页面有了就不用再说
+      if (
+        onWall &&
+        item.status === "succeeded" &&
+        input.known.has(item.repository.id)
+      )
+        continue;
       const settled = item.status === "succeeded" || item.status === "failed";
       // 停下的那批里，手上那条和单个再试的也算「正在整理」，页面才会接着问进度
       const inHand = !running && (item.status === "processing" || item.solo);
-      if (running || inHand) {
+      if ((running || inHand) && !(onWall && settled)) {
         working.total += 1;
         if (settled) working.done += 1;
       }
-      if (isFirst) {
+      if (isFirst && !onWall) {
         if (inHand) firstRun.busy += 1;
         if (!item.retryCount && item.status !== "failed") announce = true;
       }
@@ -210,6 +242,7 @@ export function syncState(input: {
         rid: item.repository.id,
         status: item.status,
         firstRun: isFirst,
+        ...(onWall ? { onWall: true as const } : {}),
       };
       if (item.status === "succeeded") {
         // 第一次同步几百条：页面已经有的不用每次再说一遍
@@ -225,7 +258,14 @@ export function syncState(input: {
       } else {
         // 第一次同步只摆整理好的和没整理成的，排着队的只算进进度里；
         // 点过「再试一次」的留在原地，不能一点就从墙上消失
-        if (isFirst && item.status !== "failed" && !item.retryCount) continue;
+        if (isFirst && !onWall && item.status !== "failed" && !item.retryCount)
+          continue;
+        // 别的路子已经收进来了（比如贴过链接），不再留占位
+        if (
+          (onWall || item.status === "failed") &&
+          input.catalog.findByRepositoryId(item.repository.id)
+        )
+          continue;
         const [owner = "", name = ""] = item.repository.fullName.split("/");
         entry.pending = {
           owner,
@@ -238,12 +278,12 @@ export function syncState(input: {
           retriesLeft: Math.max(0, maxRetries - item.retryCount),
         };
       }
-      entries.push(entry);
+      entries.set(entry.rid, entry);
     }
   }
   return {
     working: working.total > working.done ? working : null,
     firstRun: firstRun.total && announce ? firstRun : null,
-    entries,
+    entries: [...entries.values()],
   };
 }

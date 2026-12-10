@@ -208,7 +208,7 @@ export function createInspector(
     const starred = `<time datetime="${escapeHtml(item.at)}">${dateLabel(item.date)}</time> 点的星<i>·</i>${ago(item.date, db.today)}`;
     const retry = item.retriesLeft
       ? `<button class="btn" type="button" data-act="retry">${icon("sync")}<span>再试一次</span><small>调用 AI 接口 1 次</small></button>`
-      : `<p>已经试过 3 次，先放着。收进墙里以后，下次打开首页它还会算作新星标。</p>`;
+      : `<p>已经试过 3 次，先放着。它会一直留在墙上。</p>`;
     const box = {
       waiting: `<p>排着队，轮到它就开始整理。</p>`,
       processing: `<p class="insp-wait"><i class="spinner" aria-hidden="true"></i>正在让 AI 整理，好了会自动换上。</p>`,
