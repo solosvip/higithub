@@ -216,12 +216,14 @@ export default {
       if (!item.filled && !value("apiKey"))
         errors.apiKey = "第一次填，密钥要填。";
       if (kind.id === "image" && value("extra")) {
+        // 和服务器同一套说法；浏览器自带的解析报错是英文，不给人看
         try {
           const parsed = JSON.parse(value("extra"));
           if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
-            throw new Error("要写成 {…} 这样的一组");
-        } catch (error) {
-          errors.extra = `不是能用的 JSON：${error.message}`;
+            errors.extra = "额外参数必须是一个 JSON 对象（用大括号括起来）";
+        } catch {
+          errors.extra =
+            '额外参数要写成 JSON，例如 {"resolution":"1k","quality":"high"}';
         }
       }
       form.querySelectorAll("[data-err]").forEach((el) => {
