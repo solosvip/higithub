@@ -1,0 +1,515 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { after, before, test } from "node:test";
+
+import {
+  chipState,
+  createSearcher,
+  freshNote,
+  parseLink,
+  pendingItem,
+  prepareLibrary,
+} from "../finder.ts";
+import { createWebServer } from "../index.ts";
+
+// 「带进来」：贴链接、打开首页看一眼新星标、点头才整理、第一次同步边带回边能找。
+// 单开一个空站点：第一次同步只有在一个星标都没带回过的账号上才会发生。
+
+interface FakeStar {
+  id: number;
+  name: string;
+  description: string;
+}
+
+const star = (id: number, name: string, description = `${name} 的说明`) => ({
+  id,
+  name,
+  description,
+});
+const full = (name: string) => `example/${name}`;
+const idsByName = new Map<string, number>();
+
+let stars: FakeStar[] = [
+  star(103, "newest-tool", "把网页存成 Markdown 的命令行"),
+  star(102, "middle-tool"),
+  star(101, "oldest-tool"),
+];
+let listCalls = 0;
+let aiCalls = 0;
+const unreadable = new Set<string>();
+// 整理器按项目名卡住，好停在「做到一半」那一刻
+const gates = new Map<string, Promise<void>>();
+function hold(name: string): () => void {
+  let release = (): void => {};
+  gates.set(
+    name,
+    new Promise<void>((resolve) => {
+      release = () => {
+        gates.delete(name);
+        resolve();
+      };
+    })
+  );
+  return () => release();
+}
+
+const directory = await mkdtemp(path.join(tmpdir(), "hotgithub-bring-"));
+const server = createWebServer({
+  databasePath: path.join(directory, "hotgithub.sqlite"),
+  backupDirectory: path.join(directory, "backups"),
+  aiModelName: "test-model",
+  authentication: {
+    allowedLogin: "",
+    sessionSecret: "test-secret-that-is-long-enough-for-authentication",
+    githubOAuth: {
+      authorizationUrl(input) {
+        const url = new URL("https://github.com/login/oauth/authorize");
+        url.searchParams.set("state", input.state);
+        return url;
+      },
+      async exchangeCode() {
+        return { accessToken: "token" };
+      },
+      async getUser() {
+        return {
+          id: 42,
+          login: "owner",
+          name: "示例用户",
+          avatarUrl: "https://avatars.githubusercontent.com/u/42?v=4",
+        };
+      },
+    },
+  },
+  repositories: {
+    async listStarred() {
+      listCalls += 1;
+      return {
+        repositories: stars.map((entry, index) => ({
+          id: entry.id,
+          fullName: full(entry.name),
+          canonicalUrl: `https://github.com/${full(entry.name)}`,
+          starredAt: new Date(Date.UTC(2026, 5, 20 - index)).toISOString(),
+          about: {
+            description: entry.description,
+            language: "Go",
+            license: "MIT",
+            stars: 1200,
+            avatarUrl: "https://avatars.githubusercontent.com/u/1?v=4",
+          },
+        })),
+        unavailableCount: 0,
+      };
+    },
+    async read(url) {
+      const name = url.split("/").at(-1) ?? "";
+      if (unreadable.has(name)) throw new Error("GitHub 暂时读不到这个仓库");
+      const id =
+        stars.find((entry) => entry.name === name)?.id ??
+        idsByName.get(name) ??
+        900;
+      return {
+        id,
+        owner: "example",
+        name,
+        fullName: full(name),
+        canonicalUrl: `https://github.com/${full(name)}`,
+        description: `${name} repository`,
+        topics: [],
+        primaryLanguage: "Go",
+        license: { name: "MIT License", spdxId: "MIT" },
+        stars: 1200,
+        archived: false,
+        updatedAt: "2026-06-01T00:00:00Z",
+        readme: `# ${name}`,
+      };
+    },
+    async readProjectCover() {
+      return null;
+    },
+    async readReadmeImage() {
+      return null;
+    },
+    async readRepositoryImage() {
+      return null;
+    },
+    async readRenderedReadme() {
+      return null;
+    },
+    async isStarred() {
+      return true;
+    },
+  },
+  organizer: {
+    async organize({ repository }) {
+      await gates.get(repository.name);
+      aiCalls += 1;
+      return {
+        oneLine: `整理好的 ${repository.name}`,
+        detailedSummary: "一段摘要。",
+        capabilities: ["一件事"],
+        scenarios: ["一个场景"],
+        categoryId: "ai-tools",
+        usageTags: ["自动化"],
+        techTags: ["Go"],
+        newCategorySuggestion: null,
+      };
+    },
+  },
+});
+
+before(async () => {
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+});
+
+after(async () => {
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+  await rm(directory, { force: true, recursive: true });
+});
+
+function serverUrl(pathname: string): URL {
+  const address = server.address();
+  assert(address && typeof address !== "string");
+  return new URL(pathname, `http://127.0.0.1:${address.port}`);
+}
+
+let session = "";
+async function cookie(): Promise<string> {
+  if (session) return session;
+  const begin = await fetch(serverUrl("/login/github"), { redirect: "manual" });
+  const state = new URL(begin.headers.get("location") ?? "").searchParams.get(
+    "state"
+  );
+  const done = await fetch(
+    serverUrl(`/auth/github/callback?code=ok&state=${state}`),
+    { redirect: "manual" }
+  );
+  session = (done.headers.get("set-cookie") ?? "").split(";", 1)[0] ?? "";
+  return session;
+}
+
+// 首页嵌的数据和接口回的 JSON，形状由服务器定，测试里按需取字段
+type Json = any;
+
+async function post(
+  pathname: string,
+  fields: Record<string, string> = {}
+): Promise<{ status: number; body: Json }> {
+  const response = await fetch(serverUrl(pathname), {
+    method: "POST",
+    headers: {
+      cookie: await cookie(),
+      "x-hotgithub-json": "1",
+      "content-type": "application/x-www-form-urlencoded",
+    },
+    body: new URLSearchParams(fields),
+  });
+  return { status: response.status, body: await response.json() };
+}
+
+async function home(): Promise<Json> {
+  const response = await fetch(serverUrl("/"), {
+    headers: { cookie: await cookie() },
+  });
+  const html = await response.text();
+  const json =
+    /<script type="application\/json" id="library-data">([\s\S]*?)<\/script>/u.exec(
+      html
+    )?.[1];
+  assert.ok(json, "首页带着收藏数据");
+  return JSON.parse(json);
+}
+
+const look = async (force = true) =>
+  (await post("/stars/check", force ? { force: "1" } : {})).body;
+
+const bring = async (rids: number[]) =>
+  post("/stars/bring", { ids: rids.join(",") });
+
+const state = async (known: number[] = []) =>
+  (await post("/imports/state", { known: known.join(",") })).body.state;
+
+async function until(predicate: (value: Json) => boolean): Promise<Json> {
+  for (let attempt = 0; attempt < 300; attempt += 1) {
+    const value = await state();
+    if (predicate(value)) return value;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  assert.fail("等待整理超时");
+}
+
+/** 像页面那样在墙上搜一个词 */
+function search(data: Json, query: string): string[] {
+  const library = prepareLibrary(data, new Date(2026, 6, 1));
+  return [...(createSearcher(library.items)(query) ?? [])].map(
+    ([id]) => library.items.find((item: Json) => item.id === id)?.name
+  );
+}
+
+const names = (items: Json[]) => items.map((item) => item.name).sort();
+
+test("首页用到的脚本一个不少地取得到", async () => {
+  const html = await (
+    await fetch(serverUrl("/"), { headers: { cookie: await cookie() } })
+  ).text();
+  const entry = /src="(\/assets\/[^"]+\/home\/main\.js)"/u.exec(html)?.[1];
+  assert.ok(entry);
+  const queue = [serverUrl(entry).href];
+  const seen = new Set(queue);
+  for (const url of queue) {
+    const response = await fetch(url);
+    assert.equal(response.status, 200, url);
+    const source = await response.text();
+    for (const [, specifier = ""] of source.matchAll(
+      /from\s+"(\.{1,2}\/[^"]+)"/gu
+    )) {
+      const next = new URL(specifier, url).href;
+      if (!seen.has(next)) {
+        seen.add(next);
+        queue.push(next);
+      }
+    }
+  }
+  assert.ok(seen.size > 10, "顺着引用找到了页面的各个模块");
+});
+
+test("第一次进来：只看一眼星标，不调用 AI，也不收任何东西", async () => {
+  const empty = await home();
+  assert.equal(empty.items.length, 0);
+  assert.deepEqual(empty.sync, { working: null, firstRun: null, entries: [] });
+  assert.equal(empty.aiReady, true);
+
+  const seen = await look(false);
+  assert.equal(seen.news.items.length, 3, "和 GitHub 上的一样多");
+  assert.deepEqual(seen.news.items[0].full, full("newest-tool"));
+  assert.equal(aiCalls, 0);
+  assert.equal((await home()).items.length, 0, "没点头就没收进来");
+
+  const calls = listCalls;
+  await look(false);
+  assert.equal(listCalls, calls, "刚看过，再打开不再读 GitHub");
+  await look(true);
+  assert.equal(listCalls, calls + 1, "手动再看一次才重新读");
+  assert.equal(aiCalls, 0);
+});
+
+test("第一次同步：做到一半，带回来的已经能在墙上搜到", async () => {
+  const releaseMiddle = hold("middle-tool");
+  const releaseOldest = hold("oldest-tool");
+  const seen = await look(false);
+  const started = await bring(seen.news.items.map((item: Json) => item.rid));
+  assert.equal(started.status, 200);
+  assert.equal(started.body.state.firstRun.total, 3);
+
+  const half = await until((value) => value.firstRun?.done === 1);
+  assert.equal(half.firstRun.running, true);
+  assert.deepEqual(
+    half.entries.map((entry: Json) => entry.item?.name),
+    ["newest-tool"],
+    "排着队的只算进进度里，不在墙上占位"
+  );
+  const reopened = await home();
+  assert.deepEqual(names(reopened.items), ["newest-tool"]);
+  assert.deepEqual(search(reopened, "newest"), ["newest-tool"]);
+
+  const again = await bring([101]);
+  assert.equal(again.status, 400, "上一批没完不开第二批");
+
+  releaseMiddle();
+  releaseOldest();
+  await until((value) => value.firstRun?.done === 3);
+  assert.equal(aiCalls, 3, "说几次就是几次");
+  assert.equal((await home()).items.length, 3);
+
+  await post("/imports/shelve");
+  assert.equal((await state()).firstRun, null, "收起横幅以后不再出现");
+});
+
+test("之后多了星标：数字对得上，点头才整理，失败的写原因、能单个重试", async () => {
+  stars = [star(105, "flaky-tool"), star(104, "fresh-tool"), ...stars];
+  const before = aiCalls;
+  const seen = await look();
+  assert.deepEqual(
+    seen.news.items.map((item: Json) => item.full),
+    [full("flaky-tool"), full("fresh-tool")]
+  );
+  assert.equal(aiCalls, before, "看新星标不调用 AI");
+
+  unreadable.add("flaky-tool");
+  await bring([105, 104]);
+  const done = await until(
+    (value) => !value.working && value.entries.length === 2
+  );
+  assert.equal(done.firstRun, null, "不是第一次同步了");
+  const failed = done.entries.find((entry: Json) => entry.rid === 105);
+  assert.equal(failed.status, "failed");
+  assert.equal(failed.pending.error, "GitHub 暂时读不到这个仓库");
+  assert.equal(failed.pending.about.description, "flaky-tool 的说明");
+  const succeeded = done.entries.find((entry: Json) => entry.rid === 104);
+  assert.equal(succeeded.item.one, "整理好的 fresh-tool");
+  assert.equal(aiCalls, before + 1, "读不到的那个没有走到 AI");
+
+  const news = await look(false);
+  assert.deepEqual(news.news.items, [], "正摆着的这一批不再算新星标");
+
+  unreadable.delete("flaky-tool");
+  const retried = await post(`/imports/items/${failed.itemId}/retry`);
+  assert.equal(retried.status, 200);
+  const fixed = await until((value) =>
+    value.entries.every((entry: Json) => entry.status === "succeeded")
+  );
+  assert.equal(fixed.entries.length, 2);
+  assert.equal(aiCalls, before + 2);
+
+  await post("/imports/shelve");
+  assert.deepEqual((await state()).entries, [], "收进墙里以后不再单独摆着");
+  assert.equal((await home()).items.length, 5);
+});
+
+test("停下的一批关掉页面再打开还在，能接着整理", async () => {
+  stars = [star(107, "slow-tool"), star(106, "later-tool"), ...stars];
+  const release = hold("slow-tool");
+  await look();
+  await bring([107, 106]);
+  await post("/imports/stop");
+  release();
+
+  const paused = await until(
+    (value) =>
+      value.entries.some((entry: Json) => entry.pending?.paused) &&
+      !value.entries.some((entry: Json) => entry.status === "processing")
+  );
+  assert.equal(paused.working, null);
+  const reopened = await home();
+  assert.equal(reopened.sync.entries.length, 2, "重新打开首页还看得到这一批");
+
+  const continued = await post("/imports/continue");
+  assert.equal(continued.status, 200);
+  await until((value) =>
+    value.entries.every((entry: Json) => entry.status === "succeeded")
+  );
+  assert.equal((await home()).items.length, 7);
+  await post("/imports/shelve");
+});
+
+test("取消了星标的照旧归档，并且列得出来", async () => {
+  stars = stars.filter((entry) => entry.name !== "oldest-tool");
+  const seen = await look();
+  assert.deepEqual(
+    seen.news.archived.map((entry: Json) => entry.full),
+    [full("oldest-tool")]
+  );
+  const data = await home();
+  assert.ok(!names(data.items).includes("oldest-tool"));
+  assert.deepEqual(
+    data.archived.map((entry: Json) => entry.name),
+    ["oldest-tool"],
+    "贴它的网址时页面认得出是归档了的"
+  );
+});
+
+test("贴没收藏过的链接：确认以前不入库", async () => {
+  const before = (await home()).items.length;
+  idsByName.set("pasted-tool", 990);
+  const link = parseLink("github.com/example/pasted-tool");
+  assert.ok(link && "url" in link);
+
+  const preview = await fetch(serverUrl("/repositories/preview"), {
+    method: "POST",
+    headers: {
+      cookie: await cookie(),
+      "content-type": "application/x-www-form-urlencoded",
+    },
+    body: new URLSearchParams({ repositoryUrl: link.url }),
+  });
+  assert.equal(preview.status, 200);
+  assert.equal((await home()).items.length, before);
+});
+
+test("输入框里认网址：仓库认出项目，别的网址说收不进来，普通词照常搜", () => {
+  const repo = {
+    kind: "repo",
+    owner: "Example",
+    name: "Some.Tool",
+    url: "https://github.com/Example/Some.Tool",
+  };
+  for (const text of [
+    "https://github.com/Example/Some.Tool",
+    "http://www.github.com/Example/Some.Tool/",
+    "github.com/Example/Some.Tool",
+    "https://github.com/Example/Some.Tool.git",
+    "git@github.com:Example/Some.Tool.git",
+    "https://github.com/Example/Some.Tool/issues/3?tab=x#top",
+    "看看这个 https://github.com/Example/Some.Tool。",
+    "（https://github.com/Example/Some.Tool）",
+  ]) {
+    assert.deepEqual(parseLink(text), repo, text);
+  }
+  assert.deepEqual(parseLink("https://github.com/Example"), {
+    kind: "other",
+    account: "Example",
+  });
+  for (const text of [
+    "https://gitlab.com/example/tool",
+    "https://github.com/trending",
+    "https://gist.github.com/example/abc",
+  ]) {
+    assert.deepEqual(parseLink(text), { kind: "other", account: "" }, text);
+  }
+  for (const text of ["", "yt-dlp", "node.js 教程", "cli/cli", "https://"]) {
+    assert.equal(parseLink(text), null, text);
+  }
+});
+
+test("右上角一次只说一件事，没整理好的先用 GitHub 的原话占位", () => {
+  const quiet = {
+    working: null,
+    news: [],
+    failed: 0,
+    paused: 0,
+    archived: 0,
+    checkError: "",
+    firstRun: null,
+  };
+  assert.deepEqual(chipState(quiet), { kind: "idle" });
+  assert.deepEqual(chipState({ ...quiet, news: null }), { kind: "hidden" });
+  assert.deepEqual(chipState({ ...quiet, news: [1, 2], failed: 1 }), {
+    kind: "new",
+    count: 2,
+  });
+  assert.deepEqual(
+    chipState({ ...quiet, news: [1], working: { done: 1, total: 3 } }),
+    { kind: "working", done: 1, total: 3 }
+  );
+  assert.deepEqual(chipState({ ...quiet, firstRun: { done: 0 } }), {
+    kind: "hidden",
+  });
+
+  const waiting = pendingItem(
+    {
+      itemId: 7,
+      rid: 55,
+      status: "failed",
+      pending: {
+        owner: "example",
+        name: "x",
+        url: "https://github.com/example/x",
+        at: null,
+        about: null,
+        paused: false,
+        error: "超时",
+        retriesLeft: 3,
+      },
+    },
+    "2026-06-01T00:00:00Z"
+  );
+  assert.equal(waiting.id, -55);
+  assert.equal(waiting.one, "GitHub 上没有写简介");
+  assert.equal(waiting.pendingWord, "没整理成");
+  assert.equal(freshNote([waiting]), "1 个没整理成，点开可以再试");
+  assert.equal(freshNote([waiting], { brief: true }), "1 个没整理成");
+  assert.equal(freshNote([{ id: 1 }]), "都整理好了");
+});

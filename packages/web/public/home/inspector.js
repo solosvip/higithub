@@ -13,7 +13,17 @@ const COVER_POLL_MS = 4000;
 
 export function createInspector(
   root,
-  { db, onClose, onStep, onPick, onSearch, onChanged, onArchived }
+  {
+    db,
+    onClose,
+    onStep,
+    onPick,
+    onSearch,
+    onChanged,
+    onArchived,
+    onRetry,
+    onContinue,
+  }
 ) {
   root.innerHTML = `<header class="insp-top"><div class="insp-nav"><button class="icon-btn" type="button" data-act="prev" aria-label="上一个">${icon("chevronLeft")}</button><button class="icon-btn" type="button" data-act="next" aria-label="下一个">${icon("chevronRight")}</button><span class="insp-pos"></span></div><button class="icon-btn" type="button" data-act="close" aria-label="收起预览">${icon("close")}</button></header><div class="insp-scroll" tabindex="-1"><div class="insp-content"></div></div><footer class="insp-foot"></footer><div class="insp-menu" hidden></div><input class="visually-hidden" type="file" accept="${escapeHtml(db.coverUpload.accept)}" tabindex="-1" aria-hidden="true" data-cover-file>`;
   const pos = root.querySelector(".insp-pos");
@@ -143,6 +153,8 @@ export function createInspector(
   function footHtml(item) {
     const github = `<a class="btn btn--primary btn--lg insp-go" href="${escapeHtml(item.url)}" target="_blank" rel="noopener">${icon("github")}<span>打开 GitHub</span><kbd>⌘↵</kbd></a>`;
     const copy = `<button class="btn btn--lg btn--icon" type="button" data-act="copy" aria-label="复制链接" title="复制链接">${icon("link")}</button>`;
+    // 还没入库的没有简介、封面、分类可改
+    if (item.pending) return `${github}${copy}`;
     return `${github}${copy}<button class="btn btn--lg btn--icon" type="button" data-act="more" aria-label="更多操作" aria-haspopup="menu" aria-expanded="false" title="改简介、换封面、移分类、归档">${icon("more")}</button>`;
   }
 
@@ -191,10 +203,26 @@ export function createInspector(
       ?.setAttribute("aria-expanded", "false");
   }
 
+  // 还没整理好（或没整理成）的：只有 GitHub 上的原话，说清到哪了、能做什么
+  function pendingHtml(item) {
+    const starred = `<time datetime="${escapeHtml(item.at)}">${dateLabel(item.date)}</time> 点的星<i>·</i>${ago(item.date, db.today)}`;
+    const retry = item.retriesLeft
+      ? `<button class="btn" type="button" data-act="retry">${icon("sync")}<span>再试一次</span><small>调用 AI 接口 1 次</small></button>`
+      : `<p>已经试过 3 次，先放着。收进墙里以后，下次打开首页它还会算作新星标。</p>`;
+    const box = {
+      waiting: `<p>排着队，轮到它就开始整理。</p>`,
+      processing: `<p class="insp-wait"><i class="spinner" aria-hidden="true"></i>正在让 AI 整理，好了会自动换上。</p>`,
+      paused: `<p>整理停下了，还没轮到它。</p><button class="btn" type="button" data-act="continue">${icon("sync")}<span>接着整理</span></button>`,
+      failed: `<p class="insp-state-head">${icon("warning")}没整理成</p><p>${escapeHtml(item.error ?? "原因不明")}</p><p class="insp-state-aside">项目已经带回来了，只是还没有中文简介和分类，现在只能按名字和 GitHub 上的原简介搜到它。</p>${retry}`,
+    }[item.pending];
+    return `<p class="insp-meta"><span>还没整理</span><i>·</i>${starred}</p><h2 class="insp-name">${escapeHtml(item.name)}</h2>${ownerLine(item)}<p class="insp-one insp-one--original">${escapeHtml(item.one)}</p><div class="insp-state" role="status">${box}</div>`;
+  }
+
   function render({ keepScroll = false } = {}) {
     const item = current;
     const top = scroll.scrollTop;
-    content.innerHTML = `<div class="insp-hero tone-${escapeHtml(item.category?.color ?? "gray")}"><div class="insp-glow" aria-hidden="true"></div><div class="insp-cover">${coverHtml(item, { lazy: false })}</div></div><div class="insp-body">${editing ? editHtml(item) : bodyHtml(item)}</div>`;
+    if (item.pending) editing = false;
+    content.innerHTML = `<div class="insp-hero tone-${escapeHtml(item.category?.color ?? "gray")}"><div class="insp-glow" aria-hidden="true"></div><div class="insp-cover">${coverHtml(item, { lazy: false })}</div></div><div class="insp-body">${item.pending ? pendingHtml(item) : editing ? editHtml(item) : bodyHtml(item)}</div>`;
     foot.innerHTML = footHtml(item);
     const { index, total } = context;
     pos.textContent =
@@ -408,7 +436,9 @@ export function createInspector(
       return;
     }
     const id = current.id;
-    if (act === "close") onClose();
+    if (act === "retry") onRetry(current);
+    else if (act === "continue") onContinue();
+    else if (act === "close") onClose();
     else if (act === "prev") onStep(-1);
     else if (act === "next") onStep(1);
     else if (act === "cancel-edit") {
@@ -465,8 +495,9 @@ export function createInspector(
       current = item;
       context = ctx;
       root.hidden = false;
-      render({ keepScroll: same });
-      if (!same) loadState(item.id);
+      // 正在改简介和标签时，别处来的更新不重画，免得把打了一半的字冲掉
+      if (!(same && editing)) render({ keepScroll: same });
+      if (!same && !item.pending) loadState(item.id);
       if (wasHidden) {
         // 先摆到场外，下一帧再滑进来
         root.classList.remove("is-open");

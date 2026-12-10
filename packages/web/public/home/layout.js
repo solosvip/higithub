@@ -87,7 +87,7 @@ export function computeLayout({ width, pad, mobile, groups, tiers }) {
   const order = [];
   let y = tiers.top;
 
-  for (const group of groups) {
+  for (const [index, group] of groups.entries()) {
     if (group.heading) {
       headings.push({
         key: group.key,
@@ -147,7 +147,8 @@ export function computeLayout({ width, pad, mobile, groups, tiers }) {
         order.push(item.id);
         y += spec.height + spec.gapY;
       }
-      y += 8;
+      // 下面接着按月排的墙时空够一个组距，月份字才不会贴着上一行
+      y += groups[index + 1]?.monthLabels ? tiers.groupGap - spec.gapY : 8;
       continue;
     }
 

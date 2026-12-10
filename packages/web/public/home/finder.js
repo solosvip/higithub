@@ -11,6 +11,7 @@ const EXAMPLES = [
   "自托管 邮件",
   "公众号排版",
   "能把网页变成 PPT 的",
+  "github.com/作者/项目",
 ];
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 

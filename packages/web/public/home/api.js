@@ -61,6 +61,26 @@ export const api = {
   regenerateCover: (id) => send(`/collections/${id}/cover/regenerate`),
   removeUploadedCover: (id) => send(`/collections/${id}/cover/remove`),
   useOriginalCover: (id) => send(`/collections/${id}/cover/use-original`),
+  /** 看一眼 GitHub 上有没有新星标：只读 GitHub，不调用 AI */
+  checkStars: (force) =>
+    send("/stars/check", { body: form(force ? [["force", "1"]] : []) }),
+  /** 带回并整理：ids 是看到的那几个仓库编号，known 是页面手上已经有的 */
+  bringStars: (ids, known) =>
+    send("/stars/bring", {
+      body: form([
+        ["ids", ids.join(",")],
+        ["known", known.join(",")],
+      ]),
+    }),
+  /** 正在带回、刚带回的项目现在是什么样子 */
+  importState: (known) =>
+    send("/imports/state", { body: form([["known", known.join(",")]]) }),
+  shelveImports: (known) =>
+    send("/imports/shelve", { body: form([["known", known.join(",")]]) }),
+  continueImports: (known) =>
+    send("/imports/continue", { body: form([["known", known.join(",")]]) }),
+  stopImport: () => send("/imports/stop"),
+  retryImport: (itemId) => send(`/imports/items/${itemId}/retry`),
   /** 头像菜单里的开关：收藏对朋友公开、允许新朋友加入（只有管理员能拨） */
   share: (on) =>
     send("/settings/sharing", { body: form([["shared", on ? "1" : "0"]]) }),

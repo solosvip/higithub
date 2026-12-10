@@ -14,6 +14,7 @@ import {
   type CoverTask,
 } from "../../covers/index.ts";
 import { renderCategoryGlyph } from "./category-appearance.ts";
+import type { SyncState } from "./home-sync.ts";
 import { escapeHtml } from "./html.ts";
 
 /**
@@ -136,9 +137,14 @@ export interface HomePageInput {
   user: AuthenticatedUser;
   account: User;
   categories: Category[];
-  /** 本人在用的收藏（已归档的不上墙，只给个数） */
+  /** 本人在用的收藏 */
   collections: Collection[];
-  archivedCount: number;
+  /** 归档了的不上墙；贴链接贴到它们时要认得出来 */
+  archived: Collection[];
+  /** 正在带回、刚带回的项目 */
+  sync: SyncState;
+  /** 基础分析接口填了没有（带回星标要用） */
+  aiReady: boolean;
   /** 头像菜单里的两个开关：允许新朋友加入（只有管理员看得到）、已经加入了几位 */
   registrationOpen: boolean;
   friendCount: number;
@@ -162,7 +168,17 @@ export function homeData(input: HomePageInput) {
     items: input.collections.map((collection) =>
       homeItem(collection, input.covers.get(collection.id))
     ),
-    archivedCount: input.archivedCount,
+    archivedCount: input.archived.length,
+    archived: input.archived.map((collection) => ({
+      id: collection.id,
+      rid: collection.repository.id,
+      owner: collection.repository.owner,
+      name: collection.repository.name,
+      at: collection.starredAt ?? collection.collectedAt,
+      atKind: collection.starredAt ? "star" : "collect",
+    })),
+    sync: input.sync,
+    aiReady: input.aiReady,
     share: input.account.sharesCollections,
     join: input.account.isOwner ? input.registrationOpen : null,
     friends: input.account.isOwner ? input.friendCount : null,
@@ -221,7 +237,7 @@ export function paperDocument(input: {
 export function renderHomePage(input: HomePageInput): string {
   return paperDocument({
     title: "HiGitHub",
-    styles: ["home", "constellation"],
+    styles: ["home", "sync", "constellation"],
     script: "home/main",
     assetVersion: input.assetVersion,
     bodyClass: "is-booting",
@@ -235,6 +251,7 @@ export function renderHomePage(input: HomePageInput): string {
           <a class="tab" href="/friends">朋友</a>
         </nav>
         <div class="top-space"></div>
+        <button class="sync" id="sync" type="button" aria-haspopup="dialog" aria-expanded="false" hidden></button>
         <button class="me" id="me" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="我的账号和设置"></button>
       </header>
 
