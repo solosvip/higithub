@@ -2,6 +2,8 @@ import { mkdirSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync, backup } from "node:sqlite";
 
+import { catalogSchemaVersion } from "../../catalog/index.ts";
+
 export interface BackupResult {
   ok: boolean;
   backupPath: string;
@@ -121,6 +123,8 @@ export function verifyBackup(backupPath: string): {
         "users",
         "categories",
         "collections",
+        "usage_tags",
+        "pending_tags",
         "covers",
         "cover_tasks",
         "cover_prompts",
@@ -141,7 +145,7 @@ export function verifyBackup(backupPath: string): {
               "SELECT value FROM app_metadata WHERE key = 'schema_version'"
             )
             .get() as { value?: string } | undefined;
-          if (schemaVersion?.value !== "7") {
+          if (schemaVersion?.value !== catalogSchemaVersion) {
             problems.push(
               `schema_version 不匹配：${schemaVersion?.value ?? "缺失"}`
             );

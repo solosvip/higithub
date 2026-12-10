@@ -19,4 +19,10 @@ export {
   type SharedCollection,
   type User,
   type UserResolution,
+  type PendingTag,
+  type PendingTagResult,
+  type UsageTag,
+  catalogSchemaVersion,
+  defaultUsageTags,
+  legacyUsageTagMap,
 } from "./lib/catalog.ts";

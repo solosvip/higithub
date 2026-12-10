@@ -161,6 +161,7 @@ const tokenCss = readFileSync(
 export function createWebServer(options: WebServerOptions): Server {
   const store = openCatalog(options.databasePath, {
     ownerLogin: options.authentication.allowedLogin,
+    backupDirectory: options.backupDirectory,
   });
   // 封面表要在第一次备份前建好，备份检查会要它
   const covers = openCovers(options.databasePath);

@@ -1416,7 +1416,7 @@ test("老数据库升级后，分类按编号或名字配上默认颜色图标�
     check
       .prepare("SELECT value FROM app_metadata WHERE key = 'schema_version'")
       .get()?.value,
-    "7"
+    "8"
   );
   check.close();
   after.close();
