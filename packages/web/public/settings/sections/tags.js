@@ -42,11 +42,6 @@ export default {
     let fresh = "";
 
     const find = (name) => state.tags.find((tag) => tag.name === name);
-    const sortTags = () =>
-      state.tags.sort(
-        (a, b) =>
-          b.count - a.count || a.name.localeCompare(b.name, "zh-Hans-CN")
-      );
     const flash = (name) => {
       fresh = name;
       window.setTimeout(() => (fresh = ""), 1600);
@@ -106,7 +101,6 @@ export default {
     }
 
     function render() {
-      sortTags();
       host.innerHTML = `<div class="sec-head"><p class="lead">${escapeHtml(this_lead)}</p></div>
 ${pendingHtml()}
 <div class="tagbar"><h3 class="group-title">标签表<small>${state.tags.length} 个，按用得多少排</small></h3><div class="tagfind-wrap"><label class="tagfind">${icon("search")}<input type="text" value="${escapeHtml(query)}" placeholder="找一个标签，或者打一个新的加进表" aria-label="找一个标签，或者打一个新的加进表" autocomplete="off" spellcheck="false" data-find></label><span data-find-msg>${findMessage()}</span></div></div>
@@ -190,8 +184,11 @@ ${where ? `<p class="ed-hint">想少并一个：在${where}的表里再点它一
       if (picked.length === 1) {
         const tag = find(picked[0]);
         const at = state.tags.indexOf(tag);
+        // 按点的那一刻在表里的位置找邻居：开着的时候表可能被后台进度刷新过
         const step = (delta) => () => {
-          picked = [state.tags[at + delta].name];
+          const next = state.tags[state.tags.indexOf(tag) + delta];
+          if (!next) return;
+          picked = [next.name];
           openEditor();
         };
         return editor.open({

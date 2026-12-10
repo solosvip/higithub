@@ -93,6 +93,7 @@ import {
 import {
   renderSettingsPage,
   settingsData,
+  usageTagsByUse,
   type SettingsData,
 } from "./settings-page.ts";
 import { createStarredTimesBackfill } from "./starred-times.ts";
@@ -706,9 +707,9 @@ async function handleRequest(
       }).length,
       registrationOpen: store.isRegistrationOpen(),
       friendCount: Math.max(0, store.listUsers().length - 1),
-      usageTags: catalog()
-        .listUsageTags()
-        .map((tag) => tag.name),
+      usageTags: usageTagsByUse(catalog().listUsageTags()).map(
+        (tag) => tag.name
+      ),
       covers: covers.current(collections.map((item) => item.id)),
       assetVersion,
       notice,

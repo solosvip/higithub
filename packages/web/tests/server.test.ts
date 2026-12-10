@@ -4799,14 +4799,27 @@ test("标签表：新来的人拿到默认表；加、改名、写说明、合�
     "改名后贴着的收藏一起换"
   );
 
-  assert.equal(
-    (
-      await change("note", [
-        ["name", "AI 编程"],
-        ["note", "让 AI 写代码"],
-      ])
-    ).status,
-    200
+  // 服务器给的顺序就是页面上的顺序（用得多的在前，同样多按名字）：
+  // 页面存完说明不重画整张表，顺序一变，「下一个」就跳到别的标签上
+  const before = await tags();
+  assert.deepEqual(
+    before.map((item) => item.name),
+    [...before]
+      .sort(
+        (a, b) =>
+          b.count - a.count || a.name.localeCompare(b.name, "zh-Hans-CN")
+      )
+      .map((item) => item.name)
+  );
+  const noted = await change("note", [
+    ["name", "AI 编程"],
+    ["note", "让 AI 写代码"],
+  ]);
+  assert.equal(noted.status, 200);
+  assert.deepEqual(
+    noted.body.settings.tags.map((item: { name: string }) => item.name),
+    before.map((item) => item.name),
+    "存说明前后顺序不变"
   );
   assert.equal((await tag("AI 编程"))?.note, "让 AI 写代码");
 

@@ -141,6 +141,16 @@ function coverTestData(test: CoverTestState | null) {
   };
 }
 
+/**
+ * 标签表给人看的顺序：用得多的在前、同样多按名字。设置页和预览栏的候选都用它；
+ * 顺序在服务器这边定好，页面每次拿到的都一样，翻「下一个」不会跳到别的标签上。
+ */
+export function usageTagsByUse(tags: UsageTag[]): UsageTag[] {
+  return [...tags].sort(
+    (a, b) => b.count - a.count || a.name.localeCompare(b.name, "zh-Hans-CN")
+  );
+}
+
 export function settingsData(input: SettingsPageInput) {
   const counts = new Map<string, number>();
   const tagged = new Map<string, Collection[]>();
@@ -181,7 +191,7 @@ export function settingsData(input: SettingsPageInput) {
       count: counts.get(category.id) ?? 0,
     })),
     suggestions: input.suggestions.map(({ id, name }) => ({ id, name })),
-    tags: input.usageTags.map((tag) => ({
+    tags: usageTagsByUse(input.usageTags).map((tag) => ({
       name: tag.name,
       note: tag.note,
       count: tag.count,
