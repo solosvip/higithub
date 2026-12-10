@@ -94,6 +94,10 @@ function syncData(tasks: ImportTask[]) {
         }
       : null,
     failed,
+    // 后台还有活儿在跑：停下时手头那个、单个重试的那条（可能属于更早一次同步）。页面据此接着问进度
+    busy: tasks.some(
+      (task) => task.status === "running" || task.progress.processing > 0
+    ),
     runs: tasks
       .map((task) => ({
         // 带时间和时区交给页面：哪一天按看的人本地时间算，和首页一致

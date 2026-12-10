@@ -209,10 +209,7 @@ store.on((topics) => {
 // ---------- 后台在跑的事（带回星标、测试生成封面）：隔几秒问一次进度，跑完就不问了 ----------
 let watching = 0;
 function busy() {
-  return (
-    state.sync.task?.phase === "running" ||
-    state.interfaces.image.cover?.phase === "running"
-  );
+  return state.sync.busy || state.interfaces.image.cover?.phase === "running";
 }
 function watch() {
   if (watching || !busy()) return;

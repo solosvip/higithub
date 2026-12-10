@@ -20,6 +20,12 @@ textarea {
   color: inherit;
   letter-spacing: inherit;
 }
+/* 只在宽屏成立的话：窄屏上编辑那一栏盖住整页，没法接着在清单上点 */
+@media (width < 56.25rem) {
+  .wide-only {
+    display: none;
+  }
+}
 .sr-only {
   position: absolute;
   width: var(--spacing-u0-25);

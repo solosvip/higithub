@@ -1081,6 +1081,11 @@ test("导入跑到一半可以停下，剩下的排队条目留着随时继续",
     // 第一条卡在整理里，这时候按停止
     const stopped = await settingsPost(sessionCookie, "/imports/stop");
     assert.equal(stopped.status, 200);
+    assert.equal(
+      stopped.body.settings.sync.busy,
+      true,
+      "手头那个还在整理，页面要接着问进度"
+    );
     releaseOrganizer();
     organizerGate = null;
 
@@ -1091,6 +1096,7 @@ test("导入跑到一半可以停下，剩下的排队条目留着随时继续",
         settings.sync.task.progress.processing === 0
     );
     assert.ok(pausedAt.sync.task.progress.waiting > 0, "剩下的排队留着");
+    assert.equal(pausedAt.sync.busy, false, "停稳了就不用再问");
 
     const resumed = await settingsPost(sessionCookie, "/imports/resume");
     assert.equal(resumed.status, 200);

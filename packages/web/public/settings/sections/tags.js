@@ -105,7 +105,7 @@ export default {
 ${pendingHtml()}
 <div class="tagbar"><h3 class="group-title">标签表<small>${state.tags.length} 个，按用得多少排</small></h3><div class="tagfind-wrap"><label class="tagfind">${icon("search")}<input type="text" value="${escapeHtml(query)}" placeholder="找一个标签，或者打一个新的加进表" aria-label="找一个标签，或者打一个新的加进表" autocomplete="off" spellcheck="false" data-find></label><span data-find-msg>${findMessage()}</span></div></div>
 <div class="tagcloud" data-cloud>${state.tags.map(chipHtml).join("")}</div>
-<p class="note">点一个改它；接着再点别的，可以把几个并成一个。数字是它现在贴在几个项目上。技术标签（Python、React 这类）不归这张表管，照旧由 AI 写。</p>`;
+<p class="note">点一个改它<span class="wide-only">；接着再点别的，可以把几个并成一个</span>。数字是它现在贴在几个项目上。技术标签（Python、React 这类）不归这张表管，照旧由 AI 写。</p>`;
       if (
         picked.length &&
         editor.isOpen() &&
