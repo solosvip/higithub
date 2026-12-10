@@ -127,6 +127,37 @@ test("读星标列表时带上每个项目在 GitHub 上的点星时间", async 
   assert.equal(result.unavailableCount, 1);
 });
 
+test("读星标列表时顺带带回项目简况，认不出的许可证不当名字用", async () => {
+  const reader = createGitHubRepositoryReader({
+    fetch: async () =>
+      Response.json([
+        {
+          starred_at: "2024-12-03T10:15:00Z",
+          repo: {
+            id: 21,
+            full_name: "public/described",
+            html_url: "https://github.com/public/described",
+            private: false,
+            description: "示例简介",
+            language: "Rust",
+            license: { spdx_id: "NOASSERTION" },
+            stargazers_count: 5318,
+            owner: { avatar_url: "https://avatars.example.test/u/1" },
+          },
+        },
+      ]),
+  });
+
+  const [first] = (await reader.listStarred("token")).repositories;
+  assert.deepEqual(first?.about, {
+    description: "示例简介",
+    language: "Rust",
+    license: null,
+    stars: 5318,
+    avatarUrl: "https://avatars.example.test/u/1",
+  });
+});
+
 test("仓库读取返回稳定快照并允许缺少 README", async () => {
   const requestedUrls: string[] = [];
   const reader = createGitHubRepositoryReader({

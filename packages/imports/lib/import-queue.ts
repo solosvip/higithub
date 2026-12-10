@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-import type { StarredRepository } from "../../github/index.ts";
+import type { StarredAbout, StarredRepository } from "../../github/index.ts";
 
 export type ImportFailureStage = "github" | "ai" | "save";
 export type ImportItemStatus =
@@ -36,6 +36,8 @@ export interface ImportItem {
   failureStage: ImportFailureStage | null;
   errorMessage: string | null;
   retryCount: number;
+  /** 首页上点过「收进墙里」：不再单独摆在墙顶上 */
+  shelved: boolean;
 }
 
 export interface ImportTask {
@@ -69,6 +71,15 @@ export interface ImportQueue {
   /** 不是这个人的任务就当不存在。 */
   getTask(id: string, viewer: ImportViewer): ImportTask | null;
   getLatestTask(userId: string): ImportTask | null;
+  /** 首页还要单独摆出来的任务：里面有没「收进墙里」的条目，早的在前。 */
+  listOpen(userId: string): ImportTask[];
+  /**
+   * 「收进墙里」：整理好的和没整理成的都收起来，正在跑的任务里还没轮到的留着；
+   * 停下的任务整个收起来。
+   */
+  shelve(userId: string): void;
+  /** 把这个人停下的、还有没收起来条目的任务都接着跑。 */
+  resumeOpen(userId: string): void;
   claimNext(): ImportItem | null;
   markSucceeded(itemId: number): void;
   markFailed(
@@ -128,6 +139,8 @@ export function openImportQueue(databasePath: string): ImportQueue {
       error_message TEXT,
       retry_count INTEGER NOT NULL,
       updated_at TEXT NOT NULL,
+      about_json TEXT,
+      shelved INTEGER NOT NULL DEFAULT 0,
       UNIQUE(task_id, repository_id)
     ) STRICT;
   `);
@@ -146,6 +159,17 @@ export function openImportQueue(databasePath: string): ImportQueue {
     .all() as Array<{ name: string }>;
   if (!itemColumns.some((column) => column.name === "starred_at")) {
     database.exec("ALTER TABLE import_items ADD COLUMN starred_at TEXT");
+  }
+  if (!itemColumns.some((column) => column.name === "about_json")) {
+    database.exec("ALTER TABLE import_items ADD COLUMN about_json TEXT");
+  }
+  // 升级前跑完的导入不该突然摆到墙顶上；还在跑的照常显示
+  if (!itemColumns.some((column) => column.name === "shelved")) {
+    database.exec(`
+      ALTER TABLE import_items ADD COLUMN shelved INTEGER NOT NULL DEFAULT 0;
+      UPDATE import_items SET shelved = 1
+       WHERE task_id IN (SELECT id FROM import_tasks WHERE status = 'completed');
+    `);
   }
 
   const queue: ImportQueue = {
@@ -242,8 +266,9 @@ export function openImportQueue(databasePath: string): ImportQueue {
         const insertItem = database.prepare(
           `INSERT INTO import_items (
             task_id, repository_id, full_name, canonical_url, starred_at,
-            status, failure_stage, error_message, retry_count, updated_at
-          ) VALUES (?, ?, ?, ?, ?, 'waiting', NULL, NULL, 0, ?)`
+            status, failure_stage, error_message, retry_count, updated_at,
+            about_json
+          ) VALUES (?, ?, ?, ?, ?, 'waiting', NULL, NULL, 0, ?, ?)`
         );
         for (const repository of repositories) {
           insertItem.run(
@@ -253,7 +278,8 @@ export function openImportQueue(databasePath: string): ImportQueue {
             repository.canonicalUrl,
             // 升级前生成的导入预览里没有这一项
             repository.starredAt ?? null,
-            timestamp
+            timestamp,
+            repository.about ? JSON.stringify(repository.about) : null
           );
         }
         database
@@ -285,6 +311,51 @@ export function openImportQueue(databasePath: string): ImportQueue {
         | { id: string; status: "running" | "completed"; created_at: string }
         | undefined;
       return row ? taskFromRow(database, row) : null;
+    },
+    listOpen(userId) {
+      const rows = database
+        .prepare(
+          `SELECT id, status, created_at FROM import_tasks
+            WHERE user_id = ?
+              AND EXISTS (
+                SELECT 1 FROM import_items
+                 WHERE import_items.task_id = import_tasks.id
+                   AND import_items.shelved = 0
+              )
+            ORDER BY created_at, id`
+        )
+        .all(userId) as unknown as Array<{
+        id: string;
+        status: "running" | "completed";
+        created_at: string;
+      }>;
+      return rows.map((row) => taskFromRow(database, row));
+    },
+    shelve(userId) {
+      database
+        .prepare(
+          `UPDATE import_items SET shelved = 1
+            WHERE task_id IN (SELECT id FROM import_tasks WHERE user_id = ?)
+              AND (
+                status IN ('succeeded', 'failed')
+                OR task_id IN (SELECT id FROM import_tasks WHERE status <> 'running')
+              )`
+        )
+        .run(userId);
+    },
+    resumeOpen(userId) {
+      database
+        .prepare(
+          `UPDATE import_tasks SET status = 'running', updated_at = ?
+            WHERE user_id = ?
+              AND EXISTS (
+                SELECT 1 FROM import_items
+                 WHERE import_items.task_id = import_tasks.id
+                   AND import_items.status = 'waiting'
+                   AND import_items.shelved = 0
+              )`
+        )
+        .run(new Date().toISOString(), userId);
     },
     claimNext() {
       database.exec("BEGIN IMMEDIATE");
@@ -485,7 +556,8 @@ function taskFromRow(
   const items = database
     .prepare(
       `SELECT id, task_id, repository_id, full_name, canonical_url, starred_at,
-              status, failure_stage, error_message, retry_count
+              status, failure_stage, error_message, retry_count, about_json,
+              shelved
          FROM import_items WHERE task_id = ? ORDER BY id`
     )
     .all(row.id)
@@ -513,7 +585,8 @@ function getItem(database: DatabaseSync, id: number): ImportItem | null {
               import_items.canonical_url, import_items.starred_at,
               import_items.status,
               import_items.failure_stage, import_items.error_message,
-              import_items.retry_count
+              import_items.retry_count, import_items.about_json,
+              import_items.shelved
          FROM import_items
          JOIN import_tasks ON import_tasks.id = import_items.task_id
         WHERE import_items.id = ?`
@@ -535,6 +608,8 @@ function itemFromRow(row: unknown): ImportItem {
     failure_stage: ImportFailureStage | null;
     error_message: string | null;
     retry_count: number;
+    about_json: string | null;
+    shelved: number;
   };
   return {
     id: item.id,
@@ -545,11 +620,15 @@ function itemFromRow(row: unknown): ImportItem {
       fullName: item.full_name,
       canonicalUrl: item.canonical_url,
       starredAt: item.starred_at,
+      ...(item.about_json
+        ? { about: JSON.parse(item.about_json) as StarredAbout }
+        : {}),
     },
     status: item.status,
     failureStage: item.failure_stage,
     errorMessage: item.error_message,
     retryCount: item.retry_count,
+    shelved: item.shelved === 1,
   };
 }
 

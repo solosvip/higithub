@@ -2,6 +2,7 @@ export {
   openImportQueue,
   type ImportFailureStage,
   type ImportItem,
+  type ImportItemStatus,
   type ImportPreview,
   type ImportQueue,
   type ImportTask,
