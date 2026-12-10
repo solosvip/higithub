@@ -30,7 +30,7 @@ const kinds = [
     optional: true,
     soon: true,
     purpose: "搜索时用：在拆词对上的结果后面，补上意思相近的",
-    idle: "即将提供。填了以后，「做幻灯片的」也能找到写着「PPT」的项目；不填一切照常。",
+    idle: "以后填了，「做幻灯片的」也能找到写着「PPT」的项目；不填一切照常。",
   },
 ];
 
@@ -61,7 +61,7 @@ export default {
     let testing = false;
 
     const stateText = (kind, item) => {
-      if (kind.soon) return "即将提供";
+      if (kind.soon) return "还不能填";
       if (!item.filled)
         return kind.id === "chat" && item.fromServer
           ? "没填，用部署时配的那一套"
