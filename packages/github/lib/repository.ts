@@ -1,5 +1,6 @@
 import { isPrivateHost, readmeImageUrls } from "./readme-images.ts";
 import { extractReadmeIntroduction } from "./readme-introduction.ts";
+import { repositoryImagePaths } from "./repository-images.ts";
 import { prepareReadmeHtml } from "./readme.ts";
 
 export type GitHubRepositoryErrorCode =
@@ -73,6 +74,15 @@ export interface RepositoryReader {
    * 能用的图都下载不下来时报下载失败。
    */
   readReadmeImage(
+    repository: { owner: string; name: string },
+    accessToken: string
+  ): Promise<Uint8Array | null>;
+  /**
+   * 仓库里第一张图：读一次仓库的文件列表，在常放截图的文件夹里挑（规则见 repository-images.ts），
+   * 下载好的原图；下载下来不是图片就试下一张，最多试 3 张。空仓库、没有能用的图返回 null，
+   * 能用的图都下载不下来时报下载失败。
+   */
+  readRepositoryImage(
     repository: { owner: string; name: string },
     accessToken: string
   ): Promise<Uint8Array | null>;
@@ -304,23 +314,46 @@ export function createGitHubRepositoryReader(input?: {
           "连接 GitHub 失败，请稍后重试"
         );
       }
-      let failure: GitHubRepositoryError | null = null;
-      for (const imageUrl of readmeImageUrls(readme, repository).slice(0, 3)) {
-        try {
-          const image = await downloadImage(
-            fetchImplementation,
-            imageUrl,
-            "README 图片",
-            { missingIsEmpty: true }
-          );
-          if (image) return image;
-        } catch (error) {
-          if (!(error instanceof GitHubRepositoryError)) throw error;
-          failure = error;
-        }
+      return downloadFirstImage(
+        fetchImplementation,
+        readmeImageUrls(readme, repository),
+        "README 图片"
+      );
+    },
+    async readRepositoryImage(repository, accessToken) {
+      const repositoryPath = `${encodeURIComponent(repository.owner)}/${encodeURIComponent(repository.name)}`;
+      let files: Array<{ path: string; size: number }>;
+      try {
+        // 默认分支的整棵文件列表，一次读完；特别大的仓库 GitHub 只给前面一部分，就在这部分里挑
+        const response = await fetchImplementation(
+          `https://api.github.com/repos/${repositoryPath}/git/trees/HEAD?recursive=1`,
+          {
+            headers: githubHeaders(accessToken),
+            signal: AbortSignal.timeout(15_000),
+          }
+        );
+        // 空仓库是 409，读不到分支是 404：都当作仓库里没有图
+        if (response.status === 404 || response.status === 409) return null;
+        ensureSuccessful(response);
+        files = readTreeFiles(await response.json().catch(() => null));
+      } catch (error) {
+        if (error instanceof GitHubRepositoryError) throw error;
+        throw new GitHubRepositoryError(
+          "network",
+          "连接 GitHub 失败，请稍后重试"
+        );
       }
-      if (failure) throw failure;
-      return null;
+      return downloadFirstImage(
+        fetchImplementation,
+        repositoryImagePaths(files).map(
+          (filePath) =>
+            `https://raw.githubusercontent.com/${repositoryPath}/HEAD/${filePath
+              .split("/")
+              .map(encodeURIComponent)
+              .join("/")}`
+        ),
+        "仓库里的图片"
+      );
     },
     async read(url, accessToken) {
       const address = normalizeGitHubRepositoryUrl(url);
@@ -374,6 +407,50 @@ const projectCoverQuery = `query ($owner: String!, $name: String!) {
 }`;
 // 和上传封面的上限一样
 const maxImageBytes = 10 * 1024 * 1024;
+
+/** 文件列表里的文件（不要文件夹），给挑图用 */
+function readTreeFiles(body: unknown): Array<{ path: string; size: number }> {
+  const tree = (body as { tree?: unknown } | null)?.tree;
+  if (!Array.isArray(tree)) {
+    throw new GitHubRepositoryError(
+      "invalid_response",
+      "GitHub 返回了无法识别的文件列表"
+    );
+  }
+  return tree.flatMap((entry: unknown) => {
+    const { type, path, size } = (entry ?? {}) as Record<string, unknown>;
+    return type === "blob" &&
+      typeof path === "string" &&
+      typeof size === "number"
+      ? [{ path, size }]
+      : [];
+  });
+}
+
+/**
+ * 按顺序下载，拿到第一张真是图片的就停，最多试 3 张；图片不在了（4xx）或下载下来不是图片就试下一张。
+ * 一张都没拿到：有下载失败的报那个失败，否则返回 null。
+ */
+async function downloadFirstImage(
+  fetchImplementation: typeof fetch,
+  imageUrls: string[],
+  what: string
+): Promise<Uint8Array | null> {
+  let failure: GitHubRepositoryError | null = null;
+  for (const imageUrl of imageUrls.slice(0, 3)) {
+    try {
+      const image = await downloadImage(fetchImplementation, imageUrl, what, {
+        missingIsEmpty: true,
+      });
+      if (image) return image;
+    } catch (error) {
+      if (!(error instanceof GitHubRepositoryError)) throw error;
+      failure = error;
+    }
+  }
+  if (failure) throw failure;
+  return null;
+}
 
 /** 项目自己设置了预览图时返回图片地址，没设置时返回 null */
 function readProjectCoverUrl(body: unknown): string | null {

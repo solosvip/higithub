@@ -890,15 +890,6 @@
 .tile-img.is-loaded {
   opacity: 1;
 }
-.constellation {
-  width: 100%;
-  height: 100%;
-}
-.constellation-owner {
-  font-family: var(--typography-paper-family-mono);
-  font-size: var(--typography-paper-size-xs);
-  fill: var(--colors-ink-3);
-}
 
 /* 朋友页：封面左上角的小头像 */
 .tile-by:empty {
@@ -2169,29 +2160,11 @@ body.has-sheet {
   }
 }
 
-/* 兜底封面：没有图片封面、或图片打不开时露出来的分类色块。沿用原来卡片封面的画法：
-   分类色从右上浅到左下深，项目名白字落在深的那头，分类图标淡淡压在右下角 */
-.cover-generated {
+/* 封面：星图打底（样式在 constellation.css），铺满外面的框；图片封面盖在上面，加载好了再淡入，打不开会被藏起来 */
+.cover-fill {
   position: absolute;
   inset: 0;
-  overflow: hidden;
-  color: var(--colors-on-ink);
-  background: linear-gradient(
-    225deg,
-    color-mix(
-      in srgb,
-      var(--tone) var(--components-card-cover-light-mix),
-      var(--colors-paper)
-    ),
-    var(--tone),
-    color-mix(
-      in srgb,
-      var(--tone) var(--components-card-cover-dark-mix),
-      var(--colors-ink-1)
-    )
-  );
 }
-/* 图片封面盖在色块上面，加载好了再淡入；打不开会被藏起来 */
 .cover-photo {
   position: absolute;
   inset: 0;
@@ -2203,41 +2176,6 @@ body.has-sheet {
 }
 .cover-photo.is-loaded {
   opacity: 1;
-}
-.cover-mark {
-  position: absolute;
-  right: var(--components-card-cover-mark-right);
-  bottom: var(--components-card-cover-mark-bottom);
-  width: var(--components-card-cover-mark-size);
-  height: auto;
-  aspect-ratio: 1;
-  opacity: var(--components-card-cover-mark-opacity);
-}
-.cover-text {
-  position: absolute;
-  left: var(--components-card-cover-inset);
-  right: var(--components-card-cover-inset);
-  bottom: var(--components-card-cover-text-bottom);
-  display: grid;
-  gap: var(--spacing-u1);
-}
-.cover-name {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow-wrap: anywhere;
-  font-family: var(--typography-paper-family-mono);
-  font-size: var(--typography-paper-size-title);
-  font-weight: 600;
-  line-height: 1.15;
-}
-.cover-generated--l .cover-name {
-  font-size: var(--typography-paper-size-display-md);
-}
-.cover-owner {
-  font-size: var(--typography-paper-size-xs);
-  opacity: 0.85;
 }
 
 .visually-hidden {

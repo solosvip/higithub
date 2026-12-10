@@ -465,19 +465,16 @@ components:
     rounded: "{rounded.lg}"
     padding: 16px
     minWidth: 280px
+  # 星图（兜底封面）：左上角分类图标的位置和大小，按封面宽高的百分比
+  constellation:
+    markLeft: 6%
+    markTop: 10%
+    markSize: 5%
+    markStroke: 1.7
+    nameWeight: 600
   card-cover:
     aspectRatio: "2 / 1"
-    inset: 7%
-    textBottom: 14%
-    markRight: -7%
-    markBottom: -21%
-    nameSize: 24px
-    ownerSize: 12px
     avatarSize: 18px
-    markSize: 55%
-    markOpacity: 0.2
-    lightMix: 72%
-    darkMix: 72%
   recent-card:
     width: 248px
     nameSize: 20px
@@ -763,11 +760,11 @@ HiGitHub 在黑白基础上加一套分类色彩，用来给「这个项目属�
 
 - 每个分类有一个颜色和一个图标，颜色只能取 `{colors.category-*}` 色板里的一项。数据里存的是色板名字，改色值时全站同步。
 - 图标只能取固定图标集里的一项：sparkles 闪光、code 代码、palette 调色板、play 播放、chart 图表、bolt 闪电、server 服务器、shield 盾牌、book 书本、puzzle 拼图、chat 对话、folder 文件夹、terminal 终端、globe 地球、image 图片、music 音乐。都是线稿图标，线宽与站内其他图标一致；新建分类不选图标时用 folder。增删色板或图标要同时改代码里的名单，自动测试会对照检查。
-- 分类色只用在三处：分类图标块（浅色底 + 分类色图标，底色强度 `{components.category-icon.tintStrength}`）、选中分类的整块淡底色（`{components.sidebar-item-active.tintStrength}`）、色块封面。正文文字、主按钮仍是黑白。
-- 色板中每个颜色与白色的对比度不得低于 4.5:1（色块封面上的白字），放在图标淡底上不得低于 3:1（图形标准）；生成令牌时两项都自动检查，不达标即报错。
+- 分类色只用在三处：分类图标块（浅色底 + 分类色图标，底色强度 `{components.category-icon.tintStrength}`）、选中分类的整块淡底色（`{components.sidebar-item-active.tintStrength}`）、星图封面的星点和连线。正文文字、主按钮仍是黑白。
+- 色板中每个颜色与白色的对比度不得低于 4.5:1（白纸上的星图和分类图标要看得清），放在图标淡底上不得低于 3:1（图形标准）；生成令牌时两项都自动检查，不达标即报错。
 - 强调或选中状态用整块淡底色、图标或字重表达，不得只给矩形的某一条边加彩色粗边。
-- 图片封面盖在色块封面上面、铺满 2:1 的框；图片打不开时自动藏起来，露出下面的色块。
-- 色块封面（项目还没有图片封面时的兜底）：分类色从右上浅到左下深的渐变（`{components.card-cover.lightMix}` / `{components.card-cover.darkMix}`），右下角一个淡化的大分类图标，左下角白字写项目名和作者。白字落在深色一端，对比度不低于分类色本身。
+- 图片封面盖在星图上面、铺满 2:1 的框；图片打不开时自动藏起来，露出下面的星图。
+- 星图（项目还没有图片封面时的兜底）：像印在白纸上的星图。底是 `{colors.paper-raised}`，晕开一团淡淡的分类色；按项目的 GitHub 编号算出 5～8 颗星和连线（多数带一条分叉），画在右边三分之二，同一个项目每次都一样、不同项目不重样；左上角用分类色描分类图标（位置和大小见 `{components.constellation}`），左下角墨色等宽字写项目名（`{colors.ink-1}`，名字越长字越小）、上面一行小字写作者（`{colors.ink-3}`）。首页墙、预览栏、朋友页、归档页、登录页背景都用同一份画法。
 
 ### 首页「找」：纸、墨、荧光笔
 

@@ -361,3 +361,110 @@ test("封面提示词每人一份：没改过用默认的，保存后用自己�
   assert.equal(covers.hasCustomPromptTemplate("u1"), false);
   covers.close();
 });
+
+test("封面顺序：上传 > AI 生成 > 项目自带 > README 第一张图 > 仓库里第一张图，一档一档去掉往下退；都没有时不存图（页面画星图）", async () => {
+  const covers = openCovers(path.join(directory, "six-tiers.sqlite"));
+  assert.equal(covers.current([7]).get(7), undefined, "什么都没有：页面画星图");
+  const repository = await covers.saveRepositoryImage(
+    7,
+    await picture(1280, 640, "png")
+  );
+  assert.equal(repository.source, "repository");
+  assert.equal(covers.current([7]).get(7)?.source, "repository");
+  await covers.saveReadmeImage(7, await picture(1280, 640, "jpeg"));
+  assert.equal(covers.current([7]).get(7)?.source, "readme");
+  await covers.saveProject(7, await picture(1200, 630, "png"));
+  assert.equal(covers.current([7]).get(7)?.source, "project");
+  await covers.saveGenerated(7, await picture(1600, 800, "jpeg"));
+  assert.equal(covers.current([7]).get(7)?.source, "ai");
+  await covers.saveUpload(7, await picture(900, 900, "png"));
+  assert.equal(covers.current([7]).get(7)?.source, "upload");
+  assert.deepEqual(covers.storedSources(7), [
+    "upload",
+    "ai",
+    "project",
+    "readme",
+    "repository",
+  ]);
+  covers.removeUpload(7);
+  covers.removeGenerated(7);
+  assert.equal(covers.current([7]).get(7)?.source, "project");
+  assert.equal(
+    covers.image(7)?.version,
+    covers.current([7]).get(7)?.version,
+    "拿到的图片就是排第一的那张"
+  );
+  covers.close();
+});
+
+test("v0.39 的表升级：封面表能存仓库里的图；之前「都没有」的重新排上去补这一档，已有封面的（含 AI 画的）不动；只做一次", async () => {
+  const file = path.join(directory, "upgrade-repository.sqlite");
+  const image = await sharp(await picture(1280, 640, "png"))
+    .webp()
+    .toBuffer();
+  const old = new DatabaseSync(file);
+  old.exec(`
+    CREATE TABLE covers (
+      collection_id INTEGER NOT NULL,
+      source TEXT NOT NULL CHECK (source IN ('upload', 'ai', 'project', 'readme')),
+      image BLOB NOT NULL,
+      version TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (collection_id, source)
+    ) STRICT;
+    CREATE TABLE cover_tasks (
+      collection_id INTEGER PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      status TEXT NOT NULL CHECK (status IN ('waiting', 'processing', 'saved', 'no_cover', 'failed')),
+      error_message TEXT,
+      queued_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      project_checked INTEGER NOT NULL DEFAULT 0,
+      regenerate INTEGER NOT NULL DEFAULT 0
+    ) STRICT;
+    INSERT INTO cover_tasks VALUES (1, 'u1', 'saved', NULL, '2026-11-01T00:00:00Z', '2026-11-01T00:00:00Z', 1, 0);
+    INSERT INTO cover_tasks VALUES (2, 'u1', 'no_cover', NULL, '2026-11-01T00:00:00Z', '2026-11-01T00:00:00Z', 1, 0);
+    INSERT INTO cover_tasks VALUES (3, 'u1', 'no_cover', NULL, '2026-11-01T00:00:00Z', '2026-11-01T00:00:00Z', 1, 0);
+  `);
+  // 1 有 AI 画的封面；3 后来自己上传了一张，任务还记着当初「都没有」
+  old
+    .prepare(
+      "INSERT INTO covers VALUES (1, 'ai', ?, 'ai-version', '2026-11-01T00:00:00Z')"
+    )
+    .run(image);
+  old
+    .prepare(
+      "INSERT INTO covers VALUES (3, 'upload', ?, 'upload-version', '2026-11-01T00:00:00Z')"
+    )
+    .run(image);
+  old.close();
+
+  const covers = openCovers(file);
+  assert.deepEqual(covers.current([1]).get(1), {
+    collectionId: 1,
+    source: "ai",
+    version: "ai-version",
+  });
+  assert.equal(covers.getTask(1)?.status, "saved", "AI 画的封面不动");
+  assert.deepEqual(covers.getTask(2), {
+    collectionId: 2,
+    userId: "u1",
+    status: "waiting",
+    errorMessage: null,
+    projectChecked: true,
+    regenerate: false,
+  });
+  assert.equal(covers.getTask(3)?.status, "no_cover", "已经有封面的不重排");
+  await covers.saveRepositoryImage(2, await picture(1280, 640, "png"));
+  assert.equal(covers.current([2]).get(2)?.source, "repository");
+  assert.equal(covers.claimNext()?.collectionId, 2);
+  covers.markFinished(2, "no_cover");
+  covers.close();
+  const reopened = openCovers(file);
+  assert.equal(
+    reopened.getTask(2)?.status,
+    "no_cover",
+    "只升级一次，不会每次打开都重排"
+  );
+  reopened.close();
+});

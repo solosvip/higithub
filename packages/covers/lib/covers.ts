@@ -12,13 +12,19 @@ import {
 
 /**
  * 封面：收藏卡片和详情页顶上那张 2:1 的图。
- * 来源按优先级：用户上传 > AI 生成 > 项目自带 > README 第一张图；都没有时页面自己画色块封面
+ * 来源按优先级：用户上传 > AI 生成 > 项目自带 > README 第一张图 > 仓库里第一张图；都没有时页面自己画星图
  * （兜底封面，不存图）。AI 图只在用户点了「重新生成封面」时才有，所以排在作者的图前面。
  * 存进来的图一律裁成 2:1、缩到 1280×640、压成 WebP（画质 0.8），和收藏数据放在同一个数据库文件里。
  * 其他模块只通过这里读写封面，不直接碰图片数据。
  */
 
-export const coverSources = ["upload", "ai", "project", "readme"] as const;
+export const coverSources = [
+  "upload",
+  "ai",
+  "project",
+  "readme",
+  "repository",
+] as const;
 export type CoverSource = (typeof coverSources)[number];
 
 export interface CoverInfo {
@@ -37,7 +43,7 @@ export class CoverError extends Error {
 
 /**
  * 封面任务：收藏入库后在后台给它找封面，一条收藏一条任务。
- * 先取项目自带封面，没有就取 README 第一张图，存到了记 saved，两样都没有记 no_cover；
+ * 先取项目自带封面，没有就取 README 第一张图，再没有就取仓库里第一张图；存到了记 saved，都没有记 no_cover；
  * 用户点了「重新生成封面」时排的任务让 AI 画。
  */
 export type CoverTaskStatus =
@@ -68,9 +74,14 @@ export interface CoverStore {
   saveProject(collectionId: number, file: Uint8Array): Promise<CoverInfo>;
   /** 存 README 里的第一张图当封面，规格和上传的一样 */
   saveReadmeImage(collectionId: number, file: Uint8Array): Promise<CoverInfo>;
+  /** 存仓库里的第一张图当封面（README 里没有能用的图时），规格和上传的一样 */
+  saveRepositoryImage(
+    collectionId: number,
+    file: Uint8Array
+  ): Promise<CoverInfo>;
   /** 存 AI 画的封面，规格和上传的一样；再画一张就替换掉上一张 */
   saveGenerated(collectionId: number, file: Uint8Array): Promise<CoverInfo>;
-  /** 去掉 AI 画的封面，换回原来的（作者的封面或 README 图片，都没有就是色块） */
+  /** 去掉 AI 画的封面，换回原来的（作者的封面、README 图片或仓库里的图，都没有就是星图） */
   removeGenerated(collectionId: number): void;
   /** 这条收藏存着哪几种封面，按优先级排 */
   storedSources(collectionId: number): CoverSource[];
@@ -93,7 +104,7 @@ export interface CoverStore {
   claimNext(): CoverTask | null;
   /** 还有没有等着的任务 */
   hasWaiting(): boolean;
-  /** 记下处理中的任务做完了：存到了封面，或自带封面和 README 图片都没有；不是处理中的不改 */
+  /** 记下处理中的任务做完了：存到了封面，或自带封面、README 图片、仓库里的图都没有；不是处理中的不改 */
   markFinished(collectionId: number, outcome: "saved" | "no_cover"): void;
   markFailed(collectionId: number, errorMessage: string): void;
   getTask(collectionId: number): CoverTask | null;
@@ -219,6 +230,8 @@ export function openCovers(databasePath: string): CoverStore {
     saveUpload: (collectionId, file) => save(collectionId, "upload", file),
     saveProject: (collectionId, file) => save(collectionId, "project", file),
     saveReadmeImage: (collectionId, file) => save(collectionId, "readme", file),
+    saveRepositoryImage: (collectionId, file) =>
+      save(collectionId, "repository", file),
     saveGenerated: (collectionId, file) => save(collectionId, "ai", file),
     removeGenerated(collectionId) {
       database
@@ -407,7 +420,7 @@ export function openCovers(databasePath: string): CoverStore {
 
 const coversColumns = `
   collection_id INTEGER NOT NULL,
-  source TEXT NOT NULL CHECK (source IN ('upload', 'ai', 'project', 'readme')),
+  source TEXT NOT NULL CHECK (source IN ('upload', 'ai', 'project', 'readme', 'repository')),
   image BLOB NOT NULL,
   version TEXT NOT NULL,
   updated_at TEXT NOT NULL,
@@ -427,6 +440,9 @@ const coverTasksColumns = `
  * 封面表加上「README 图片」这种来源，原来的封面原样搬过去；
  * 任务表加上「已查过作者封面」「重新生成」两项。那时记成「没有自带封面」的都已经查过作者封面，
  * 搬过去时重新排上，去找 README 图片。只在表还是老样子时做一次。
+ *
+ * v0.40 封面表再加上「仓库里的图」这种来源；之前记成「都没有」的收藏（只要现在还没有任何封面）重新排上，
+ * 去补这一档：这时作者封面早已查过，不再查。已经有封面的（包括 AI 画的）不动。同样只做一次。
  */
 function upgradeTables(database: DatabaseSync): void {
   const tableSql = (name: string) =>
@@ -438,6 +454,9 @@ function upgradeTables(database: DatabaseSync): void {
         .get(name) as { sql: string } | undefined
     )?.sql;
   const covers = tableSql("covers");
+  const addsRepositoryImages = Boolean(
+    covers && !covers.includes("'repository'")
+  );
   if (covers && !covers.includes("'readme'")) {
     database.exec(`
       ALTER TABLE covers RENAME TO covers_before_readme;
@@ -461,6 +480,26 @@ function upgradeTables(database: DatabaseSync): void {
         FROM cover_tasks_before_readme;
       DROP TABLE cover_tasks_before_readme;
     `);
+  }
+  if (addsRepositoryImages) {
+    if (covers?.includes("'readme'")) {
+      database.exec(`
+        ALTER TABLE covers RENAME TO covers_before_repository;
+        CREATE TABLE covers (${coversColumns}) STRICT;
+        INSERT INTO covers (collection_id, source, image, version, updated_at)
+          SELECT collection_id, source, image, version, updated_at FROM covers_before_repository;
+        DROP TABLE covers_before_repository;
+      `);
+    }
+    const timestamp = new Date().toISOString();
+    if (tableSql("cover_tasks"))
+      database
+        .prepare(
+          `UPDATE cover_tasks SET status = 'waiting', error_message = NULL, queued_at = ?, updated_at = ?
+         WHERE status = 'no_cover'
+           AND NOT EXISTS (SELECT 1 FROM covers WHERE covers.collection_id = cover_tasks.collection_id)`
+        )
+        .run(timestamp, timestamp);
   }
 }
 

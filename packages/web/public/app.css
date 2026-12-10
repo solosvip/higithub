@@ -1107,84 +1107,19 @@ h1 {
   z-index: 1;
 }
 
-/* 色块封面：分类色从右上浅到左下深，白字落在深的那头 */
-.cover-generated {
+/* 封面：星图打底（样式在 constellation.css），保持 2:1 */
+.cover-star {
   aspect-ratio: var(--components-card-cover-aspect-ratio);
-  background: linear-gradient(
-    225deg,
-    color-mix(
-      in srgb,
-      var(--tone) var(--components-card-cover-light-mix),
-      var(--colors-canvas)
-    ),
-    var(--tone),
-    color-mix(
-      in srgb,
-      var(--tone) var(--components-card-cover-dark-mix),
-      var(--colors-ink)
-    )
-  );
-  color: var(--colors-on-dark);
   flex: 0 0 auto;
-  overflow: hidden;
-  position: relative;
 }
 
-/* 图片封面盖在色块封面上面；图片打不开时会被藏起来，露出下面的色块 */
+/* 图片封面盖在星图上面；图片打不开时会被藏起来，露出下面的星图 */
 .cover-photo {
   height: 100%;
   inset: 0;
   object-fit: cover;
   position: absolute;
   width: 100%;
-}
-
-.cover-mark {
-  aspect-ratio: 1;
-  bottom: var(--components-card-cover-mark-bottom);
-  height: auto;
-  opacity: var(--components-card-cover-mark-opacity);
-  position: absolute;
-  right: var(--components-card-cover-mark-right);
-  width: var(--components-card-cover-mark-size);
-}
-
-.cover-text {
-  bottom: var(--components-card-cover-text-bottom);
-  display: grid;
-  gap: var(--spacing-xxs);
-  left: var(--components-card-cover-inset);
-  position: absolute;
-  right: var(--components-card-cover-inset);
-}
-
-.cover-name {
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  display: -webkit-box;
-  font-family: var(--typography-display-sm-font-family);
-  font-size: var(--components-card-cover-name-size);
-  font-weight: var(--typography-display-sm-font-weight);
-  letter-spacing: var(--typography-display-sm-letter-spacing);
-  line-height: var(--typography-display-sm-line-height);
-  overflow: hidden;
-  overflow-wrap: anywhere;
-}
-
-.cover-owner {
-  align-items: center;
-  display: flex;
-  font-size: var(--components-card-cover-owner-size);
-  gap: var(--spacing-xxs);
-  min-width: 0;
-}
-
-.cover-avatar {
-  border-radius: var(--rounded-full);
-  flex: 0 0 auto;
-  height: var(--components-card-cover-avatar-size);
-  object-fit: cover;
-  width: var(--components-card-cover-avatar-size);
 }
 
 /* 首页顶上的「最近收藏」：一排封面卡片，放不下就横着滑，不撑宽页面 */

@@ -73,6 +73,8 @@ const projectCoverReads: Array<{ repository: string; accessToken: string }> =
   [];
 // 名字里带 readme-image 的项目 README 里有图；在这个名单里的项目查作者封面会失败（模拟登录过期）
 const readmeImageReads: string[] = [];
+// 名字里带 repo-image 的项目仓库文件里有截图（README 里没有图）
+const repositoryImageReads: string[] = [];
 const brokenProjectCovers = new Set<string>();
 // 在这个名单里的项目，取 README 图片会下载失败
 const brokenReadmeImages = new Set<string>();
@@ -171,6 +173,12 @@ const serverOptions: Parameters<typeof createWebServer>[0] = {
         );
       }
       return repository.name.includes("readme-image")
+        ? new Uint8Array(projectCoverPng)
+        : null;
+    },
+    async readRepositoryImage(repository) {
+      repositoryImageReads.push(`${repository.owner}/${repository.name}`);
+      return repository.name.includes("repo-image")
         ? new Uint8Array(projectCoverPng)
         : null;
     },
@@ -2601,7 +2609,10 @@ test("好朋友的收藏和归档也用同一种卡片，各自原来的按钮�
     })
   ).text();
   const friendCard = cardWith(friends, "friend-card-tool-1");
-  assert.match(friendCard, /class="card-cover cover-generated tone-[a-z]+"/u);
+  assert.match(
+    friendCard,
+    /class="cover-star tone-[a-z]+ card-cover" aria-hidden="true"><svg class="constellation"/u
+  );
   assert.match(friendCard, /卡片朋友 收藏的/u);
   assert.match(friendCard, /我也收藏/u);
   assert.match(
@@ -2634,7 +2645,10 @@ test("好朋友的收藏和归档也用同一种卡片，各自原来的按钮�
     await fetch(serverUrl("/archive"), { headers: { cookie: ownerCookie } })
   ).text();
   const archiveCard = cardWith(archive, "archive-card-tool-1");
-  assert.match(archiveCard, /class="card-cover cover-generated tone-[a-z]+"/u);
+  assert.match(
+    archiveCard,
+    /class="cover-star tone-[a-z]+ card-cover" aria-hidden="true"><svg class="constellation"/u
+  );
   assert.match(archiveCard, /恢复收藏/u);
   assert.match(archiveCard, /<span class="tag">/u, "标签照样显示");
   assert.doesNotMatch(
@@ -2825,7 +2839,7 @@ test("手机框架：首页以外的页面都有底部导航，当前页标出�
   );
 });
 
-test("上传封面：墙上和预览栏换成这张图；图片地址带版本号、长期缓存，只有能看这条收藏的人拿得到；恢复默认后回到色块", async () => {
+test("上传封面：墙上和预览栏换成这张图；图片地址带版本号、长期缓存，只有能看这条收藏的人拿得到；恢复默认后回到星图", async () => {
   const ownerCookie = await login();
   seedCollections("owner", "cover-tool", 1);
   const id = await collectionIdOf(ownerCookie, "cover-tool-1");
@@ -2971,7 +2985,7 @@ test("上传封面：墙上和预览栏换成这张图；图片地址带版本�
   assert.equal(
     (await homeItem(ownerCookie, "cover-tool-1"))?.cover,
     null,
-    "恢复默认后回到色块封面"
+    "恢复默认后回到星图封面"
   );
   assert.equal(
     (await fetch(serverUrl(src), { headers: { cookie: ownerCookie } })).status,
@@ -3262,7 +3276,7 @@ function seedCollections(
   }
 }
 
-test("收藏入库后后台取项目自带封面：有就换成图片封面，没有就留色块，下载失败不影响收藏并记下原因；用的是收藏主人自己的 GitHub 授权", async () => {
+test("收藏入库后后台取项目自带封面：有就换成图片封面，没有就留星图，下载失败不影响收藏并记下原因；用的是收藏主人自己的 GitHub 授权", async () => {
   const ownerCookie = await login();
   for (const name of [
     "own-cover-manual",
@@ -3856,7 +3870,7 @@ function storedCoverSources(collectionId: number): string[] {
   }
 }
 
-test("没有自带封面就用 README 第一张图，两样都没有就留色块；配了生图接口也不会自己让 AI 画（不花钱）", async () => {
+test("没有自带封面就用 README 第一张图，两样都没有就留星图；配了生图接口也不会自己让 AI 画（不花钱）", async () => {
   const cookie = await login();
   await saveImageConfiguration(cookie, "test-image-model");
   const before = imageGenerations.length;
@@ -3887,6 +3901,57 @@ test("没有自带封面就用 README 第一张图，两样都没有就留色块
   assert.ok(
     !readmeImageReads.includes("example/own-cover-manual"),
     "有作者封面的不再去找 README 图片"
+  );
+});
+
+test("README 里没有图、仓库里有截图的项目拿到截图当封面；都没有时不存图（页面画星图），全程不让 AI 画", async () => {
+  const cookie = await login();
+  await saveImageConfiguration(cookie, "test-image-model");
+  const before = imageGenerations.length;
+  for (const name of [
+    "no-cover-repo-image",
+    "no-cover-readme-image-and-repo-image",
+  ]) {
+    await collectRepository(cookie, `https://github.com/example/${name}`);
+  }
+  const repoId = Number(await collectionIdOf(cookie, "no-cover-repo-image"));
+  const bothId = Number(
+    await collectionIdOf(cookie, "no-cover-readme-image-and-repo-image")
+  );
+  assert.equal((await waitForCoverTask(repoId)).status, "saved");
+  assert.deepEqual(storedCoverSources(repoId), ["repository"]);
+  assert.match(
+    (await homeItem(cookie, "no-cover-repo-image"))?.cover ?? "",
+    new RegExp(`^/covers/${repoId}\\?v=`, "u")
+  );
+  assert.equal((await waitForCoverTask(bothId)).status, "saved");
+  assert.deepEqual(
+    storedCoverSources(bothId),
+    ["readme"],
+    "README 里有图就用 README 的，不再去翻仓库文件"
+  );
+  assert.ok(
+    !repositoryImageReads.includes(
+      "example/no-cover-readme-image-and-repo-image"
+    )
+  );
+  const nothingId = Number(await collectionIdOf(cookie, "no-cover-nothing"));
+  assert.equal((await waitForCoverTask(nothingId)).status, "no_cover");
+  assert.ok(
+    repositoryImageReads.includes("example/no-cover-nothing"),
+    "三档都找过才算没有"
+  );
+  assert.equal(
+    (await homeItem(cookie, "no-cover-nothing"))?.cover,
+    null,
+    "没有图片封面，页面画星图"
+  );
+  assert.equal(
+    imageGenerations
+      .slice(before)
+      .filter((item) => /项目名称：no-cover-/u.test(item.prompt)).length,
+    0,
+    "找封面不调用生图接口"
   );
 });
 

@@ -48,7 +48,7 @@ export interface CoverWorker {
 /**
  * 封面任务的后台：处理线一条一条领任务给收藏找封面，没有等着的任务就收工。
  * 自动找封面不花钱：先查项目自带的封面（每条收藏只查一次），没有就取 README 里的第一张图，
- * 两样都没有就留着色块封面。只有用户点了「重新生成封面」才让 AI 画，提示词用他在设置里存的那份，
+ * 再没有就取仓库里的第一张图，都没有就留着星图。只有用户点了「重新生成封面」才让 AI 画，提示词用他在设置里存的那份，
  * 填进项目名和项目介绍（README 简介 > GitHub 简介 > 中文用途）。出错就记下原因，收藏照旧显示原来的封面。
  * 中途网站关了，领走的任务留在「处理中」，下次启动时放回等待。
  */
@@ -122,7 +122,7 @@ async function handleTask(
   }
 }
 
-/** 自动找封面：先作者设置的封面，再 README 第一张图，都没有就算了 */
+/** 自动找封面：先作者设置的封面，再 README 第一张图，再仓库里第一张图，都没有就算了 */
 async function findAuthorImage(
   input: CoverWorkerInput,
   owner: CoverOwner,
@@ -130,7 +130,8 @@ async function findAuthorImage(
   task: CoverTask
 ): Promise<void> {
   const { covers } = input;
-  if (!owner.accessToken) {
+  const accessToken = owner.accessToken;
+  if (!accessToken) {
     covers.markFailed(
       collection.id,
       "收藏主人的 GitHub 登录过期了，没法查项目的封面和 README；重新登录后会自动补上"
@@ -144,7 +145,7 @@ async function findAuthorImage(
   if (!task.projectChecked) {
     const cover = await input.repositories.readProjectCover(
       repository,
-      owner.accessToken
+      accessToken
     );
     if (cover) {
       await covers.saveProject(collection.id, cover);
@@ -153,23 +154,31 @@ async function findAuthorImage(
     }
     covers.rememberProjectChecked(collection.id);
   }
-  const image = await input.repositories.readReadmeImage(
-    repository,
-    owner.accessToken
-  );
-  if (!image) {
-    covers.markFinished(collection.id, "no_cover");
+  const tiers = [
+    {
+      read: () => input.repositories.readReadmeImage(repository, accessToken),
+      save: covers.saveReadmeImage,
+    },
+    {
+      read: () =>
+        input.repositories.readRepositoryImage(repository, accessToken),
+      save: covers.saveRepositoryImage,
+    },
+  ];
+  for (const tier of tiers) {
+    const image = await tier.read();
+    if (!image) continue;
+    try {
+      await tier.save(collection.id, image);
+    } catch (error) {
+      // 认得出是图片但处理不了（比如损坏了），当作这一档没有，接着找下一档
+      if (!(error instanceof CoverError)) throw error;
+      continue;
+    }
+    covers.markFinished(collection.id, "saved");
     return;
   }
-  try {
-    await covers.saveReadmeImage(collection.id, image);
-  } catch (error) {
-    // 认得出是图片但处理不了（比如损坏了），当作没有
-    if (!(error instanceof CoverError)) throw error;
-    covers.markFinished(collection.id, "no_cover");
-    return;
-  }
-  covers.markFinished(collection.id, "saved");
+  covers.markFinished(collection.id, "no_cover");
 }
 
 /** 用户点了「重新生成封面」：用他的生图接口画一张 */
