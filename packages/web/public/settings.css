@@ -3433,15 +3433,12 @@ button.row:focus-visible {
   color: var(--colors-ink-2);
 }
 .switch-more {
-  max-width: 58ch;
+  text-wrap: pretty;
   padding: var(--spacing-u0-5) var(--spacing-u16) var(--spacing-u4) 0;
   border-bottom: var(--spacing-u0-25) solid var(--colors-line-1);
   font-size: var(--typography-paper-size-sm);
   line-height: var(--spacing-u5);
   color: var(--colors-ink-3);
-}
-.switches .set-row + .switch-more {
-  max-width: none;
 }
 @container sec (width < 28.8125rem) {
   .me-card {

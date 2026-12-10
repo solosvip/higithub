@@ -32,10 +32,14 @@ export default {
     state.isOwner
       ? `${switchRow("join", "允许新朋友加入", switchNotes.join(state.join), state.join)}
   <p class="switch-more">只有你（管理员）看得到这个开关。开着，朋友用 GitHub 登录就自动加入，各有一份自己的收藏；关了，新账号会看到「这里不再接受新朋友」，已经加入的 ${state.friends} 位照常用。</p>`
-      : '<p class="switch-more">要不要接受新朋友，由这套 HiGitHub 的管理员决定，你这里没有这个开关。</p>'
+      : ""
   }
 </div>
-<p class="note">${state.isOwner ? "这两个开关" : "这个开关"}在右上角头像菜单里也有，是同一个，拨哪边都一样。</p>`;
+<p class="note">${
+        state.isOwner
+          ? "这两个开关在右上角头像菜单里也有，是同一个，拨哪边都一样。"
+          : "这个开关在右上角头像菜单里也有，是同一个，拨哪边都一样。要不要接受新朋友，由这套 HiGitHub 的管理员决定，你这里没有那个开关。"
+      }</p>`;
     }
 
     host.addEventListener("click", (event) => {
