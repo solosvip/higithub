@@ -4,7 +4,7 @@
 
 import { coverHtml } from "./cover.js";
 import { highlight, escapeHtml } from "./search.js";
-import { ago, dateLabel, starsLabel } from "./data.js";
+import { ago, dateLabel, previewTags, starsLabel } from "./data.js";
 import { categoryIcon, icon } from "./icons.js";
 import { api } from "./api.js";
 import { toast } from "./toast.js";
@@ -72,6 +72,7 @@ export function createInspector(
     const pieces = context.hit?.pieces ?? null;
     const starred = `<time datetime="${escapeHtml(item.at)}">${dateLabel(item.date)}</time>${item.atKind === "star" ? " 点的星" : " 收进来"}<i>·</i>${ago(item.date, db.today)}`;
     const cat = item.category;
+    const tags = previewTags(item);
     const snippet = context.hit?.snippet;
     const matched = snippet
       ? `<p class="insp-hit"><b>对上了${snippet.label ? `「${escapeHtml(snippet.label)}」` : ""}</b>${highlight(snippet.text, pieces)}</p>`
@@ -93,8 +94,9 @@ export function createInspector(
       item.aliases?.length
         ? `<section><h3>别人会怎么叫它</h3><p>${highlight(item.aliases.join("、"), pieces)}</p></section>`
         : "",
-      item.utags?.length || item.ttags?.length
-        ? `<section><h3>标签<small>点一个，找同样标签的</small></h3>${item.utags?.length ? `<div class="insp-tags" aria-label="用途标签">${tagButtons(item.utags, pieces)}</div>` : ""}${item.ttags?.length ? `<div class="insp-tags insp-tags--tech" aria-label="技术标签">${tagButtons(item.ttags, pieces)}</div>` : ""}</section>`
+      // 用途和技术标签放进同一组，靠同一个间距换行（分两组时两排之间会贴在一起）
+      tags.length
+        ? `<section><h3>标签<small>点一个，找同样标签的</small></h3><div class="insp-tags">${tagButtons(tags, pieces)}</div></section>`
         : "",
       `<section><h3>GitHub 上的原话</h3><p class="insp-desc">${highlight(item.desc || "没有写简介", pieces)}</p><dl class="insp-facts">${item.pushed ? `<div><dt>最近更新</dt><dd>${dateLabel(new Date(item.pushed))}</dd></div>` : ""}${item.archivedOnGitHub ? "<div><dt>状态</dt><dd>作者已在 GitHub 上归档</dd></div>" : ""}${item.source === "manual" ? "<div><dt>来源</dt><dd>贴链接收藏</dd></div>" : ""}</dl></section>`,
       context.related?.length

@@ -4,5 +4,5 @@
  */
 export { createSearcher, parseTerms, highlight } from "./public/home/search.js";
 export { parseTimeCue, rangeFromMonths } from "./public/home/timecue.js";
-export { prepareLibrary } from "./public/home/data.js";
+export { prepareLibrary, previewTags } from "./public/home/data.js";
 export { computeLayout, readTiers, tierFor } from "./public/home/layout.js";
