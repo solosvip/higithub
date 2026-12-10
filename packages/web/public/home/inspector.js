@@ -131,11 +131,13 @@ export function createInspector(
       kind
     ]
       .map((tag) => `<option value="${escapeHtml(tag)}"></option>`)
-      .join("")}</datalist></fieldset>`;
+      .join(
+        ""
+      )}</datalist><p class="edit-error" data-tag-error role="alert" hidden></p></fieldset>`;
   }
 
   function editHtml(item) {
-    return `<form class="insp-edit" data-edit-form><h2 class="insp-edit-title">改简介和标签</h2><label class="edit-label" for="edit-one">一句话简介</label><input class="edit-input" id="edit-one" name="one" type="text" required maxlength="${Math.max(db.limits.oneLine, (item.one ?? "").length)}" value="${escapeHtml(item.one ?? "")}">${tagEditor("utags", "用途标签", item.utags ?? [], db.limits.usageTag)}${tagEditor("ttags", "技术标签", item.ttags ?? [], db.limits.techTag)}<p class="edit-error" role="alert" hidden></p><div class="edit-actions"><button class="btn btn--primary" type="submit">保存</button><button class="btn btn--ghost" type="button" data-act="cancel-edit">取消</button></div></form>`;
+    return `<form class="insp-edit" data-edit-form><h2 class="insp-edit-title">改简介和标签</h2><label class="edit-label" for="edit-one">一句话简介</label><input class="edit-input" id="edit-one" name="one" type="text" required maxlength="${Math.max(db.limits.oneLine, (item.one ?? "").length)}" value="${escapeHtml(item.one ?? "")}">${tagEditor("utags", "用途标签", item.utags ?? [], db.limits.usageTag)}${tagEditor("ttags", "技术标签", item.ttags ?? [], db.limits.techTag)}<p class="edit-error" data-save-error role="alert" hidden></p><div class="edit-actions"><button class="btn btn--primary" type="submit">保存</button><button class="btn btn--ghost" type="button" data-act="cancel-edit">取消</button></div></form>`;
   }
 
   function footHtml(item) {
@@ -283,7 +285,8 @@ export function createInspector(
     const existing = [...chips.querySelectorAll(".edit-chip > span")].map(
       (node) => node.textContent
     );
-    const error = fieldset.closest("form").querySelector(".edit-error");
+    // 提示写在这一组标签自己下面
+    const error = fieldset.querySelector("[data-tag-error]");
     error.hidden = true;
     if (fieldset.dataset.kind === "utags") {
       // 表里有同一个就用表里的写法
@@ -311,7 +314,7 @@ export function createInspector(
       [...form.querySelectorAll(`[data-kind="${kind}"] .edit-chip > span`)].map(
         (node) => node.textContent
       );
-    const error = form.querySelector(".edit-error");
+    const error = form.querySelector("[data-save-error]");
     error.hidden = true;
     const data = await run(() =>
       api
@@ -377,8 +380,12 @@ export function createInspector(
 
   root.addEventListener("click", (event) => {
     const target = event.target;
-    if (target.closest("[data-remove-tag]"))
+    if (target.closest("[data-remove-tag]")) {
+      // 去掉一个以后「最多 4 个」的提示就过时了
+      target.closest("fieldset").querySelector("[data-tag-error]").hidden =
+        true;
       return target.closest(".edit-chip").remove();
+    }
     if (target.closest("[data-add-tag]"))
       return addTag(target.closest("fieldset"));
     const tag = target.closest("[data-tag]");
