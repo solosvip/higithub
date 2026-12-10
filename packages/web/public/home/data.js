@@ -110,6 +110,17 @@ export function ago(date, today) {
   return rest ? `${years} 年 ${rest} 个月前` : `${years} 年前`;
 }
 
+/** 预览栏里的标签：用途在前、技术在后放成一组，大小写不同的重名只留第一个 */
+export function previewTags(item) {
+  const seen = new Set();
+  return [...(item.utags ?? []), ...(item.ttags ?? [])].filter((tag) => {
+    const key = tag.toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 export const pad2 = (n) => String(n).padStart(2, "0");
 export const dateLabel = (date) =>
   `${date.getFullYear()}.${pad2(date.getMonth() + 1)}.${pad2(date.getDate())}`;

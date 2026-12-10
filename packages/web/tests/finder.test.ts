@@ -9,6 +9,7 @@ import {
   parseTerms,
   parseTimeCue,
   prepareLibrary,
+  previewTags,
   rangeFromMonths,
   readTiers,
   tierFor,
@@ -191,6 +192,18 @@ test("时间说法后面跟个「的」：只按时间筛，「的」不当搜�
     [{ type: "cjk", text: "图" }],
     "单打一个实字照样能搜"
   );
+});
+
+test("预览栏的标签并成一组：用途在前、技术在后，大小写不同的重名只留一个", () => {
+  assert.deepEqual(
+    previewTags({
+      utags: ["剪视频", "FFmpeg", "转格式"],
+      ttags: ["ffmpeg", "Python", "转格式"],
+    }),
+    ["剪视频", "FFmpeg", "转格式", "Python"]
+  );
+  assert.deepEqual(previewTags({ utags: [], ttags: ["Rust"] }), ["Rust"]);
+  assert.deepEqual(previewTags({}), []);
 });
 
 test("时间轴上拖出来的范围：从哪个月到哪个月，反着拖也一样", () => {
