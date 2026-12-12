@@ -1,0 +1,124 @@
+{
+  "说明": "护栏脚本（scripts/guard/）的项目配置。每一项都是「说明 + 值」：只改「值」。行数、行宽的数字只写在这里，AGENTS.md 不重复；文档地图改了，要同步改 AGENTS.md D 段的表或 H 段「文档地图补充」。",
+  "source_extensions": {
+    "说明": "源码文件的扩展名：这些文件要查行数（不超过上限、超过「只许变短线」的只许变短）和行宽。本项目用到别的语言就往里加。",
+    "值": [
+      ".py", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".vue", ".svelte", ".html", ".css", ".scss", ".sass", ".less",
+      ".swift", ".m", ".mm", ".kt", ".java", ".go", ".rs", ".rb", ".php", ".c", ".h", ".cc", ".cpp", ".hpp", ".cs", ".dart",
+      ".lua", ".sh", ".zsh", ".bash", ".sql"
+    ]
+  },
+  "ui_extensions": {
+    "说明": "界面文件的扩展名：提交时暂存了这类文件（或下面 ui_paths 里的文件），提交前拷问会多问 ui_question 那一句。",
+    "值": [".html", ".css", ".scss", ".sass", ".less", ".vue", ".svelte", ".jsx", ".tsx", ".swift"]
+  },
+  "ui_paths": {
+    "说明": "扩展名认不出、但也算界面的路径（比如画界面的 .js 都放在一个目录里）。写法同 skip_paths：以 / 结尾是整个目录。没有就留空。",
+    "值": ["packages/web/public/"]
+  },
+  "ui_question": {
+    "说明": "改了界面文件时多问的那一句。设计系统按设计提炼做的（间距是 4 的倍数）就用默认；照搬旧版像素、本来不在 4px 网格上的项目，换成自己的问法。",
+    "值": "有没有写死颜色或尺寸（应引用 DESIGN.md 的令牌）？间距是不是在 4px 网格上？"
+  },
+  "skip_paths": {
+    "说明": [
+      "不查的路径：生成出来的文件、原样放进仓库的第三方代码。这些路径不查行数、行宽，也不查文档登记。",
+      "写法：以 / 结尾表示整个目录（如 \"vendor/\"）；否则是单个文件或通配（如 \"src/generated/*.js\"，* 可以跨目录）。",
+      "node_modules 和交换区总是不查，不用写。"
+    ],
+    "值": [
+      "packages/web/public/tokens.css",
+      "packages/web/tests/server.test.ts",
+      "packages/web/public/settings.css",
+      "packages/web/public/app.css",
+      "packages/web/lib/server.ts",
+      "packages/web/public/home.css",
+      "packages/catalog/lib/catalog.ts",
+      "packages/catalog/tests/catalog.test.ts",
+      "packages/github/tests/repository.test.ts",
+      "packages/web/public/home/main.js",
+      "packages/web/tests/bring-in.test.ts",
+      "packages/catalog/lib/usage-tag-table.ts",
+      "packages/github/lib/repository.ts",
+      "packages/auth/lib/authentication.ts",
+      "packages/imports/lib/import-queue.ts",
+      "packages/web/public/settings/sections/categories.js",
+      "packages/catalog/lib/usage-tags.ts",
+      "packages/covers/lib/covers.ts",
+      "packages/web/public/settings/sections/tags.js",
+      "packages/web/public/home/inspector.js"
+    ]
+  },
+  "doc_extensions": {
+    "说明": "算「文档」的扩展名：仓库里这类文件必须登记在下面的文档地图里，否则检查报红。",
+    "值": [".md", ".txt", ".rst", ".pdf", ".docx"]
+  },
+  "doc_map": {
+    "说明": "文档地图：允许出现的文档路径（正则，要整条路径都对上）。必须和 AGENTS.md D 段的表、H 段「文档地图补充」一致；新登记一类文档时，先改 AGENTS.md，再在这里加一条。",
+    "值": [
+      "README\\.md",
+      "AGENTS\\.md",
+      "CONTEXT\\.md",
+      "DESIGN\\.md",
+      "todolist\\.md",
+      "版本管理\\.md",
+      "HiGitHub 产品需求\\.md",
+      "packages/README\\.md",
+      "docs/adr/.+\\.md",
+      "docs/agents/.+",
+      "docs/验收/.+",
+      "docs/事故档案\\.md",
+      "docs/安全清单\\.md",
+      "docs/封面提示词\\.md",
+      "packages/web/public/fonts/.+\\.txt",
+      "\\.github/.+\\.md"
+    ]
+  },
+  "not_doc_paths": {
+    "说明": "扩展名像文档、其实是程序要读的清单（比如 Python 的 requirements.txt）：不当文档查。正则，要整条路径都对上。",
+    "值": ["(.*/)?requirements[^/]*\\.txt", "(.*/)?constraints[^/]*\\.txt", "(.*/)?CMakeLists\\.txt", "(.*/)?robots\\.txt"]
+  },
+  "line_limit": {
+    "说明": "任何源码文件的行数上限（硬底线）。",
+    "值": 900
+  },
+  "shrink_only_from": {
+    "说明": "「只许变短」线：已经超过这么多行的源码文件，之后只许变短、不许变长；新写的文件超过它，提交前要先判断是否只管一件事。",
+    "值": 500
+  },
+  "line_width": {
+    "说明": "新写或改动的源码行最多多少个字符（一个汉字算一个）。网址、data: 数据、很长的编码串拆不开，不算；原有的长行不改就不拦。",
+    "值": 160
+  },
+  "keep_paths": {
+    "说明": "留档的目录：里面的文件只许加、改、改名（工单标已完成要改名），不许删。以 / 结尾的是整个目录，不以 / 结尾的是单个文件。",
+    "值": ["docs/adr/"]
+  },
+  "exchange_dir": {
+    "说明": "交换区目录名（在项目根下）：几个 AI 之间传临时材料用，不进 git（要写进 .gitignore）。各项检查都跳过它。",
+    "值": "项目测试文件"
+  },
+  "commit_questions": {
+    "说明": "提交前拷问在通用的几问之后，再问本项目特有的，一句一问（项目禁用的依赖、测试文件必须的写法这类，通用几问问不到的）。没有就留空。",
+    "值": [
+      "这是公开仓库：示例和测试里用的是不是占位值（没有真实账号、域名、服务器地址、邮箱）？.env、数据库、备份、个人部署说明、试验数据有没有混进来？",
+      "有没有顺手改掉代码和部署环境里的内部代号 hotgithub（包名、数据库文件、容器与服务名等，不改，见 docs/adr/0003）？"
+    ]
+  },
+  "pre_commit_commands": {
+    "说明": "git 提交前检查在套件那几项（行数、行宽、密钥）之后，再按顺序跑的本项目自己的检查：一条命令写成字符串列表（如 [\"npm\", \"run\", \"check:staged\"]），在项目根目录执行，退出码不是 0 就拦下。只放几秒钟跑完的；单元测试、构建交给 CI。不要改 .githooks/pre-commit。没有就留空。",
+    "值": [
+      ["npx", "lint-staged"],
+      ["npm", "run", "typecheck"],
+      ["npm", "run", "lint:boundaries"],
+      ["npm", "run", "check:tokens"],
+      ["npm", "run", "lint:styles"],
+      ["npm", "run", "lint:name"],
+      ["npm", "test"]
+    ]
+  },
+  "test_dirs": {
+    "说明": "检查入口「自动测试」那一步跑哪几个目录下的 unittest（python3 -m unittest discover -s 目录 -t .）。项目自己的测试要特别的运行环境（比如模块搜索路径、要先装依赖），已经写进 scripts/check.py 的 PROJECT_CHECKS 用自己的命令跑的，这里只写 tests/guard，免得跑两遍。",
+    "值": ["tests"]
+  }
+}

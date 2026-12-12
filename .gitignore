@@ -12,3 +12,8 @@ node_modules/
 # 个人部署资料、工作稿与试验数据留在本地。
 /.local/
 /.scratch/
+
+# 测试材料和一次性脚本（AGENTS.md D 段）、护栏脚本的缓存、本机的 Claude Code 设置
+/项目测试文件/
+__pycache__/
+.claude/settings.local.json

@@ -1,0 +1,32 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -d \"$CLAUDE_PROJECT_DIR/scripts/guard\" ] || exit 0; python3 -B \"$CLAUDE_PROJECT_DIR/scripts/guard/session_start.py\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -d \"$CLAUDE_PROJECT_DIR/scripts/guard\" ] || exit 0; python3 -B \"$CLAUDE_PROJECT_DIR/scripts/guard/hook_commit_review.py\"",
+            "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "[ -d \"$CLAUDE_PROJECT_DIR/scripts/guard\" ] || exit 0; python3 -B \"$CLAUDE_PROJECT_DIR/scripts/guard/hook_main_guard.py\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "r=$(git rev-parse --show-toplevel 2>/dev/null); [ -d \"$r/scripts/guard\" ] || exit 0; python3 -B \"$r/scripts/guard/hook_commit_review.py\"",
+            "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "r=$(git rev-parse --show-toplevel 2>/dev/null); [ -d \"$r/scripts/guard\" ] || exit 0; python3 -B \"$r/scripts/guard/hook_main_guard.py\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

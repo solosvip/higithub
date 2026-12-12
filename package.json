@@ -22,13 +22,13 @@
     "verify:backup": "node scripts/verify-backup.mjs",
     "format:check": "prettier --check packages scripts .github package.json compose.yaml README.md",
     "check:shell": "bash -n scripts/*.sh",
-    "check": "npm run format:check && npm run check:shell && npm run typecheck && npm run lint:boundaries && npm run check:tokens && npm run lint:styles && npm run lint:name && npm test",
-    "prepare": "husky"
+    "check": "python3 -B scripts/check.py --base HEAD && npm run check:project",
+    "check:project": "npm run format:check && npm run check:shell && npm run typecheck && npm run lint:boundaries && npm run check:tokens && npm run lint:styles && npm run lint:name && npm test",
+    "prepare": "node -e \"try{require('child_process').execSync('git config core.hooksPath .githooks',{stdio:'ignore'})}catch{}\""
   },
   "devDependencies": {
     "@types/node": "^26.1.1",
     "dependency-cruiser": "^18.1.0",
-    "husky": "^9.1.7",
     "lint-staged": "^17.1.0",
     "prettier": "^3.9.5",
     "typescript": "^6.0.3"
