@@ -21,8 +21,8 @@ from .helpers import (KIT_ROOT, PROTECTION_FIXTURE, REPO_FIXTURE, TempRepo, bin_
 KIT_CONFIG = json.loads((KIT_ROOT / 'scripts' / 'github' / 'main-protection.json').read_text(encoding='utf-8'))
 CONFIG = fixed_contract(KIT_CONFIG)                                     # 套件测试不读项目自己填的值
 CONFIG.update(lockMain=True, lockMainNote='', localOnlyNote='')
-# 底线：只开普通合并（合并不压缩，回退才能细到某一次提交）、合并后自动删远端分支。
-# 用户定了和它不同的（比如这一阶段不改仓库设置，或项目一直用压缩合并、只留压缩合并），
+# 底线：只开普通合并（合并不压缩，回退才能细到某一次提交）、合并后自动删远端分支、合并前先同步最新 main。
+# 用户定了和它不同的（比如这一阶段不改仓库设置，或项目一直用压缩合并、只留压缩合并，或检查一轮很慢、不要求先同步），
 # 约定文件照实际写，并在 repoSettingsNote 写清哪天、谁定的
 BASELINE_SETTINGS = (('allow_merge_commit', True, '关掉普通合并'), ('allow_squash_merge', False, '允许压缩合并'),
                      ('allow_rebase_merge', False, '允许变基合并'), ('delete_branch_on_merge', True, '合并后不自动删分支'))
@@ -30,7 +30,10 @@ BASELINE_SETTINGS = (('allow_merge_commit', True, '关掉普通合并'), ('allow
 
 def looser_settings(config):
     settings = config['repoSettings']
-    return [name for key, want, name in BASELINE_SETTINGS if settings.get(key) is not want]
+    loose = [name for key, want, name in BASELINE_SETTINGS if settings.get(key) is not want]
+    if config['protection']['required_status_checks'].get('strict') is not True:
+        loose.append('合并前不要求先同步最新 main')
+    return loose
 
 
 NO_LOCK = dict(CONFIG, lockMain=False, lockMainNote='2026-12-06 用户同意：免费账号的私有仓库上不了锁，只靠本机钩子')
@@ -45,7 +48,6 @@ class BaselineTest(unittest.TestCase):
         self.assertIs(protection['allow_force_pushes'], False)
         self.assertIs(protection['allow_deletions'], False)
         self.assertEqual(protection['required_pull_request_reviews']['required_approving_review_count'], 0)
-        self.assertIs(protection['required_status_checks']['strict'], True, '合并前必须先同步最新 main')
         checks = protection['required_status_checks']['checks']
         self.assertTrue(checks, '至少一项必过检查')
         self.assertTrue(all(c.get('context') and c.get('app_id') == 15368 for c in checks), '必过检查来自 GitHub Actions、有名字')
@@ -67,6 +69,10 @@ class BaselineTest(unittest.TestCase):
         squash_only['repoSettings'].update(allow_merge_commit=False, allow_squash_merge=True)
         self.assertEqual(looser_settings(squash_only), ['关掉普通合并', '允许压缩合并'],
                          '只用压缩合并的项目可以关掉普通合并，但和底线不同，要在 repoSettingsNote 写清谁定的')
+        no_sync = copy.deepcopy(CONFIG)
+        no_sync['protection']['required_status_checks']['strict'] = False
+        self.assertEqual(looser_settings(no_sync), ['合并前不要求先同步最新 main'],
+                         '检查一轮很慢的项目可以不要求先同步，但和底线不同，要在 repoSettingsNote 写清谁定的')
 
     def test_placeholders_are_reported_until_filled(self):
         self.assertEqual(len(unfilled_items({'repo': 'OWNER/REPO', 'repoSettings': {'private': '按实际填'}})), 2)
