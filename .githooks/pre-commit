@@ -1,0 +1,6 @@
+#!/bin/sh
+# git 提交前检查：暂存的源码不得违反文件行数和行宽规则（AGENTS.md E 段，数字在 scripts/guard/guard.json）。
+# 不管是哪个 AI 工具还是手动提交都会经过这里。由 scripts/guard/session_start.py 在开会话时启用
+# （git config core.hooksPath .githooks）。用户同意的行数例外用 git commit --no-verify 绕开，见 scripts/guard/file_lines.py。
+# git 运行钩子时，当前目录就是仓库（或 worktree）的根目录，所以这里用相对路径。
+exec python3 -B scripts/guard/git_hook.py pre-commit

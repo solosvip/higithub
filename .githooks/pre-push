@@ -1,0 +1,4 @@
+#!/bin/sh
+# git 推送时的主线守卫：不许向 main 推送（远端还没有 main 时的第一次推送除外）。
+# GitHub 上 main 上了锁的话推了也会被拒绝；这里先拦下，并说明该怎么做（推分支、开 PR）。
+exec python3 -B scripts/guard/git_hook.py pre-push "$@"
