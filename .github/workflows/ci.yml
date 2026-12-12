@@ -1,13 +1,32 @@
 name: 检查 HiGitHub
 
+# 每个 PR 和每次推 main 都跑两路：
+# - 护栏：scripts/check.py（行数、行宽、密钥逐个提交查，外加文档登记、规则文件、钩子登记、锁约定和护栏自己的测试）
+# - verify：本项目自己的检查（npm run check:project）和容器验收
+# 两路的任务名（护栏、verify）就是 scripts/github/main-protection.json 里「必须通过的检查」，改名要两边一起改。
+# 只在推 main 时跑推送这一路：新分支第一次推送没有比较基准，护栏会整仓查行数，旧的大文件会报红；分支上的改动走 PR 检查。
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
   contents: read
 
 jobs:
+  guard:
+    name: 护栏
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # 要拿到基准提交，才能比「改前 → 改后」
+      - name: 护栏检查
+        env:
+          # PR：和目标分支比；推 main：和推之前的 main 比
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: python3 scripts/check.py --base "$BASE"
   verify:
     runs-on: ubuntu-26.04
     timeout-minutes: 20
@@ -18,5 +37,5 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run check
+      - run: npm run check:project
       - run: npm run test:container

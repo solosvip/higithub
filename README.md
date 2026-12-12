@@ -140,7 +140,9 @@ npm run verify:backup -- ./backups/hotgithub-YYYY-MM-DD.sqlite
 npm run check
 ```
 
-检查包含格式、Shell 语法、类型、模块依赖、设计令牌、样式、命名和行为测试。修改设计规范后，可用 `npm run generate:tokens` 重新生成设计令牌。
+检查先跑护栏 `python3 scripts/check.py`（文档登记、规则文件、钩子登记、锁约定和护栏自己的测试；需要 Python 3.9 或更高版本），再跑本项目自己的检查 `npm run check:project`：格式、Shell 语法、类型、模块依赖、设计令牌、样式、命名和行为测试。修改设计规范后，可用 `npm run generate:tokens` 重新生成设计令牌。
+
+`npm install` 会启用仓库自带的 git 钩子（`.githooks/`）：提交前检查暂存改动的行数、行宽和密钥，再自动排版并跑上面那几项检查；不能在 `main` 上提交、不能推送到 `main`，改动请开分支、提 PR。行数规则：超过 500 行的源码文件只许变短（已经超过 900 行的也一样），新文件不超过 900 行；数字在 `scripts/guard/guard.json`。
 
 安装 Docker 后可额外运行：
 
@@ -150,7 +152,7 @@ npm run test:container
 
 `npm run test:live` 会访问真实 GitHub 和 AI 服务，需要另行提供 `LIVE_TEST_GITHUB_TOKEN`、`AI_API_KEY`、`AI_BASE_URL`、`AI_MODEL`，并可能产生 AI 调用费用。
 
-GitHub Actions 会自动运行代码检查和容器验收，无需提供部署密钥或 AI API 密钥。
+GitHub Actions 在每个 PR 和每次推 `main` 时自动运行护栏检查（行数、行宽、密钥逐个提交查）、代码检查和容器验收，无需提供部署密钥或 AI API 密钥。
 
 ## 许可证
 

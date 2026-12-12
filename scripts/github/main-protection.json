@@ -1,0 +1,69 @@
+{
+  "说明": [
+    "main 的锁约定的样子。scripts/guard/github_lock.py 拿它只读核对 GitHub 上的实际设置（每次开 Claude Code 会话自动跑一次），",
+    "用户同意后加 --apply 按它写回。repo 和 repoSettings.private 由项目初始化时按实际填。",
+    "要放松这里的任何一项，必须经 PR，并同步改 tests/guard/test_github_lock.py 里钉住的底线；用户定了不上锁、仓库设置比底线松的，写进 lockMainNote、repoSettingsNote。"
+  ],
+  "字段说明": {
+    "repo": "GitHub 上的「账号/仓库名」，比如 someone/my-project",
+    "branch": "受保护的主线分支",
+    "lockMain / lockMainNote": [
+      "要不要给 main 上锁，默认 true。免费账号下的私有仓库（GitHub 不让上锁），或用户定了不上锁，并且用户同意只靠本机钩子把关时，才改成 false，",
+      "同时在 lockMainNote 写清哪天、谁同意的、为什么；这时体检只核对仓库设置和本机钩子，--apply 也不碰 main 的保护"
+    ],
+    "localOnlyNote": [
+      "用户定了先不建 GitHub 仓库时，写哪天、谁定的。写了、本地也确实没有远端时，体检只核对本机 git 钩子，不报「约定没填好」；",
+      "建了仓库后清空它，再按实际填 repo 和 private"
+    ],
+    "workflow": [
+      "必过检查所在的检查流程文件，默认套件自带的 .github/workflows/check.yml。项目原有的检查流程和部署、缓存脚本绑在一起、",
+      "改名有风险时，原样留用，这里写它的路径、下面 checks 写它的必过任务名，在它里面加一步跑 scripts/check.py"
+    ],
+    "protection.required_status_checks": [
+      "必须通过的检查：check 是 workflow 那个文件里检查任务的名字（两边必须一致，scripts/check.py 会核对），",
+      "app_id 15368 表示它来自 GitHub Actions；strict 表示合并前分支必须先同步最新 main"
+    ],
+    "protection.enforce_admins": "管理员也受同样限制：用户自己的账号和 AI 用的是同一个，不受限就等于没锁",
+    "protection.required_pull_request_reviews": "必须经 PR 才能改 main；需要 0 个人批准（一个人维护的项目不卡审批）",
+    "protection.allow_force_pushes / allow_deletions": "禁止强推、禁止删除 main",
+    "repoSettings": "只允许普通合并（PR 里的每次提交原样进 main，回退能细到某一次提交）；合并后自动删远端分支；private 是仓库是否私有",
+    "repoSettingsNote": [
+      "用户定了仓库设置比上面的底线松（比如这一阶段不改 GitHub 设置，压缩合并照开）时，repoSettings 照 GitHub 上的实际写，",
+      "在这里写清哪天、谁定的、为什么；没写就报红（tests/guard/test_github_lock.py 的底线测试）。普通合并必须开着，不能放松"
+    ]
+  },
+  "repo": "solosvip/higithub",
+  "branch": "main",
+  "workflow": ".github/workflows/ci.yml",
+  "lockMain": false,
+  "lockMainNote": "2026-12-11 规则升级时照 GitHub 现状写：main 还没上锁，靠本机钩子（主线守卫、git 钩子）把关；公开仓库能免费上锁，锁不锁发问答台等用户定，定之前不改 GitHub",
+  "repoSettingsNote": "2026-12-11 规则升级时照 GitHub 现状写：PR 一直用压缩合并（一个 PR 一个版本号、main 上一个提交），变基合并开着没用过，合并后不自动删分支；改不改发问答台等用户定，定之前不改 GitHub",
+  "localOnlyNote": "",
+  "protection": {
+    "required_status_checks": {
+      "strict": true,
+      "checks": [{ "context": "护栏", "app_id": 15368 }, { "context": "verify", "app_id": 15368 }]
+    },
+    "enforce_admins": true,
+    "required_pull_request_reviews": {
+      "dismiss_stale_reviews": false,
+      "require_code_owner_reviews": false,
+      "required_approving_review_count": 0
+    },
+    "restrictions": null,
+    "required_linear_history": false,
+    "allow_force_pushes": false,
+    "allow_deletions": false,
+    "block_creations": false,
+    "required_conversation_resolution": false,
+    "lock_branch": false,
+    "allow_fork_syncing": false
+  },
+  "repoSettings": {
+    "private": false,
+    "allow_merge_commit": true,
+    "allow_squash_merge": true,
+    "allow_rebase_merge": true,
+    "delete_branch_on_merge": false
+  }
+}

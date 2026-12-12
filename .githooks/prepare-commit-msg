@@ -1,0 +1,4 @@
+#!/bin/sh
+# git 提交时的主线守卫：main 上不许新建提交（仓库还没有任何提交时的第一次除外）。
+# 不放在 pre-commit：git commit --no-verify 绕得开 pre-commit，绕不开这里；合并提交也会经过这里。
+exec python3 -B scripts/guard/git_hook.py prepare-commit-msg "$@"

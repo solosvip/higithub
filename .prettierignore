@@ -1,1 +1,11 @@
 packages/web/public/tokens.css
+
+# 护栏套件（sxx-project-init）的文件和套件原样保持一致，升级时整体换，不排版
+scripts/check.py
+scripts/guard/
+scripts/github/
+tests/guard/
+.githooks/
+.claude/
+.codex/
+.github/pull_request_template.md
