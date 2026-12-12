@@ -26,6 +26,7 @@ import { parseLink } from "./link.js";
 import { freshNote, pendingItem } from "./arrivals.js";
 import { createSync } from "./sync.js";
 import { createFirstRun } from "./first-run.js";
+import { isEnter } from "./keys.js";
 
 const raw = JSON.parse(document.getElementById("library-data").textContent);
 const db = prepareLibrary(raw, new Date());
@@ -309,7 +310,7 @@ const finder = createFinder({
     if (event.key === "ArrowDown") {
       event.preventDefault();
       enterWall();
-    } else if (event.key === "Enter" && !(event.metaKey || event.ctrlKey)) {
+    } else if (isEnter(event) && !(event.metaKey || event.ctrlKey)) {
       event.preventDefault();
       // 没收藏的网址：回车只把焦点交给按钮，要不要花这一次 AI 由他按
       if (latest?.link && !latest.main.length)
@@ -930,7 +931,7 @@ document.addEventListener("keydown", (event) => {
     Boolean(target.closest("input, textarea, select, [contenteditable]")) &&
     !inFinder;
 
-  if (mod && event.key === "Enter" && !inForm) {
+  if (mod && isEnter(event) && !inForm) {
     event.preventDefault();
     return openGithub(state.sel ?? wall.order()[0]);
   }

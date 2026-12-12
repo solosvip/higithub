@@ -3,6 +3,7 @@
 
 import { icon } from "./icons.js";
 import { escapeHtml } from "./search.js";
+import { fromIme } from "./keys.js";
 
 const EXAMPLES = [
   "给视频加字幕的",
@@ -44,7 +45,7 @@ export function createFinder({ onInput, onClearTime, onClearAll, onKey }) {
     emit();
   });
   input.addEventListener("keydown", (event) => {
-    if (event.isComposing || composing) return;
+    if (fromIme(event) || composing) return;
     onKey(event);
   });
   timeChip.addEventListener("click", () => {
