@@ -22,9 +22,10 @@ KIT_CONFIG = json.loads((KIT_ROOT / 'scripts' / 'github' / 'main-protection.json
 CONFIG = fixed_contract(KIT_CONFIG)                                     # 套件测试不读项目自己填的值
 CONFIG.update(lockMain=True, lockMainNote='', localOnlyNote='')
 # 底线：只开普通合并（合并不压缩，回退才能细到某一次提交）、合并后自动删远端分支。
-# 用户定了比它松的（比如这一阶段不改仓库设置），约定文件照实际写，并在 repoSettingsNote 写清哪天、谁定的
-BASELINE_SETTINGS = (('allow_squash_merge', False, '允许压缩合并'), ('allow_rebase_merge', False, '允许变基合并'),
-                     ('delete_branch_on_merge', True, '合并后不自动删分支'))
+# 用户定了和它不同的（比如这一阶段不改仓库设置，或项目一直用压缩合并、只留压缩合并），
+# 约定文件照实际写，并在 repoSettingsNote 写清哪天、谁定的
+BASELINE_SETTINGS = (('allow_merge_commit', True, '关掉普通合并'), ('allow_squash_merge', False, '允许压缩合并'),
+                     ('allow_rebase_merge', False, '允许变基合并'), ('delete_branch_on_merge', True, '合并后不自动删分支'))
 
 
 def looser_settings(config):
@@ -48,7 +49,8 @@ class BaselineTest(unittest.TestCase):
         checks = protection['required_status_checks']['checks']
         self.assertTrue(checks, '至少一项必过检查')
         self.assertTrue(all(c.get('context') and c.get('app_id') == 15368 for c in checks), '必过检查来自 GitHub Actions、有名字')
-        self.assertIs(settings['allow_merge_commit'], True, '普通合并要开着：PR 里的每次提交原样进 main')
+        merges = ('allow_merge_commit', 'allow_squash_merge', 'allow_rebase_merge')
+        self.assertTrue(any(settings.get(key) is True for key in merges), '至少开一种合并方式，否则 PR 合不进 main')
         loose = looser_settings(KIT_CONFIG)
         if loose:
             self.assertTrue(str(KIT_CONFIG.get('repoSettingsNote') or '').strip(),
@@ -61,6 +63,10 @@ class BaselineTest(unittest.TestCase):
         loose = copy.deepcopy(CONFIG)
         loose['repoSettings'].update(allow_squash_merge=True, delete_branch_on_merge=False)
         self.assertEqual(looser_settings(loose), ['允许压缩合并', '合并后不自动删分支'])
+        squash_only = copy.deepcopy(CONFIG)
+        squash_only['repoSettings'].update(allow_merge_commit=False, allow_squash_merge=True)
+        self.assertEqual(looser_settings(squash_only), ['关掉普通合并', '允许压缩合并'],
+                         '只用压缩合并的项目可以关掉普通合并，但和底线不同，要在 repoSettingsNote 写清谁定的')
 
     def test_placeholders_are_reported_until_filled(self):
         self.assertEqual(len(unfilled_items({'repo': 'OWNER/REPO', 'repoSettings': {'private': '按实际填'}})), 2)

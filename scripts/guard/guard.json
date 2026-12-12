@@ -26,7 +26,28 @@
       "写法：以 / 结尾表示整个目录（如 \"vendor/\"）；否则是单个文件或通配（如 \"src/generated/*.js\"，* 可以跨目录）。",
       "node_modules 和交换区总是不查，不用写。"
     ],
-    "值": ["packages/web/public/tokens.css"]
+    "值": [
+      "packages/web/public/tokens.css",
+      "packages/web/tests/server.test.ts",
+      "packages/web/public/settings.css",
+      "packages/web/public/app.css",
+      "packages/web/lib/server.ts",
+      "packages/web/public/home.css",
+      "packages/catalog/lib/catalog.ts",
+      "packages/catalog/tests/catalog.test.ts",
+      "packages/github/tests/repository.test.ts",
+      "packages/web/public/home/main.js",
+      "packages/web/tests/bring-in.test.ts",
+      "packages/catalog/lib/usage-tag-table.ts",
+      "packages/github/lib/repository.ts",
+      "packages/auth/lib/authentication.ts",
+      "packages/imports/lib/import-queue.ts",
+      "packages/web/public/settings/sections/categories.js",
+      "packages/catalog/lib/usage-tags.ts",
+      "packages/covers/lib/covers.ts",
+      "packages/web/public/settings/sections/tags.js",
+      "packages/web/public/home/inspector.js"
+    ]
   },
   "doc_extensions": {
     "说明": "算「文档」的扩展名：仓库里这类文件必须登记在下面的文档地图里，否则检查报红。",

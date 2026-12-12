@@ -142,7 +142,7 @@ npm run check
 
 检查先跑护栏 `python3 scripts/check.py`（文档登记、规则文件、钩子登记、锁约定和护栏自己的测试；需要 Python 3.9 或更高版本），再跑本项目自己的检查 `npm run check:project`：格式、Shell 语法、类型、模块依赖、设计令牌、样式、命名和行为测试。修改设计规范后，可用 `npm run generate:tokens` 重新生成设计令牌。
 
-`npm install` 会启用仓库自带的 git 钩子（`.githooks/`）：提交前检查暂存改动的行数、行宽和密钥，再自动排版并跑上面那几项检查；不能在 `main` 上提交、不能推送到 `main`，改动请开分支、提 PR。行数规则：超过 500 行的源码文件只许变短（已经超过 900 行的也一样），新文件不超过 900 行；数字在 `scripts/guard/guard.json`。
+`npm install` 会启用仓库自带的 git 钩子（`.githooks/`）：提交前检查暂存改动的行数、行宽和密钥，再自动排版并跑上面那几项检查；不能在 `main` 上提交、不能推送到 `main`，改动请开分支、提 PR。行数规则：超过 500 行的源码文件只许变短，新文件不超过 900 行；数字在 `scripts/guard/guard.json`。规则启用前就超过 500 行的旧文件暂时不查，名单在同一个文件的 `skip_paths`，拆完一个划掉一个。
 
 安装 Docker 后可额外运行：
 

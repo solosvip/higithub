@@ -28,16 +28,16 @@
     "protection.allow_force_pushes / allow_deletions": "禁止强推、禁止删除 main",
     "repoSettings": "只允许普通合并（PR 里的每次提交原样进 main，回退能细到某一次提交）；合并后自动删远端分支；private 是仓库是否私有",
     "repoSettingsNote": [
-      "用户定了仓库设置比上面的底线松（比如这一阶段不改 GitHub 设置，压缩合并照开）时，repoSettings 照 GitHub 上的实际写，",
-      "在这里写清哪天、谁定的、为什么；没写就报红（tests/guard/test_github_lock.py 的底线测试）。普通合并必须开着，不能放松"
+      "用户定了仓库设置和上面的底线不同（比如这一阶段不改 GitHub 设置、压缩合并照开，或项目一直用压缩合并、只留压缩合并）时，",
+      "repoSettings 照 GitHub 上的实际写，在这里写清哪天、谁定的、为什么；没写就报红（tests/guard/test_github_lock.py 的底线测试）。至少开一种合并方式"
     ]
   },
   "repo": "solosvip/higithub",
   "branch": "main",
   "workflow": ".github/workflows/ci.yml",
-  "lockMain": false,
-  "lockMainNote": "2026-12-11 规则升级时照 GitHub 现状写：main 还没上锁，靠本机钩子（主线守卫、git 钩子）把关；公开仓库能免费上锁，锁不锁发问答台等用户定，定之前不改 GitHub",
-  "repoSettingsNote": "2026-12-11 规则升级时照 GitHub 现状写：PR 一直用压缩合并（一个 PR 一个版本号、main 上一个提交），变基合并开着没用过，合并后不自动删分支；改不改发问答台等用户定，定之前不改 GitHub",
+  "lockMain": true,
+  "lockMainNote": "",
+  "repoSettingsNote": "2026-12-11 用户在问答台定：只留压缩合并（一直这么用，一个 PR 在 main 上一个提交、一个版本号），合并后自动删分支",
   "localOnlyNote": "",
   "protection": {
     "required_status_checks": {
@@ -61,9 +61,9 @@
   },
   "repoSettings": {
     "private": false,
-    "allow_merge_commit": true,
+    "allow_merge_commit": false,
     "allow_squash_merge": true,
-    "allow_rebase_merge": true,
-    "delete_branch_on_merge": false
+    "allow_rebase_merge": false,
+    "delete_branch_on_merge": true
   }
 }

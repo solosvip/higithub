@@ -80,6 +80,7 @@
 - 命名约定：项目名叫 HiGitHub。给人看的地方——页面文字、提示语、GitHub 授权页上的应用名、文档、文件名——一律写 HiGitHub，不写旧名；代码和部署环境里的内部代号沿用全小写 `hotgithub`（包名、数据库文件、备份文件、容器与 Compose 服务名、登录凭证名、页面与服务器之间的通信标记），不改，也不要顺手改，原因见 docs/adr/0003。提交前由 `npm run lint:name`（scripts/check-product-name.mjs）检查，给人看的地方写了旧名就拦下；历史记录（版本管理.md、docs/adr/）不查。
 - 代码规范：写任何代码请遵循 [ponytail](https://github.com/DietrichGebert/ponytail) 插件的代码规范；没装这个插件时，遵循 B 段。
 - 重启与验证方式：改完运行 `npm run check`（先跑护栏，再跑本项目自己的检查 `npm run check:project`：格式、脚本语法、类型、依赖边界、令牌、样式字面量、命名、测试）；容器相关改动另运行 `npm run test:container`；`npm run test:live` 会访问真实服务，须由使用者自行配置并决定是否运行。提交时 git 钩子（`.githooks/`，`npm install` 时自动启用）先查行数、行宽和密钥，再自动排版并跑那几项检查。
+- 旧的大文件：2026-12-11 规则升级时已超过 500 行的 19 个源码文件，暂列在 `scripts/guard/guard.json` 的 `skip_paths`（用户定），不查行数和行宽；拆分工单在本机 `.scratch/拆分大文件/`。拆完一个从名单里划掉一个，不往名单里加新文件。
 - 界面与视觉规范：见项目根 `DESIGN.md`。改令牌后运行 `npm run generate:tokens`，页面和组件只引用令牌；`npm run check:tokens` 与 `npm run lint:styles` 拦截字面量样式值。
 - 部署与上线细节：部署者用 Docker Compose 自行部署（步骤见 README.md），GitHub OAuth 和 AI 配置用自己的，示例文件只放占位值。升级与迁移时保留数据、备份和对应的 `SESSION_SECRET`，不得用示例配置覆盖真实配置。公共自动化只做代码检查和容器验收；发布到自己的服务器可用通用脚本 `scripts/deploy.sh`（用法见 README.md），服务器地址、目录等参数放在本机 `.local/deploy.env`，密钥和个人服务器的其他细节同样只放本机，不进仓库。
 - 当前阶段工作方式（适用阶段：已公开发布，部署者自行部署）：
