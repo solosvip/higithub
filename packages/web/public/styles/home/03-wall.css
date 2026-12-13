@@ -1,0 +1,331 @@
+/* ==== wall.css ==== */
+/* 星标墙：每一块的样子，五档大小（s 平时 / m 候选少了 / l 只剩十来个 / x 只剩一个 / r 手机上一行一个），以及进出场。 */
+
+.stage {
+  position: relative;
+  min-height: 60vh;
+}
+.wall {
+  position: relative;
+  width: 100%;
+}
+.wall:focus-visible {
+  outline: none;
+}
+
+.tile {
+  position: absolute;
+  left: 0;
+  top: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform var(--motion-slow) var(--components-paper-motion-ease-out),
+    width var(--motion-slow) var(--components-paper-motion-ease-out),
+    height var(--motion-slow) var(--components-paper-motion-ease-out);
+}
+.tile-in {
+  position: relative;
+  height: 100%;
+  transition:
+    opacity var(--motion-base) ease var(--delay, 0ms),
+    transform var(--motion-slow) var(--components-paper-motion-ease-out)
+      var(--delay, 0ms);
+}
+.tile.no-anim,
+.tile.no-anim .tile-in,
+.tile.no-anim .tile-cover {
+  transition: none !important;
+}
+.tile.is-entering .tile-in {
+  opacity: 0;
+  transform: translate3d(0, var(--spacing-u2-5), 0) scale(0.97);
+}
+.tile.is-leaving {
+  pointer-events: none;
+  z-index: var(--components-paper-layer-below);
+}
+.tile.is-leaving .tile-in {
+  opacity: 0;
+  transform: scale(0.94);
+  transition:
+    opacity var(--components-paper-motion-quick) ease,
+    transform var(--components-paper-motion-leave) ease;
+}
+.tile.is-dim .tile-in {
+  opacity: 0.2;
+}
+
+/* 封面 */
+.tile-cover {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  border-radius: var(--rounded-paper-cover);
+  overflow: hidden;
+  background: var(--tint, var(--colors-fill-2));
+  box-shadow: var(--shadows-paper-cover);
+  transform: translateZ(0);
+  transition:
+    transform var(--motion-base) var(--components-paper-motion-ease-out),
+    box-shadow var(--motion-base) ease;
+}
+/* 封面外沿一圈极细的线：白底的封面不会和纸糊在一起。四边一致。 */
+.tile-cover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset var(--shadows-paper-thumb-edge);
+  pointer-events: none;
+}
+.tile-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity var(--components-paper-motion-fade) ease;
+}
+.tile-img.is-loaded {
+  opacity: 1;
+}
+
+/* 朋友页：封面左上角的小头像 */
+.tile-by:empty {
+  display: none;
+}
+.tile--r .tile-by {
+  left: var(--spacing-u1-5);
+  top: var(--spacing-u1-5);
+}
+
+/* 文字 */
+.tile-body {
+  padding-top: var(--spacing-u3);
+  min-width: 0;
+}
+.tile-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: 600 var(--typography-paper-size-md) / var(--spacing-u5-5)
+    var(--typography-paper-family-mono);
+  letter-spacing: -0.025em;
+  color: var(--colors-ink-1);
+}
+.tile-one,
+.tile-more,
+.tile-hit {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.tile-one {
+  margin-top: var(--spacing-u0-75);
+  /* 留几行由排版引擎按块的宽度定 */
+  -webkit-line-clamp: var(--one-lines, 2);
+  font-size: var(--typography-paper-size-base);
+  line-height: var(--spacing-u5-25);
+  color: var(--colors-ink-2);
+}
+.tile-more,
+.tile-hit,
+.tile-meta,
+.tile-actions {
+  display: none;
+}
+.tile-meta {
+  align-items: center;
+  gap: var(--spacing-u1-5);
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: var(--typography-paper-size-sm);
+  line-height: var(--spacing-u5);
+  color: var(--colors-ink-3);
+}
+.tile-meta > i {
+  color: var(--colors-ink-faint);
+}
+.tile-meta time {
+  font-family: var(--typography-paper-family-mono);
+  font-size: var(--typography-paper-size-xs);
+  letter-spacing: -0.01em;
+}
+.tile-cat {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-u1-5);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dot {
+  flex: none;
+  width: var(--spacing-u1-75);
+  height: var(--spacing-u1-75);
+  border-radius: 50%;
+  background: var(--tone, var(--colors-ink-3));
+}
+.tile-hit {
+  font-size: var(--typography-paper-size-sm);
+  line-height: var(--spacing-u5);
+  color: var(--colors-ink-2);
+}
+.tile-hit b {
+  margin-right: var(--spacing-u1-75);
+  padding: var(--spacing-u0-25) var(--spacing-u1-5);
+  border-radius: var(--spacing-u1);
+  background: var(--colors-fill-2);
+  color: var(--colors-ink-2);
+  font-weight: 500;
+  font-size: var(--typography-paper-size-xs);
+}
+.tile-state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-u1-5);
+  color: var(--colors-ink-2);
+}
+.tile-state .icon {
+  width: var(--spacing-u3-5);
+  height: var(--spacing-u3-5);
+}
+.tile-state--failed {
+  color: var(--colors-danger-ink);
+}
+
+/* 还没整理的星标：只有 GitHub 上的英文原话 */
+.tile.is-pending .tile-one {
+  color: var(--colors-ink-3);
+}
+.tile.is-pending .tile-meta {
+  display: flex;
+}
+.tile--s.is-pending .tile-meta {
+  margin-top: var(--spacing-u0-75);
+}
+/* 平时那一档只有一行说明的位置：还没整理的，这一行用来写状态 */
+.tile--s.is-pending .tile-one {
+  display: none;
+}
+
+/* 中 */
+.tile--m .tile-body {
+  padding-top: var(--spacing-u3-5);
+}
+.tile--m .tile-name {
+  font-size: var(--typography-paper-size-xl);
+  line-height: var(--spacing-u6);
+}
+.tile--m .tile-one {
+  margin-top: var(--spacing-u1);
+  font-size: var(--typography-paper-size-md);
+  line-height: var(--spacing-u5-5);
+}
+.tile--m .tile-meta {
+  display: flex;
+  margin-top: var(--spacing-u2-5);
+}
+.tile--m.has-hit .tile-meta {
+  display: none;
+}
+.tile--m.has-hit .tile-hit {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  margin-top: var(--spacing-u2-5);
+}
+
+/* 大 */
+.tile--l .tile-body {
+  display: flex;
+  flex-direction: column;
+  height: calc(100% - var(--cover-w) / 2);
+  padding-top: var(--spacing-u4);
+}
+.tile--l .tile-name {
+  flex: none;
+  font-size: var(--typography-paper-size-xxl);
+  line-height: var(--spacing-u6-5);
+}
+.tile--l .tile-one {
+  flex: none;
+  margin-top: var(--spacing-u1);
+  -webkit-line-clamp: 1;
+  font-size: var(--typography-paper-size-lg);
+  line-height: var(--spacing-u6);
+  color: var(--colors-ink-1);
+}
+.tile--l .tile-more {
+  display: -webkit-box;
+  flex: none;
+  -webkit-line-clamp: 3;
+  margin-top: var(--spacing-u2);
+  font-size: var(--typography-paper-size-base);
+  line-height: var(--spacing-u5-5);
+  color: var(--colors-ink-2);
+}
+.tile--l.has-hit .tile-hit {
+  display: -webkit-box;
+  flex: none;
+  -webkit-line-clamp: 1;
+  margin-top: var(--spacing-u2);
+  font-size: var(--typography-paper-size-base);
+  line-height: var(--spacing-u5-5);
+}
+.tile--l.has-hit .tile-more {
+  -webkit-line-clamp: 2;
+  margin-top: 0;
+}
+.tile--l .tile-meta {
+  display: flex;
+  flex: none;
+  margin-top: auto;
+  padding-bottom: var(--spacing-u0-5);
+}
+
+/* 只剩一个：就是它 */
+.tile--x .tile-in {
+  display: grid;
+  grid-template-columns: var(--cover-w) minmax(0, 1fr);
+  align-items: center;
+}
+.tile--x .tile-cover {
+  border-radius: var(--spacing-u4);
+}
+.tile--x .tile-body {
+  padding: 0 0 0 var(--spacing-u11);
+}
+.tile--x .tile-name {
+  font-size: var(--typography-paper-size-display-md);
+  font-weight: 600;
+  line-height: var(--spacing-u9);
+  letter-spacing: -0.035em;
+}
+.tile--x .tile-one {
+  margin-top: var(--spacing-u1-5);
+  -webkit-line-clamp: 2;
+  font-size: var(--typography-paper-size-title);
+  line-height: var(--spacing-u7);
+  color: var(--colors-ink-1);
+}
+.tile--x .tile-more,
+.tile--x.has-hit .tile-hit {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  margin-top: var(--spacing-u3);
+  font-size: var(--typography-paper-size-md);
+  line-height: var(--spacing-u6);
+  color: var(--colors-ink-2);
+}
+.tile--x.has-hit .tile-more {
+  display: none;
+}
+.tile--x .tile-meta {
+  display: flex;
+  margin-top: var(--spacing-u3);
+}
+.tile--x .tile-actions {
+  display: flex;
+  gap: var(--spacing-u2);
+  margin-top: var(--spacing-u5);
+}

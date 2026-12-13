@@ -1,0 +1,302 @@
+/* 窄屏：侧栏从左侧竖栏摊平成顶部两行——第一行品牌与导航，第二行横滑分类条 */
+@media (max-width: 64rem) {
+  /* 窄屏下分类是一条横向滚动的胶囊条，浮层菜单在里面必然被裁；
+     分类管理改走设置页，那一页在手机上完全可用 */
+  .row-menu {
+    display: none;
+  }
+
+  .app-shell {
+    flex-direction: column;
+  }
+
+  .sidebar {
+    align-items: center;
+    border-bottom: calc(var(--spacing-xxs) / 4) solid var(--colors-hairline);
+    flex: 0 0 auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: var(--spacing-sm);
+    height: auto;
+    overflow: visible;
+    padding: var(--spacing-sm) var(--spacing-md);
+    position: static;
+  }
+
+  .sidebar-footer {
+    margin-left: auto;
+    margin-top: 0;
+  }
+
+  .nav-list {
+    display: flex;
+    gap: var(--spacing-xxs);
+  }
+
+  .nav-item span {
+    display: none;
+  }
+
+  .account-name {
+    display: none;
+  }
+
+  .sidebar-tree {
+    flex-basis: 100%;
+    min-width: 0;
+  }
+
+  .sidebar-heading,
+  .sidebar-manage {
+    display: none;
+  }
+
+  .category-tree {
+    display: flex;
+    flex-direction: row;
+    gap: var(--spacing-xs);
+    overflow-x: auto;
+  }
+
+  .tree-node,
+  .tree-row,
+  .subcategory-list {
+    display: contents;
+  }
+
+  .category-link {
+    background: var(--colors-surface-soft);
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  /* 横滑的一条里不塞折叠箭头和加号，层级和新增都走管理页 */
+  .tree-toggle,
+  .category-tree .add-category {
+    display: none;
+  }
+}
+
+@media (max-width: 40rem) {
+  .content-header {
+    padding: var(--spacing-sm) var(--spacing-md);
+  }
+
+  .content-main {
+    padding-inline: var(--spacing-md);
+  }
+
+  .capture-form {
+    width: calc(100vw - var(--spacing-xl));
+  }
+
+  /* 窄屏上筛选条占满一行，两个下拉框可以缩窄，整条不再把页面撑宽 */
+  .controls-group {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .controls-group select {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  /* 窄屏上标签面板对齐整条工具条，不跟着中间的「标签」按钮往左冒出屏幕 */
+  .controls-group {
+    position: relative;
+  }
+
+  .tag-filter {
+    position: static;
+  }
+
+  .tag-filter-body {
+    left: 0;
+    right: 0;
+    width: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+  }
+}
+
+/* 行内操作菜单：无 JS 时是就地展开的面板，有 JS 时被脚本抬成浮层 */
+.row-menu {
+  flex: 0 0 auto;
+  position: relative;
+}
+
+.row-menu-trigger {
+  opacity: 0;
+}
+
+.tree-row:hover .row-menu-trigger,
+.row-menu[open] .row-menu-trigger,
+.row-menu-trigger:focus-visible {
+  opacity: 1;
+}
+
+/* 划过某一行时计数让位给操作入口，两个东西不挤在一起 */
+.tree-row:hover .tree-count,
+.row-menu[open] ~ .tree-count {
+  display: none;
+}
+
+.row-menu-body {
+  background: var(--colors-canvas);
+  border: calc(var(--spacing-xxs) / 4) solid var(--colors-hairline);
+  border-radius: var(--rounded-md);
+  box-shadow: var(--shadows-elevated);
+  padding: var(--spacing-xxs);
+  position: absolute;
+  right: 0;
+  top: calc(100% + var(--spacing-xxs));
+  width: calc(var(--spacing-section) * 2);
+  z-index: 40;
+}
+
+/* 有脚本时抬成浮层，脱离侧栏的滚动容器，靠底部的分类也能完整展开 */
+.js .row-menu-body {
+  left: calc(var(--menu-left, 0) * var(--spacing-xxs) / 4);
+  position: fixed;
+  right: auto;
+  top: calc(var(--menu-top, 0) * var(--spacing-xxs) / 4);
+}
+
+.row-menu-list {
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+}
+
+.row-menu-sub > summary {
+  list-style: none;
+}
+
+.row-menu-sub > summary::-webkit-details-marker {
+  display: none;
+}
+
+.row-menu-form {
+  display: flex;
+  gap: var(--spacing-xxs);
+  padding: var(--spacing-xxs) var(--spacing-xs) var(--spacing-xs);
+}
+
+/* 颜色图标在菜单里竖排：先颜色、再图标、最后确定 */
+.row-menu-appearance {
+  flex-direction: column;
+  gap: var(--spacing-xs);
+}
+
+.row-menu-form input:not([type="radio"]) {
+  border: calc(var(--spacing-xxs) / 4) solid var(--colors-hairline);
+  border-radius: var(--rounded-sm);
+  flex: 1;
+  font: inherit;
+  font-size: var(--typography-body-sm-font-size);
+  min-height: var(--components-button-quiet-height);
+  min-width: 0;
+  padding-inline: var(--spacing-xs);
+}
+
+.row-menu-item {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: var(--components-button-quiet-rounded);
+  color: var(--colors-body);
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  font-size: var(--typography-body-sm-font-size);
+  gap: var(--spacing-xs);
+  line-height: var(--typography-nav-link-line-height);
+  min-height: var(--components-button-quiet-height);
+  padding-inline: var(--spacing-xs);
+  text-align: left;
+  width: 100%;
+}
+
+.row-menu-item .icon {
+  color: var(--colors-muted-soft);
+  height: var(--components-tree-toggle-icon-size);
+  width: var(--components-tree-toggle-icon-size);
+}
+
+.row-menu-item:hover {
+  background: var(--colors-surface-soft);
+  color: var(--colors-ink);
+}
+
+.row-menu-danger {
+  color: var(--colors-error);
+}
+
+.row-menu-danger:hover {
+  background: var(--colors-hairline-soft);
+  color: var(--colors-error);
+}
+
+/* 确认删除是实体按钮，红边红字，和菜单里的红色文字项区分开 */
+.row-menu-confirm .button-secondary {
+  border-color: var(--colors-error);
+  justify-content: center;
+  width: 100%;
+}
+
+.row-menu-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-xs);
+  padding: var(--spacing-xxs) var(--spacing-xs) var(--spacing-xs);
+}
+
+.row-menu-confirm p {
+  color: var(--colors-muted);
+  font-size: var(--typography-caption-font-size);
+  line-height: var(--typography-body-sm-line-height);
+}
+
+/* 拖动提示只在真的能拖的时候出现：没有脚本或触屏上不提示 */
+.drag-hint {
+  color: var(--colors-muted-soft);
+  display: none;
+  font-size: var(--typography-caption-font-size);
+  margin-top: auto;
+  padding-top: var(--spacing-lg);
+  text-align: center;
+}
+
+.js .drag-hint {
+  display: block;
+}
+
+@media (pointer: coarse) {
+  .js .drag-hint {
+    display: none;
+  }
+}
+
+/* 拖动落点：整行变底色，明确告诉你松手会放进哪个分类 */
+.is-drop-target {
+  background: var(--colors-surface-strong);
+  color: var(--colors-ink);
+}
+
+.is-dragging {
+  opacity: 0.4;
+}
+
+/* 区块状态跟在标题后面：比标题小、比标题淡，不抢主次也不单独占一行 */
+.section-state {
+  color: var(--colors-muted-soft);
+  font-size: var(--typography-caption-font-size);
+  font-weight: var(--typography-caption-font-weight);
+  margin-left: var(--spacing-sm);
+}

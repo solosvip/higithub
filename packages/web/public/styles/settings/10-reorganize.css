@@ -1,0 +1,259 @@
+/* ---------- 重新整理 ---------- */
+.modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--spacing-u3);
+}
+.mode {
+  display: grid;
+  grid-template-columns: var(--spacing-u4-5) minmax(0, 1fr);
+  align-content: start;
+  gap: 0 var(--spacing-u3);
+  padding: var(--spacing-u4) var(--spacing-u4-5) var(--spacing-u4)
+    var(--spacing-u4);
+  border-radius: var(--rounded-paper-lg);
+  box-shadow: inset 0 0 0 var(--spacing-u0-25) var(--colors-line-2);
+  text-align: left;
+  transition:
+    background var(--motion-fast) ease,
+    box-shadow var(--motion-fast) ease;
+}
+.mode-radio {
+  width: var(--spacing-u4-5);
+  height: var(--spacing-u4-5);
+  margin-top: var(--spacing-u0-5);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 var(--spacing-u0-375) var(--colors-line-3);
+  transition: box-shadow var(--motion-fast) ease;
+}
+.mode-text b {
+  display: block;
+  font-size: var(--typography-paper-size-md);
+  font-weight: 600;
+  line-height: var(--spacing-u5-5);
+  color: var(--colors-ink-1);
+}
+.mode-text span {
+  display: block;
+  margin-top: var(--spacing-u1);
+  font-size: var(--typography-paper-size-sm);
+  line-height: var(--spacing-u5);
+  color: var(--colors-ink-2);
+}
+.mode-cost {
+  grid-column: 2;
+  margin-top: var(--spacing-u3);
+  font-size: var(--typography-paper-size-sm);
+  line-height: var(--spacing-u5);
+  color: var(--colors-ink-3);
+}
+.mode-cost i {
+  margin: 0 var(--spacing-u2);
+  color: var(--colors-ink-faint);
+}
+.mode-cost b {
+  font: 600 var(--typography-paper-size-sm) / 1
+    var(--typography-paper-family-mono);
+  color: var(--colors-ink-1);
+}
+.mode.is-on {
+  background: var(--colors-paper-raised);
+  box-shadow: var(--shadows-paper-selected);
+}
+.mode.is-on .mode-radio {
+  box-shadow: inset 0 0 0 var(--spacing-u1-375) var(--colors-ink-1);
+}
+@media (hover: hover) {
+  .mode:not(.is-on):hover {
+    box-shadow: inset 0 0 0 var(--spacing-u0-25) var(--colors-line-3);
+  }
+}
+.keeps {
+  margin: var(--spacing-u7) 0;
+}
+.keeps-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-u2-5);
+  padding: var(--spacing-u0-75) 0;
+  font-size: var(--typography-paper-size-base);
+  line-height: var(--spacing-u5-5);
+  color: var(--colors-ink-2);
+}
+.keeps-list .icon {
+  margin-top: var(--spacing-u0-75);
+  color: var(--colors-ok-ink);
+}
+.note--warn {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-u2-5);
+  margin-top: var(--spacing-u2);
+  font-size: var(--typography-paper-size-base);
+  line-height: var(--spacing-u5-5);
+  color: var(--colors-ink-2);
+}
+.note--warn .icon {
+  margin-top: var(--spacing-u0-75);
+  color: var(--colors-marker-ink);
+}
+.run-row,
+.now-head,
+.sampled-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-u3) var(--spacing-u6);
+}
+.run-row {
+  align-items: baseline;
+}
+.run-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-u1) var(--spacing-u2-5);
+  font-size: var(--typography-paper-size-md);
+  font-weight: 600;
+  line-height: var(--spacing-u5-5);
+  color: var(--colors-ink-1);
+}
+/* 这一行和右边的大数字按文字的基线对齐：前面不管是转圈还是图标，基线都由这个不占地方的字来定 */
+.run-title::before {
+  content: "\200b";
+  width: 0;
+  margin-right: calc(var(--spacing-u2-5) * -1);
+}
+.run-title > .icon {
+  color: var(--colors-ink-2);
+}
+/* 绿色只给「成了」的勾；「停下了」不是好消息也不是坏消息，用墨色 */
+.sampled .run-title > .icon,
+.run .run-title > .icon,
+.now .run-title > .icon {
+  color: var(--colors-ok-ink);
+}
+.run-title.is-paused > .icon {
+  color: var(--colors-ink-2);
+}
+.run-title small {
+  font-size: var(--typography-paper-size-sm);
+  font-weight: 400;
+  color: var(--colors-ink-3);
+}
+.run-count {
+  font-family: var(--typography-paper-family-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.run-count b {
+  font-size: var(--typography-paper-size-display-sm);
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  color: var(--colors-ink-1);
+}
+.run-count span {
+  font-family: var(--typography-paper-family-ui);
+  font-size: var(--typography-paper-size-base);
+  color: var(--colors-ink-3);
+}
+.run-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-u3) var(--spacing-u6);
+  min-height: var(--spacing-u9);
+}
+.fail-list + .run-foot {
+  margin-top: var(--spacing-u3);
+}
+.run-now,
+.now-text,
+.sampled-lead {
+  max-width: 68ch;
+  font-size: var(--typography-paper-size-sm);
+  line-height: var(--spacing-u5);
+  color: var(--colors-ink-3);
+}
+.now-text,
+.sampled-lead {
+  margin-top: var(--spacing-u1);
+}
+.run-acts {
+  display: flex;
+  flex: none;
+  gap: var(--spacing-u2);
+}
+.sample-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--spacing-u70), 1fr));
+  gap: var(--spacing-u0-5) var(--spacing-u7);
+  margin-top: var(--spacing-u4);
+  padding-top: var(--spacing-u3);
+  border-top: var(--spacing-u0-25) solid var(--colors-line-1);
+}
+.fail-list {
+  margin-top: var(--spacing-u3-5);
+  border-top: var(--spacing-u0-25) solid var(--colors-line-1);
+}
+.fail-list--paper {
+  margin-top: 0;
+  border-top-color: var(--colors-line-2);
+}
+.fail-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-u3) var(--spacing-u6);
+  padding: var(--spacing-u3-5) 0;
+  border-bottom: var(--spacing-u0-25) solid var(--colors-line-1);
+}
+.fail-main {
+  min-width: 0;
+}
+.fail-main b.repo {
+  font-size: var(--typography-paper-size-base);
+  font-weight: 600;
+  color: var(--colors-ink-1);
+}
+.fail-main p {
+  margin-top: var(--spacing-u0-5);
+  font-size: var(--typography-paper-size-sm);
+  line-height: var(--spacing-u5);
+  color: var(--colors-ink-2);
+  overflow-wrap: anywhere;
+}
+.fail-stage {
+  margin-right: var(--spacing-u2);
+  font-weight: 600;
+  color: var(--colors-danger-ink);
+}
+.fail-main small {
+  display: block;
+  margin-top: var(--spacing-u0-5);
+  font-size: var(--typography-paper-size-xs);
+  line-height: var(--spacing-u4-5);
+  color: var(--colors-ink-3);
+}
+.fail-row .btn {
+  flex: none;
+}
+@container sec (width < 38.8125rem) {
+  .modes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .run-foot,
+  .now-head,
+  .sampled-head,
+  .fail-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .run-acts .btn,
+  .fail-row .btn {
+    flex: 1;
+  }
+  .run-acts {
+    flex-wrap: wrap;
+  }
+}

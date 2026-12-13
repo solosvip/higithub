@@ -1,0 +1,277 @@
+/* 详情页：上面大封面和名字，下面依次是说明、标签、能力与场景、README、原始信息、相关收藏 */
+.collection-detail {
+  display: grid;
+  gap: var(--spacing-lg);
+  margin-inline: auto;
+  max-width: calc(var(--spacing-section) * 12);
+  min-width: 0;
+  width: 100%;
+}
+
+.detail-hero {
+  align-items: center;
+  display: grid;
+  gap: var(--spacing-xl);
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+}
+
+.detail-cover {
+  border-radius: var(--rounded-lg);
+}
+
+.detail-cover .cover-name {
+  font-size: var(--components-detail-hero-cover-name-size);
+}
+
+.detail-head {
+  display: grid;
+  gap: var(--spacing-xs);
+  justify-items: start;
+  min-width: 0;
+}
+
+/* 分类胶囊：浅色底 + 分类色图标，字用正文色，保证对比度 */
+.detail-category {
+  align-items: center;
+  background: color-mix(
+    in srgb,
+    var(--tone) var(--components-category-icon-tint-strength),
+    var(--colors-canvas)
+  );
+  border-radius: var(--rounded-pill);
+  color: var(--colors-ink);
+  display: inline-flex;
+  font-size: var(--typography-caption-font-size);
+  font-weight: var(--typography-title-sm-font-weight);
+  gap: var(--spacing-xs);
+  padding: var(--spacing-xxs) var(--spacing-sm) var(--spacing-xxs)
+    var(--spacing-xxs);
+  text-decoration: none;
+}
+
+.detail-category:hover {
+  text-decoration: underline;
+}
+
+.detail-name {
+  color: var(--colors-ink);
+  font-family: var(--typography-display-md-font-family);
+  font-size: var(--typography-display-md-font-size);
+  font-weight: var(--typography-display-md-font-weight);
+  letter-spacing: var(--typography-display-md-letter-spacing);
+  line-height: var(--typography-display-md-line-height);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.detail-owner {
+  align-items: center;
+  color: var(--colors-muted);
+  display: flex;
+  font-size: var(--typography-body-sm-font-size);
+  gap: var(--spacing-xs);
+  margin: 0;
+}
+
+.detail-avatar {
+  border-radius: var(--rounded-full);
+  height: var(--components-card-cover-avatar-size);
+  object-fit: cover;
+  width: var(--components-card-cover-avatar-size);
+}
+
+.detail-one-line {
+  color: var(--colors-ink);
+  font-size: var(--typography-title-md-font-size);
+  font-weight: var(--typography-title-md-font-weight);
+  line-height: var(--typography-body-md-line-height);
+  margin: var(--spacing-xxs) 0 0;
+}
+
+.detail-actions {
+  align-items: center;
+  display: flex;
+  gap: var(--spacing-xs);
+  margin-top: var(--spacing-xs);
+}
+
+/* 「⋯」菜单：移动分类、重新整理、归档都收在这里 */
+.detail-menu {
+  position: relative;
+}
+
+.detail-menu-trigger {
+  list-style: none;
+}
+
+/* 「⋯」的三个点原本是细线画的小点，加粗加大，和旁边按钮上的图标一样醒目
+   （比「按钮里的图标」那条规则写得更具体，不然会被它盖掉） */
+.detail-menu .detail-menu-trigger .icon,
+.row-menu .row-menu-trigger .icon {
+  height: var(--spacing-lg);
+  stroke-width: 3.5;
+  width: var(--spacing-lg);
+}
+
+.detail-menu-trigger::-webkit-details-marker {
+  display: none;
+}
+
+.detail-menu-body {
+  background: var(--colors-canvas);
+  border: calc(var(--spacing-xxs) / 4) solid var(--colors-hairline);
+  border-radius: var(--rounded-md);
+  box-shadow: var(--shadows-elevated);
+  display: grid;
+  gap: var(--spacing-xxs);
+  left: 0;
+  min-width: calc(var(--spacing-section) * 2.5);
+  padding: var(--spacing-xs);
+  position: absolute;
+  top: calc(100% + var(--spacing-xxs));
+  z-index: 30;
+}
+
+.detail-move {
+  border-bottom: calc(var(--spacing-xxs) / 4) solid var(--colors-hairline-soft);
+  color: var(--colors-muted);
+  display: grid;
+  font-size: var(--typography-caption-font-size);
+  gap: var(--spacing-xxs);
+  padding: var(--spacing-xxs) var(--spacing-xxs) var(--spacing-xs);
+}
+
+.detail-move-row {
+  display: flex;
+  gap: var(--spacing-xs);
+}
+
+.detail-move select {
+  border: calc(var(--spacing-xxs) / 4) solid var(--colors-hairline);
+  border-radius: var(--rounded-sm);
+  flex: 1;
+  font: inherit;
+  font-size: var(--typography-body-sm-font-size);
+  min-height: var(--components-control-button-height);
+  min-width: 0;
+}
+
+.detail-move-row {
+  align-items: center;
+}
+
+/* 「选择图片」：浏览器自带的文件框（会显示英文）藏起来，整个按钮都能点，键盘也能选中 */
+.file-picker {
+  cursor: pointer;
+  gap: var(--spacing-xxs);
+  position: relative;
+  white-space: nowrap;
+}
+
+.file-picker:focus-within {
+  outline: calc(var(--spacing-xxs) / 2) solid var(--colors-brand-accent);
+  outline-offset: calc(var(--spacing-xxs) / 2);
+}
+
+.file-picker .icon {
+  height: var(--spacing-md);
+  width: var(--spacing-md);
+}
+
+.file-picker-input {
+  inset: 0;
+  opacity: 0;
+  position: absolute;
+  width: 100%;
+}
+
+.file-name {
+  color: var(--colors-muted);
+  font-size: var(--typography-caption-font-size);
+  overflow-wrap: anywhere;
+}
+
+.detail-move .button {
+  min-height: var(--components-control-button-height);
+  padding: var(--components-control-button-padding);
+}
+
+.detail-menu-item {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: var(--rounded-sm);
+  color: var(--colors-body);
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  font-size: var(--typography-body-sm-font-size);
+  gap: var(--spacing-xs);
+  min-height: var(--components-control-button-height);
+  padding: 0 var(--spacing-xs);
+  text-align: left;
+  width: 100%;
+}
+
+.detail-menu-item:hover {
+  background: var(--colors-hairline-soft);
+  color: var(--colors-ink);
+}
+
+.detail-menu-item:focus-visible {
+  outline: calc(var(--spacing-xxs) / 2) solid var(--colors-brand-accent);
+}
+
+.detail-menu-item .icon {
+  height: var(--spacing-md);
+  width: var(--spacing-md);
+}
+
+@media (pointer: coarse) {
+  .detail-menu-item,
+  .detail-move .button,
+  .detail-move select {
+    min-height: calc(var(--spacing-xl) + var(--spacing-sm));
+  }
+}
+
+.detail-tags {
+  margin: 0;
+}
+
+.detail-tags .tag {
+  background: var(--components-card-tag-background-color);
+  color: var(--colors-body);
+  text-decoration: none;
+}
+
+.detail-tags a.tag:hover {
+  background: var(--components-card-tag-hover-background-color);
+  color: var(--colors-ink);
+}
+
+/* 核心能力、适合什么时候用：分类色淡底，图标也用分类色 */
+.detail-panel {
+  background: color-mix(
+    in srgb,
+    var(--tone) var(--components-detail-panel-tint-strength),
+    var(--colors-canvas)
+  );
+  border-radius: var(--rounded-lg);
+  padding: var(--spacing-lg);
+}
+
+.detail-panel h2 {
+  align-items: center;
+  color: var(--colors-ink);
+  display: flex;
+  font-size: var(--typography-title-sm-font-size);
+  gap: var(--spacing-xs);
+  margin: 0 0 var(--spacing-sm);
+}
+
+.detail-panel h2 .icon {
+  color: var(--tone);
+  height: var(--spacing-md);
+  width: var(--spacing-md);
+}

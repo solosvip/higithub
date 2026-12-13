@@ -1,0 +1,344 @@
+/* ---------- 改一样东西（右栏里 / 就地展开时都是这一套） ---------- */
+.ed-head {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-u3);
+}
+.ed-ic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--spacing-u11);
+  height: var(--spacing-u11);
+  border-radius: var(--rounded-paper-lg);
+  background: color-mix(in srgb, var(--tone) 12%, transparent);
+  color: var(--tone);
+}
+.ed-ic .icon {
+  width: var(--spacing-u5-5);
+  height: var(--spacing-u5-5);
+}
+.ed-ic--plain {
+  background: var(--colors-fill-2);
+  color: var(--colors-ink-2);
+}
+.ed-name {
+  flex: 1;
+  min-width: 0;
+  height: var(--spacing-u11);
+  margin: 0 0 0 calc(var(--spacing-u0-5) * -1);
+  padding: 0 var(--spacing-u2-5);
+  border: 0;
+  border-radius: var(--rounded-paper-md);
+  background: transparent;
+  color: var(--colors-ink-1);
+  font-size: var(--typography-paper-size-display-sm);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  transition:
+    background var(--motion-fast) ease,
+    box-shadow var(--motion-fast) ease;
+}
+.ed-name::placeholder {
+  color: var(--colors-ink-ghost);
+  opacity: 1;
+}
+@media (hover: hover) {
+  .ed-name:hover {
+    background: var(--colors-fill-1);
+  }
+}
+.ed-name:focus-visible {
+  outline: none;
+  background: var(--colors-paper-raised);
+  box-shadow: inset 0 0 0 var(--spacing-u0-375) var(--colors-ink-1);
+}
+.ed-title {
+  font-size: var(--typography-paper-size-title);
+  font-weight: 600;
+  line-height: var(--spacing-u7);
+  letter-spacing: -0.015em;
+  color: var(--colors-ink-1);
+}
+.ed-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-u2-5) var(--spacing-u2);
+  margin-top: var(--spacing-u2-5);
+  font-size: var(--typography-paper-size-sm);
+  line-height: var(--spacing-u5);
+  color: var(--colors-ink-3);
+}
+.ed-preview {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-u2-5);
+  margin-left: auto;
+}
+.chip-preview {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-u1-75);
+  max-width: var(--spacing-u55);
+  height: var(--spacing-u8);
+  padding: 0 var(--spacing-u2-75) 0 var(--spacing-u2-25);
+  border-radius: var(--rounded-full);
+  background: var(--colors-paper-raised);
+  box-shadow: var(--shadows-paper-raised);
+  color: var(--colors-ink-1);
+  font-size: var(--typography-paper-size-sm);
+  white-space: nowrap;
+}
+.chip-preview .icon {
+  width: var(--spacing-u3-75);
+  height: var(--spacing-u3-75);
+  color: var(--tone);
+}
+.chip-preview > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chip-preview i {
+  font: 500 var(--typography-paper-size-xs) / 1
+    var(--typography-paper-family-mono);
+  color: var(--colors-ink-2);
+}
+.dock-content > section {
+  margin-top: var(--spacing-u7);
+}
+.dock-content > section > h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--spacing-u0-5) var(--spacing-u2-5);
+  margin-bottom: var(--spacing-u2-5);
+  font-size: var(--typography-paper-size-sm);
+  font-weight: 600;
+  line-height: var(--spacing-u5);
+  color: var(--colors-ink-1);
+}
+.dock-content > section > h3 small {
+  font-size: var(--typography-paper-size-xs);
+  font-weight: 400;
+  color: var(--colors-ink-3);
+}
+.ed-text,
+.ed-hint {
+  font-size: var(--typography-paper-size-sm);
+  line-height: var(--spacing-u5);
+  color: var(--colors-ink-2);
+}
+.ed-hint {
+  margin-top: var(--spacing-u5);
+  color: var(--colors-ink-3);
+}
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(6, max-content);
+  align-items: center;
+  gap: var(--spacing-u3) var(--spacing-u3-5);
+}
+.swatch {
+  position: relative;
+  width: var(--spacing-u7);
+  height: var(--spacing-u7);
+  border-radius: 50%;
+  background: var(--tone);
+  transition: box-shadow var(--motion-fast) ease;
+}
+.swatch::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--spacing-u1-25) * -1);
+}
+.swatch.is-on {
+  box-shadow:
+    0 0 0 var(--spacing-u0-625) var(--colors-paper-raised),
+    0 0 0 var(--spacing-u1-125) var(--colors-ink-1);
+}
+.swatch-auto {
+  grid-column: 1 / -1;
+  justify-self: start;
+  height: var(--spacing-u7);
+  padding: 0 var(--spacing-u2-75);
+  border-radius: var(--rounded-full);
+  background: var(--colors-fill-2);
+  color: var(--colors-ink-2);
+  font-size: var(--typography-paper-size-sm);
+}
+.swatch-auto.is-on {
+  background: var(--colors-ink-1);
+  color: var(--colors-on-ink);
+  font-weight: 500;
+}
+.iconset {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: var(--spacing-u1);
+  max-width: var(--spacing-u110);
+}
+.iconpick {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--spacing-u11);
+  border-radius: var(--rounded-paper-md);
+  color: var(--colors-ink-2);
+  transition:
+    background var(--motion-fast) ease,
+    color var(--motion-fast) ease;
+}
+.iconpick .icon {
+  width: var(--spacing-u5);
+  height: var(--spacing-u5);
+}
+.iconpick.is-on {
+  background: color-mix(in srgb, var(--tone) 12%, transparent);
+  box-shadow: inset 0 0 0 var(--spacing-u0-375) var(--tone);
+  color: var(--tone);
+}
+@media (hover: hover) {
+  .iconpick:not(.is-on):hover {
+    background: var(--colors-fill-2);
+    color: var(--colors-ink-1);
+  }
+}
+.kid-list {
+  margin-bottom: var(--spacing-u2-5);
+  border-top: var(--spacing-u0-25) solid var(--colors-line-1);
+}
+.kid-list li {
+  border-bottom: var(--spacing-u0-25) solid var(--colors-line-1);
+}
+.kid {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-u2-5);
+  width: calc(100% + var(--spacing-u4));
+  height: var(--spacing-u11);
+  margin: 0 calc(var(--spacing-u2) * -1);
+  padding: 0 var(--spacing-u2);
+  border-radius: var(--spacing-u2);
+  font-size: var(--typography-paper-size-base);
+  text-align: left;
+  color: var(--colors-ink-1);
+}
+.kid .cut {
+  flex: 0 1 auto;
+}
+.kid .pill {
+  margin-left: 0;
+}
+.kid i {
+  margin-left: auto;
+  font: 500 var(--typography-paper-size-sm) / 1
+    var(--typography-paper-family-mono);
+  color: var(--colors-ink-3);
+}
+@media (hover: hover) {
+  .kid:hover {
+    background: var(--colors-fill-1);
+  }
+}
+.inline-add {
+  display: flex;
+  gap: var(--spacing-u2);
+}
+.inline-add .input {
+  flex: 1;
+}
+.inline-add .btn {
+  height: var(--spacing-u10);
+}
+.order {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-u2);
+}
+.order span {
+  margin-left: var(--spacing-u1-5);
+  font-size: var(--typography-paper-size-sm);
+  color: var(--colors-ink-3);
+}
+.dock-content > section.ed-danger {
+  margin-top: var(--spacing-u8);
+  padding-top: var(--spacing-u5-5);
+  border-top: var(--spacing-u0-25) solid var(--colors-line-1);
+}
+.ed-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-u2-5) var(--spacing-u4);
+  padding: var(--spacing-u2) 0;
+}
+.ed-line > p {
+  flex: 1 1 var(--spacing-u60);
+  font-size: var(--typography-paper-size-sm);
+  line-height: var(--spacing-u5);
+  color: var(--colors-ink-3);
+}
+.ed-line > p b {
+  margin-right: var(--spacing-u2);
+  font-weight: 600;
+  color: var(--colors-ink-1);
+}
+.ed-line > .btn {
+  flex: none;
+}
+.ed-pair {
+  display: flex;
+  flex: 0 1 auto;
+  gap: var(--spacing-u2);
+  min-width: 0;
+  max-width: 100%;
+}
+.ed-pair .btn--select {
+  flex: 0 1 var(--spacing-u55);
+}
+.ed-pair .btn:not(.btn--select) {
+  flex: none;
+}
+.field + .ed-text,
+.keep + .field {
+  margin-top: var(--spacing-u4);
+}
+.dock-content .field:last-child {
+  margin-bottom: 0;
+}
+/* 就地展开、位置够宽时：分成两栏，不让它又窄又长 */
+@container sec (width >= 48.75rem) {
+  .inline-editor > .dock-content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: var(--spacing-u12);
+    align-items: start;
+  }
+  .inline-editor > .dock-content > :not(section),
+  .inline-editor > .dock-content > .ed-danger,
+  .inline-editor > .dock-content > section:has(.proj-list) {
+    grid-column: 1 / -1;
+  }
+  .inline-editor .ed-head {
+    max-width: var(--spacing-u140);
+  }
+  .inline-editor .proj-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(var(--spacing-u75), 1fr));
+    column-gap: var(--spacing-u6);
+  }
+  .inline-editor .ed-danger {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: var(--spacing-u12);
+    align-items: start;
+  }
+  .inline-editor .ed-danger > h3 {
+    grid-column: 1 / -1;
+  }
+}

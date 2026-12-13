@@ -1,0 +1,319 @@
+/* ---------- 账号和朋友 ---------- */
+.me-card {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-u4);
+  max-width: var(--spacing-u170);
+  padding: var(--spacing-u4) var(--spacing-u4-5);
+  border-radius: var(--rounded-paper-lg);
+  background: var(--colors-paper-raised);
+  box-shadow: var(--shadows-paper-raised);
+}
+.me-card img {
+  flex: none;
+  border-radius: 50%;
+}
+/* 没有头像图时，名片和头像菜单里的字母头像也是一个圆 */
+.me-card .me-letter,
+.acct-head .me-letter {
+  flex: none;
+  border-radius: 50%;
+  background: var(--colors-fill-2);
+  box-shadow: var(--shadows-paper-ring);
+}
+.me-card .me-letter {
+  width: var(--spacing-u14);
+  height: var(--spacing-u14);
+  font-size: var(--typography-paper-size-xl);
+}
+.acct-head .me-letter {
+  width: var(--spacing-u10);
+  height: var(--spacing-u10);
+  font-size: var(--typography-paper-size-lg);
+}
+.me-text {
+  flex: 1;
+  min-width: 0;
+}
+.me-name {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-u2);
+  font-size: var(--typography-paper-size-xl);
+  font-weight: 600;
+  line-height: var(--spacing-u6);
+  color: var(--colors-ink-1);
+}
+.me-sub {
+  font-size: var(--typography-paper-size-sm);
+  line-height: var(--spacing-u5);
+  color: var(--colors-ink-3);
+}
+.me-sub i {
+  margin: 0 var(--spacing-u1-75);
+  color: var(--colors-ink-faint);
+}
+.me-card .btn {
+  flex: none;
+}
+.switches {
+  max-width: var(--spacing-u170);
+  border-top: var(--spacing-u0-25) solid var(--colors-line-2);
+}
+.switches .set-row {
+  padding: var(--spacing-u4) 0 var(--spacing-u1);
+}
+.switches .set-text p {
+  font-size: var(--typography-paper-size-md);
+  font-weight: 600;
+  line-height: var(--spacing-u5-5);
+}
+.switches .set-text small {
+  line-height: var(--spacing-u5);
+  color: var(--colors-ink-2);
+}
+/* 开关下面的说明和单独的一段说明一样宽，分隔线一样长 */
+.switch-more {
+  text-wrap: pretty;
+  padding: var(--spacing-u0-5) var(--spacing-u16) var(--spacing-u4) 0;
+  border-bottom: var(--spacing-u0-25) solid var(--colors-line-1);
+  font-size: var(--typography-paper-size-sm);
+  line-height: var(--spacing-u5);
+  color: var(--colors-ink-3);
+}
+.switch-more + .switch-more {
+  padding-top: var(--spacing-u4);
+}
+@container sec (width < 28.8125rem) {
+  .me-card {
+    flex-wrap: wrap;
+    gap: var(--spacing-u3) var(--spacing-u3-5);
+    padding: var(--spacing-u3-5);
+  }
+  .me-card .btn {
+    flex: 1 1 100%;
+    height: var(--spacing-u11);
+  }
+  .switch-more {
+    padding-right: 0;
+  }
+}
+
+/* ---------- 总览 ---------- */
+.due-list li + li {
+  border-top: var(--spacing-u0-25) solid var(--colors-line-1);
+}
+.due-row {
+  display: grid;
+  grid-template-columns: var(--spacing-u2) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--spacing-u1) var(--spacing-u3-5);
+  width: calc(100% + var(--spacing-u4));
+  margin: 0 calc(var(--spacing-u2) * -1);
+  padding: var(--spacing-u3) var(--spacing-u2);
+  border-radius: var(--rounded-paper-md);
+  text-align: left;
+  transition: background var(--motion-fast) ease;
+}
+.due-row:focus-visible {
+  outline-offset: calc(var(--spacing-u0-5) * -1);
+}
+@media (hover: hover) {
+  .due-row:hover {
+    background: var(--colors-fill-1);
+  }
+}
+.due-dot {
+  width: var(--spacing-u2);
+  height: var(--spacing-u2);
+  border-radius: 50%;
+  background: var(--colors-star);
+}
+.due-text {
+  min-width: 0;
+}
+.due-text b {
+  display: block;
+  font-size: var(--typography-paper-size-md);
+  font-weight: 600;
+  line-height: var(--spacing-u5-5);
+  color: var(--colors-ink-1);
+}
+.due-text > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--typography-paper-size-sm);
+  line-height: var(--spacing-u5);
+  color: var(--colors-ink-2);
+}
+.due-act {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-u1);
+  height: var(--spacing-u8);
+  padding: 0 var(--spacing-u2) 0 var(--spacing-u3);
+  border-radius: var(--spacing-u2);
+  box-shadow: inset 0 0 0 var(--spacing-u0-25) var(--colors-line-2);
+  font-size: var(--typography-paper-size-sm);
+  font-weight: 500;
+  color: var(--colors-ink-1);
+  white-space: nowrap;
+}
+.due-act .icon {
+  width: var(--spacing-u3-5);
+  height: var(--spacing-u3-5);
+  color: var(--colors-ink-3);
+}
+.ov-rows {
+  border-top: var(--spacing-u0-25) solid var(--colors-line-2);
+}
+.ov-row {
+  grid-template-columns:
+    var(--spacing-u4-5) var(--spacing-u28) minmax(0, 1fr)
+    var(--spacing-u3-5);
+  column-gap: var(--spacing-u3-5);
+}
+.ov-ic {
+  display: inline-flex;
+  color: var(--colors-ink-3);
+}
+.ov-ic .icon {
+  width: var(--spacing-u4-5);
+  height: var(--spacing-u4-5);
+}
+.ov-name {
+  font-weight: 500;
+  white-space: nowrap;
+}
+.ov-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--typography-paper-size-sm);
+  color: var(--colors-ink-2);
+}
+@container sec (width < 38.8125rem) {
+  .sec-head {
+    flex-direction: column;
+    gap: var(--spacing-u3-5);
+    margin-bottom: var(--spacing-u5);
+  }
+  .sheet {
+    padding: var(--spacing-u4);
+  }
+  .sug-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .sug-acts .btn {
+    flex: 1;
+  }
+  .due-row {
+    grid-template-columns: var(--spacing-u2) minmax(0, 1fr);
+  }
+  /* 按钮折到下面以后，圆点跟着标题那一行走，不再悬在整块中间 */
+  .due-dot {
+    align-self: start;
+    margin-top: var(--spacing-u1-75);
+  }
+  .due-text > span {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+  }
+  .due-act {
+    grid-column: 2;
+    width: max-content;
+    margin-top: var(--spacing-u1);
+  }
+  .ov-row {
+    grid-template-columns: var(--spacing-u4-5) minmax(0, 1fr) var(
+        --spacing-u3-5
+      );
+    grid-template-areas:
+      "ic name chev"
+      ". text text";
+    row-gap: 0;
+    padding-top: var(--spacing-u2-5);
+    padding-bottom: var(--spacing-u2-5);
+  }
+  .ov-ic {
+    grid-area: ic;
+  }
+  .ov-name {
+    grid-area: name;
+  }
+  .ov-text {
+    grid-area: text;
+    white-space: normal;
+  }
+  .ov-row .row-chev {
+    grid-area: chev;
+  }
+}
+
+/* 触屏：能点的东西不小于 44 */
+@media (hover: none), (width < 48rem) {
+  .btn {
+    min-height: var(--spacing-u10);
+  }
+  .btn--sm {
+    min-height: var(--spacing-u9);
+  }
+  .tagchip {
+    height: var(--spacing-u9-5);
+    font-size: var(--typography-paper-size-md);
+  }
+  .input {
+    height: var(--spacing-u11);
+    font-size: var(--typography-paper-size-lg);
+  }
+  .textarea,
+  .tagfind input,
+  .menu-filter input {
+    font-size: var(--typography-paper-size-lg);
+  }
+  .ed-name {
+    font-size: var(--typography-paper-size-title);
+  }
+  .tagfind {
+    height: var(--spacing-u11);
+  }
+  .swatch {
+    width: var(--spacing-u8);
+    height: var(--spacing-u8);
+  }
+  .swatch::before {
+    inset: calc(var(--spacing-u1-5) * -1);
+  }
+  .swatch-auto {
+    height: var(--spacing-u8);
+  }
+  .kid {
+    height: var(--spacing-u12);
+  }
+}
+
+/* 还没接上的一组接口：头上那一行不能点，整行淡一些 */
+.if.is-soon .if-head {
+  cursor: default;
+}
+.if.is-soon .if-name,
+.if.is-soon .if-for {
+  color: var(--colors-ink-3);
+}
+/* 右边只放「即将提供」这个小标签，不套按钮的框：套了框里外两层，字还偏到右边 */
+.if.is-soon .if-edit {
+  padding: 0;
+  box-shadow: none;
+}
+.if.is-soon .if-edit .pill {
+  margin-left: 0;
+}
+.noscript {
+  padding: var(--spacing-u6) 0;
+  color: var(--colors-ink-3);
+}

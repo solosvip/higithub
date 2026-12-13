@@ -1,0 +1,206 @@
+/* ---------- 清单 ---------- */
+.thead {
+  display: grid;
+  align-items: center;
+  height: var(--spacing-u8);
+  border-bottom: var(--spacing-u0-25) solid var(--colors-line-2);
+  font-size: var(--typography-paper-size-xs);
+  color: var(--colors-ink-3);
+}
+.rows > li {
+  border-bottom: var(--spacing-u0-25) solid var(--colors-line-1);
+}
+.row {
+  display: grid;
+  align-items: center;
+  width: calc(100% + var(--spacing-u6));
+  min-height: var(--spacing-u13);
+  margin: 0 calc(var(--spacing-u3) * -1);
+  padding: 0 var(--spacing-u3);
+  border-radius: var(--rounded-paper-md);
+  text-align: left;
+  color: var(--colors-ink-1);
+  font-size: var(--typography-paper-size-base);
+  transition:
+    background var(--motion-fast) ease,
+    box-shadow var(--motion-fast) ease;
+}
+button.row:focus-visible {
+  outline-offset: calc(var(--spacing-u0-5) * -1);
+}
+@media (hover: hover) {
+  button.row:not(.is-on):hover {
+    background: var(--colors-fill-1);
+  }
+}
+.row.is-on {
+  background: var(--colors-paper-raised);
+  box-shadow: var(--shadows-paper-raised);
+}
+.row-chev {
+  width: var(--spacing-u3-5);
+  height: var(--spacing-u3-5);
+  color: var(--colors-ink-3);
+  transition: transform var(--motion-base)
+    var(--components-paper-motion-ease-out);
+}
+[data-layout="scroll"] .row.is-on .row-chev {
+  transform: rotate(90deg);
+}
+.bar {
+  display: block;
+  height: var(--spacing-u1);
+  border-radius: var(--spacing-u0-5);
+  background: var(--colors-fill-2);
+  overflow: hidden;
+}
+.bar i {
+  display: block;
+  height: 100%;
+  border-radius: var(--spacing-u0-5);
+  background: var(--colors-ink-1);
+}
+
+/* ---------- 分类 ---------- */
+.cat-table .thead,
+.cat-row {
+  grid-template-columns:
+    var(--spacing-u5) minmax(var(--spacing-u33), var(--spacing-u66))
+    var(--spacing-u54) minmax(0, 1fr) var(--spacing-u3-5);
+  column-gap: var(--spacing-u5);
+}
+.cat-table .thead span:nth-child(1) {
+  grid-column: 1 / 3;
+}
+.cat-row .tone-ic .icon {
+  width: var(--spacing-u4-5);
+  height: var(--spacing-u4-5);
+}
+.cat-name {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  font-weight: 500;
+}
+.cat-count {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--spacing-u9);
+  align-items: center;
+  gap: var(--spacing-u3);
+}
+.cat-count b {
+  text-align: right;
+  font: 500 var(--typography-paper-size-base) / 1
+    var(--typography-paper-family-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--colors-ink-1);
+}
+.cat-note {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--typography-paper-size-sm);
+  color: var(--colors-ink-2);
+}
+.cat-note.is-empty {
+  color: var(--colors-ink-3);
+}
+.cat-li.is-child .cat-row {
+  grid-template-columns:
+    var(--spacing-u5) minmax(var(--spacing-u25), var(--spacing-u58))
+    var(--spacing-u54) minmax(0, 1fr) var(--spacing-u3-5);
+  padding-left: var(--spacing-u11);
+}
+.cat-li.is-child .cat-name {
+  font-weight: 400;
+}
+.cat-li.is-off .cat-name .cut,
+.cat-li.is-off .cat-count b {
+  color: var(--colors-ink-3);
+}
+.cat-li.is-off .bar i {
+  background: var(--colors-ink-faint);
+}
+.cat-li > .inline-editor {
+  margin: var(--spacing-u1-5) calc(var(--spacing-u3) * -1) var(--spacing-u3-5);
+}
+@container sec (width < 47.5625rem) {
+  .cat-table .thead,
+  .cat-row {
+    grid-template-columns:
+      var(--spacing-u5) minmax(0, 1fr) var(--spacing-u33)
+      var(--spacing-u3-5);
+  }
+  .cat-li.is-child .cat-row {
+    grid-template-columns:
+      var(--spacing-u5) minmax(0, 1fr) var(--spacing-u33)
+      var(--spacing-u3-5);
+    padding-left: var(--spacing-u10);
+  }
+  .cat-table .thead span:nth-child(3),
+  .cat-note {
+    display: none;
+  }
+}
+@container sec (width < 28.8125rem) {
+  .cat-table .thead,
+  .cat-row,
+  .cat-li.is-child .cat-row {
+    grid-template-columns:
+      var(--spacing-u5) minmax(0, 1fr) var(--spacing-u9)
+      var(--spacing-u3-5);
+    column-gap: var(--spacing-u3);
+  }
+  .cat-count {
+    display: block;
+    text-align: right;
+  }
+  .cat-count .bar {
+    display: none;
+  }
+  .cat-table .thead span:nth-child(2) {
+    visibility: hidden;
+  }
+  .row {
+    min-height: var(--spacing-u14);
+  }
+}
+
+/* AI 的分类建议 */
+.sug-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-u3) var(--spacing-u5);
+  padding: var(--spacing-u3) 0 var(--spacing-u0-5);
+}
+.sug-row + .sug-row {
+  margin-top: var(--spacing-u2-5);
+  border-top: var(--spacing-u0-25) solid var(--colors-line-1);
+}
+.sug-row p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-u1-5) var(--spacing-u3);
+  font-size: var(--typography-paper-size-sm);
+  line-height: var(--spacing-u5);
+  color: var(--colors-ink-2);
+}
+.sug-row p b {
+  display: inline-flex;
+  align-items: center;
+  height: var(--spacing-u7-5);
+  padding: 0 var(--spacing-u2);
+  border-radius: var(--rounded-full);
+  background: var(--colors-marker-wash);
+  font-size: var(--typography-paper-size-base);
+  font-weight: 600;
+  color: var(--colors-marker-ink);
+  white-space: nowrap;
+}
+.sug-acts {
+  display: flex;
+  flex: none;
+  gap: var(--spacing-u2);
+}

@@ -299,19 +299,22 @@ test("手机上「刚带回来的」下面接按月排的墙时，月份字和�
 test("首页的样式和脚本用到的设计令牌都存在（改了令牌名，这里会拦下）", () => {
   const read = (path: string) =>
     readFileSync(new URL(`../public/${path}`, import.meta.url), "utf8");
+  const list = (folder: string, extension: string) =>
+    readdirSync(new URL(`../public/${folder}/`, import.meta.url))
+      .filter((name) => name.endsWith(extension))
+      .map((name) => `${folder}/${name}`);
   const defined = new Set(
     [...read("tokens.css").matchAll(/(--[a-z0-9-]+):/gu)].map((m) => m[1])
   );
   const sources = new Map<string, string>([
     ["paper.css", read("paper.css")],
-    ["home.css", read("home.css")],
     ["sync.css", read("sync.css")],
     ["login.css", read("login.css")],
     ["constellation.css", read("constellation.css")],
   ]);
-  // 首页的脚本一个不落都查：拆出新文件也自动算进来
-  for (const name of readdirSync(new URL("../public/home/", import.meta.url)))
-    if (name.endsWith(".js")) sources.set(name, read(`home/${name}`));
+  // 首页的样式和脚本一个不落都查：拆出新文件也自动算进来
+  for (const file of [...list("styles/home", ".css"), ...list("home", ".js")])
+    sources.set(file, read(file));
   // 各文件自己声明的变量（页面留白、分类色调这类）和墙的脚本按块设的也算有
   for (const text of sources.values()) {
     for (const match of text.matchAll(

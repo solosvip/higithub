@@ -6,10 +6,12 @@ const roots = [path.join(projectRoot, "packages/web")];
 const excluded = new Set([
   path.join(projectRoot, "packages/web/public/tokens.css"),
 ]);
-// 时长和叠放层级也只能引用令牌；旧页面的 app.css 还没改版，先不查
-const legacyStyles = new Set([
-  path.join(projectRoot, "packages/web/public/app.css"),
-]);
+// 时长和叠放层级也只能引用令牌；旧页面的样式（styles/app/）还没改版，先不查
+const legacyStyles = path.join(
+  projectRoot,
+  "packages/web/public/styles/app",
+  path.sep
+);
 const violations = [];
 
 for (const root of roots) scan(root);
@@ -35,7 +37,7 @@ function scan(target) {
       /\b\d+(?:\.\d+)?px\b/u.test(line) ||
       /style\s*=/u.test(line) ||
       (target.endsWith(".css") &&
-        !legacyStyles.has(target) &&
+        !target.startsWith(legacyStyles) &&
         hasMotionOrLayerLiteral(line))
     ) {
       violations.push(`${path.relative(projectRoot, target)}:${index + 1}`);

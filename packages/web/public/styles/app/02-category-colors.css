@@ -1,0 +1,268 @@
+/* 分类色：每个色板名字一个类，由它给出 --tone；具体色值只在设计令牌里 */
+.tone-violet {
+  --tone: var(--colors-category-violet);
+}
+
+.tone-blue {
+  --tone: var(--colors-category-blue);
+}
+
+.tone-pink {
+  --tone: var(--colors-category-pink);
+}
+
+.tone-orange {
+  --tone: var(--colors-category-orange);
+}
+
+.tone-cyan {
+  --tone: var(--colors-category-cyan);
+}
+
+.tone-emerald {
+  --tone: var(--colors-category-emerald);
+}
+
+.tone-slate {
+  --tone: var(--colors-category-slate);
+}
+
+.tone-red {
+  --tone: var(--colors-category-red);
+}
+
+.tone-amber {
+  --tone: var(--colors-category-amber);
+}
+
+.tone-indigo {
+  --tone: var(--colors-category-indigo);
+}
+
+.tone-teal {
+  --tone: var(--colors-category-teal);
+}
+
+.tone-gray {
+  --tone: var(--colors-category-gray);
+}
+
+.category-icon {
+  align-items: center;
+  background: color-mix(
+    in srgb,
+    var(--tone) var(--components-category-icon-tint-strength),
+    var(--colors-canvas)
+  );
+  border-radius: var(--components-category-icon-rounded);
+  color: var(--tone);
+  display: inline-flex;
+  flex: 0 0 auto;
+  height: var(--components-category-icon-size);
+  justify-content: center;
+  width: var(--components-category-icon-size);
+}
+
+.category-icon .icon {
+  height: var(--components-category-icon-icon-size);
+  width: var(--components-category-icon-icon-size);
+}
+
+.category-icon-all {
+  --tone: var(--colors-muted);
+}
+
+.category-link .sidebar-label {
+  flex: 1;
+}
+
+/* 选中的分类用整块分类色淡底，不用单边彩色粗边 */
+.category-link.is-active[class*="tone-"] {
+  background: color-mix(
+    in srgb,
+    var(--tone) var(--components-sidebar-item-active-tint-strength),
+    var(--colors-canvas)
+  );
+}
+
+/* 颜色、图标选择：原生单选框负责键盘和读屏，样式只画外观 */
+.appearance-picker {
+  border: 0;
+  display: grid;
+  gap: var(--spacing-xs);
+  margin: 0;
+  padding: 0;
+}
+
+.appearance-picker legend {
+  color: var(--colors-muted);
+  font-size: var(--typography-caption-font-size);
+  margin-bottom: var(--spacing-xxs);
+  padding: 0;
+}
+
+.appearance-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-xs);
+}
+
+.appearance-option {
+  cursor: pointer;
+  display: inline-flex;
+  position: relative;
+}
+
+.appearance-option input {
+  cursor: pointer;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  position: absolute;
+}
+
+/* 选择器里的图标跟色块一样大，比侧栏里的好点 */
+.appearance-option .category-icon {
+  height: var(--components-category-swatch-size);
+  width: var(--components-category-swatch-size);
+}
+
+.category-swatch {
+  background: var(--tone);
+  border-radius: var(--components-category-swatch-rounded);
+  display: inline-block;
+  height: var(--components-category-swatch-size);
+  width: var(--components-category-swatch-size);
+}
+
+.appearance-auto {
+  align-items: center;
+  border: var(--components-category-swatch-selected-ring) dashed
+    var(--colors-hairline);
+  border-radius: var(--rounded-pill);
+  color: var(--colors-muted);
+  display: inline-flex;
+  font-size: var(--typography-caption-font-size);
+  height: var(--components-category-swatch-size);
+  padding: 0 var(--spacing-sm);
+}
+
+.appearance-option input:checked + .category-swatch,
+.appearance-option input:checked + .category-icon,
+.appearance-option input:checked + .appearance-auto {
+  box-shadow:
+    0 0 0 var(--components-category-swatch-selected-ring) var(--colors-canvas),
+    0 0 0 calc(var(--components-category-swatch-selected-ring) * 2)
+      var(--colors-ink);
+}
+
+.appearance-option:hover input:not(:checked) + span {
+  box-shadow:
+    0 0 0 var(--components-category-swatch-selected-ring) var(--colors-canvas),
+    0 0 0 calc(var(--components-category-swatch-selected-ring) * 2)
+      var(--colors-hairline);
+}
+
+.appearance-option input:focus-visible + span {
+  outline: calc(var(--spacing-xxs) / 2) solid var(--colors-brand-accent);
+  outline-offset: var(--spacing-xxs);
+}
+
+@media (pointer: coarse) {
+  .appearance-option {
+    padding: var(--spacing-xs);
+  }
+}
+
+/* 计数右对齐并用等宽数字，多位数不会让右边缘跳动 */
+.tree-count {
+  color: var(--colors-muted-soft);
+  flex: 0 0 auto;
+  font-size: var(--typography-caption-font-size);
+  font-variant-numeric: tabular-nums;
+}
+
+.icon-button {
+  align-items: center;
+  border-radius: var(--components-icon-button-inline-rounded);
+  color: var(--components-icon-button-inline-text-color);
+  display: flex;
+  flex: 0 0 auto;
+  height: var(--components-icon-button-inline-size);
+  justify-content: center;
+  width: var(--components-icon-button-inline-size);
+}
+
+.icon-button .icon {
+  height: var(--components-tree-toggle-icon-size);
+  width: var(--components-tree-toggle-icon-size);
+}
+
+.icon-button:hover {
+  background: var(--colors-surface-strong);
+  color: var(--colors-ink);
+}
+
+.add-category {
+  position: relative;
+}
+
+.add-category > summary {
+  align-items: center;
+  background: var(--components-icon-button-inline-background-color);
+  border-radius: var(--components-icon-button-inline-rounded);
+  color: var(--components-icon-button-inline-text-color);
+  cursor: pointer;
+  display: flex;
+  flex: 0 0 auto;
+  font-size: var(--typography-body-sm-font-size);
+  height: var(--components-icon-button-inline-size);
+  justify-content: center;
+  line-height: 1;
+  list-style: none;
+  opacity: 0;
+  width: var(--components-icon-button-inline-size);
+}
+
+.add-category > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* 加号平时隐身，鼠标划到该行、键盘聚焦或弹层打开时才出现 */
+.tree-row:hover .add-category > summary,
+.sidebar-heading .add-category > summary,
+.add-category[open] > summary,
+.add-category > summary:focus-visible {
+  opacity: 1;
+}
+
+.add-category > summary:hover {
+  background: var(--colors-surface-strong);
+  color: var(--colors-ink);
+}
+
+.add-category-form {
+  background: var(--colors-canvas);
+  border: calc(var(--spacing-xxs) / 4) solid var(--colors-hairline);
+  border-radius: var(--rounded-md);
+  box-shadow: var(--shadows-elevated);
+  display: flex;
+  gap: var(--spacing-xs);
+  padding: var(--spacing-xs);
+  position: absolute;
+  right: 0;
+  top: calc(100% + var(--spacing-xxs));
+  width: calc(var(--spacing-section) * 2);
+  z-index: 20;
+}
+
+.add-category-form input {
+  border: calc(var(--spacing-xxs) / 4) solid var(--colors-hairline);
+  border-radius: var(--rounded-sm);
+  flex: 1;
+  font: inherit;
+  font-size: var(--typography-body-sm-font-size);
+  min-height: var(--components-button-quiet-height);
+  min-width: 0;
+  padding-inline: var(--spacing-xs);
+}

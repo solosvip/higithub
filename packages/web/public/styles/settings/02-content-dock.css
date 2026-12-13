@@ -1,0 +1,270 @@
+/* ---------- 内容区 ---------- */
+.main {
+  padding: var(--spacing-u5) var(--page-pad) var(--spacing-u35);
+}
+.sec-body {
+  container: sec / inline-size;
+}
+
+/* ---------- 一页到底：左边目录，右边一长页 ---------- */
+.sec-title {
+  margin-bottom: var(--spacing-u3-5);
+  font-size: var(--typography-paper-size-display-sm);
+  font-weight: 600;
+  line-height: var(--spacing-u8);
+  letter-spacing: -0.02em;
+  color: var(--colors-ink-1);
+}
+[data-layout="scroll"] .sec {
+  scroll-margin-top: var(--spacing-u19);
+}
+[data-layout="scroll"] .sec + .sec {
+  margin-top: var(--spacing-u16);
+  padding-top: var(--spacing-u10);
+  border-top: var(--spacing-u0-25) solid var(--colors-line-2);
+}
+[data-layout="scroll"] .sec--overview + .sec {
+  margin-top: var(--spacing-u10);
+}
+@media (width >= 56.25rem) {
+  [data-layout="scroll"] .body {
+    display: grid;
+    grid-template-columns: var(--spacing-u49) minmax(0, 1fr);
+    column-gap: var(--spacing-u16);
+    align-items: start;
+    padding: 0 var(--page-pad);
+  }
+  [data-layout="scroll"] .nav-sentinel {
+    grid-column: 1 / -1;
+  }
+  [data-layout="scroll"] .main {
+    max-width: var(--spacing-u250);
+    padding: var(--spacing-u8) 0 var(--spacing-u40);
+  }
+  [data-layout="scroll"] .sec {
+    scroll-margin-top: var(--spacing-u8);
+  }
+  .nav--toc {
+    top: var(--spacing-u5);
+    padding: var(--spacing-u8) 0 0;
+  }
+  .nav--toc.is-stuck {
+    background: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+  .nav--toc .cats {
+    margin: 0 calc(var(--spacing-u2-5) * -1);
+  }
+  .nav--toc .cats-scroll {
+    display: grid;
+    gap: var(--spacing-u0-5);
+    padding: 0;
+    overflow: visible;
+    -webkit-mask-image: none !important;
+    mask-image: none !important;
+  }
+  .nav--toc .cats-more {
+    display: none !important;
+  }
+  .nav--toc .cat {
+    gap: var(--spacing-u2-5);
+    padding: 0 var(--spacing-u2-5);
+    border-radius: var(--rounded-paper-md);
+  }
+  .nav--toc .cat-label {
+    flex: 1;
+  }
+}
+@media (width >= 56.25rem) and (width < 80rem) {
+  [data-layout="scroll"] .body {
+    grid-template-columns: var(--spacing-u44) minmax(0, 1fr);
+    column-gap: var(--spacing-u10);
+  }
+}
+
+/* ---------- 右边的那一栏（一次一块时，改一样东西在这里改） ---------- */
+.dock {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: var(--components-paper-layer-dock);
+  display: flex;
+  flex-direction: column;
+  width: var(--page-dock-width);
+  background: var(--colors-paper-raised);
+  box-shadow: var(--shadows-paper-dock);
+  transform: translate3d(100%, 0, 0);
+  transition: transform var(--motion-slow)
+    var(--components-paper-motion-ease-out);
+}
+.dock.is-open {
+  transform: none;
+}
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--spacing-u8);
+  height: var(--spacing-u8);
+  border-radius: var(--spacing-u2);
+  color: var(--colors-ink-2);
+  transition:
+    background var(--motion-fast) ease,
+    color var(--motion-fast) ease;
+}
+.icon-btn .icon {
+  width: var(--spacing-u4-5);
+  height: var(--spacing-u4-5);
+}
+.icon-btn:disabled {
+  opacity: 0.28;
+  cursor: default;
+}
+@media (hover: hover) {
+  .icon-btn:not(:disabled):hover {
+    background: var(--colors-fill-2);
+    color: var(--colors-ink-1);
+  }
+}
+.dock-top,
+.inline-top {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: var(--spacing-u2);
+  height: var(--spacing-u15);
+  padding: 0 var(--spacing-u4) 0 var(--spacing-u4-5);
+}
+.dock-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-u0-5);
+  flex: 1;
+  min-width: 0;
+}
+.dock-pos {
+  margin-left: var(--spacing-u2-5);
+  font: 500 var(--typography-paper-size-sm) / 1
+    var(--typography-paper-family-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--colors-ink-3);
+  white-space: nowrap;
+}
+.dock-state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-u1-25);
+  flex: none;
+  font-size: var(--typography-paper-size-sm);
+  color: var(--colors-ink-3);
+  white-space: nowrap;
+  transition: color var(--motion-fast) ease;
+}
+.dock-state:empty {
+  display: none;
+}
+.dock-state .icon {
+  width: var(--spacing-u3-5);
+  height: var(--spacing-u3-5);
+}
+.dock-state.is-saved {
+  color: var(--colors-ok-ink);
+}
+.dock-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--colors-line-3) transparent;
+  padding: var(--spacing-u1) var(--spacing-u6) var(--spacing-u10);
+}
+.dock-scroll:focus-visible {
+  outline: none;
+}
+.dock-content.is-swap {
+  animation: dock-swap var(--components-paper-motion-swap)
+    var(--components-paper-motion-ease-out);
+}
+@keyframes dock-swap {
+  from {
+    opacity: 0;
+    transform: translate3d(0, var(--spacing-u2), 0);
+  }
+}
+.dock-foot,
+.inline-foot {
+  display: flex;
+  flex: none;
+  gap: var(--spacing-u2);
+  padding: var(--spacing-u3) var(--spacing-u6);
+  border-top: var(--spacing-u0-25) solid var(--colors-line-1);
+}
+.dock-go {
+  flex: 1;
+  min-width: 0;
+}
+.btn[aria-disabled="true"] {
+  opacity: 0.55;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 var(--spacing-u0-25) var(--colors-line-1);
+  color: var(--colors-ink-3);
+}
+
+/* ---------- 就地展开的那一块（一页到底时，改一样东西就在那一行下面改） ---------- */
+.inline-editor {
+  margin: var(--spacing-u3) 0 var(--spacing-u5);
+  border-radius: var(--rounded-paper-lg);
+  background: var(--colors-paper-raised);
+  box-shadow: var(--shadows-paper-inline);
+  opacity: 0;
+  transform: translate3d(0, calc(var(--spacing-u1) * -1), 0);
+  transition:
+    opacity var(--components-paper-motion-quick) ease,
+    transform var(--motion-base) var(--components-paper-motion-ease-out);
+}
+.inline-editor.is-open {
+  opacity: 1;
+  transform: none;
+}
+.inline-top {
+  height: var(--spacing-u13);
+  padding: 0 var(--spacing-u2-5) 0 var(--spacing-u3-5);
+  border-bottom: var(--spacing-u0-25) solid var(--colors-line-1);
+}
+.inline-label {
+  margin-left: var(--spacing-u2-5);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--typography-paper-size-sm);
+  font-weight: 600;
+  color: var(--colors-ink-1);
+}
+.inline-top .dock-pos + .inline-label {
+  padding-left: var(--spacing-u2-5);
+  box-shadow: calc(var(--spacing-u0-25) * -1) 0 0 var(--colors-line-2);
+}
+.inline-top .dock-nav > .inline-label:first-child {
+  margin-left: var(--spacing-u1-5);
+}
+/* 窄的时候这行放不下名字，正下方就是大标题，不重复 */
+@container sec (width < 28.8125rem) {
+  .inline-top .dock-pos + .inline-label {
+    display: none;
+  }
+}
+.inline-editor > .dock-content {
+  padding: var(--spacing-u5-5) var(--spacing-u6) var(--spacing-u6-5);
+}
+.inline-foot {
+  justify-content: flex-end;
+}
+.inline-foot .dock-go {
+  flex: none;
+}

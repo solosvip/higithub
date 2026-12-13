@@ -1,0 +1,468 @@
+/* ==== overlays.css ==== */
+/* 浮层和偶尔出现的东西：小浮层（同步、账号）、底部提示、朋友那一排、归档说明、第一次同步、「示意」标记。 */
+
+.btn small {
+  font-size: var(--typography-paper-size-sm);
+  font-weight: 400;
+  opacity: 0.62;
+}
+
+/* ---------- 小浮层 ---------- */
+.pop-shade {
+  position: fixed;
+  inset: 0;
+  z-index: var(--components-paper-layer-shade);
+}
+.pop {
+  position: fixed;
+  z-index: var(--components-paper-layer-pop);
+  width: var(--components-paper-pop-width);
+  max-height: calc(100vh - var(--spacing-u22));
+  max-height: calc(100dvh - var(--spacing-u22));
+  overflow-y: auto;
+  padding: var(--spacing-u4-5);
+  border-radius: var(--rounded-paper-xl);
+  background: var(--colors-paper-raised);
+  box-shadow: var(--shadows-paper-pop);
+  opacity: 0;
+  transform: translate3d(0, calc(var(--spacing-u1-5) * -1), 0) scale(0.98);
+  transform-origin: 100% 0;
+  transition:
+    opacity var(--components-paper-motion-quick) ease,
+    transform var(--motion-base) var(--components-paper-motion-ease-out);
+}
+.pop.is-in {
+  opacity: 1;
+  transform: none;
+}
+.pop:focus-visible {
+  outline: none;
+}
+.pop-title {
+  font-size: var(--typography-paper-size-lg);
+  font-weight: 600;
+  line-height: var(--spacing-u5-5);
+  color: var(--colors-ink-1);
+}
+.pop-repos {
+  margin-top: var(--spacing-u2-5);
+}
+.pop-repos img {
+  flex: none;
+  border-radius: var(--spacing-u1-25);
+}
+.pop-repo i {
+  color: var(--colors-ink-3);
+  font-weight: 400;
+}
+.pop-cost {
+  margin-top: var(--spacing-u3);
+  padding-top: var(--spacing-u3-5);
+  border-top: var(--spacing-u0-25) solid var(--colors-line-1);
+  font-size: var(--typography-paper-size-base);
+  line-height: var(--spacing-u5-25);
+  color: var(--colors-ink-2);
+}
+.pop-cost b {
+  font-weight: 600;
+  color: var(--colors-ink-1);
+}
+.pop-aside {
+  margin-top: var(--spacing-u2);
+  font-size: var(--typography-paper-size-sm);
+  line-height: var(--spacing-u5);
+  color: var(--colors-ink-3);
+}
+.pop-actions {
+  display: flex;
+  gap: var(--spacing-u2);
+  margin-top: var(--spacing-u4);
+}
+
+/* ---------- 账号菜单 ---------- */
+.acct-head {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-u3);
+}
+.acct-head img {
+  flex: none;
+  border-radius: 50%;
+}
+.acct-name {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-u2);
+  font-size: var(--typography-paper-size-lg);
+  font-weight: 600;
+  line-height: var(--spacing-u5-5);
+  color: var(--colors-ink-1);
+}
+.badge {
+  padding: 0 var(--spacing-u1-5);
+  border-radius: var(--spacing-u1-25);
+  background: var(--colors-marker-wash);
+  font-size: var(--typography-paper-size-xs);
+  font-weight: 600;
+  line-height: var(--spacing-u4-5);
+  color: var(--colors-marker-ink);
+}
+.acct-login {
+  font: 400 var(--typography-paper-size-sm) / var(--spacing-u4-5)
+    var(--typography-paper-family-mono);
+  color: var(--colors-ink-3);
+}
+.acct-group {
+  margin-top: var(--spacing-u3-5);
+  padding-top: var(--spacing-u2-5);
+  border-top: var(--spacing-u0-25) solid var(--colors-line-1);
+}
+.set-row {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-u4);
+  padding: var(--spacing-u2) 0;
+}
+.set-text {
+  flex: 1;
+  min-width: 0;
+}
+.set-text p {
+  font-size: var(--typography-paper-size-base);
+  font-weight: 500;
+  line-height: var(--spacing-u5);
+  color: var(--colors-ink-1);
+}
+/* 开关本身矮，点的范围往上下撑开一些 */
+.switch::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--spacing-u2-5) * -1) calc(var(--spacing-u0-5) * -1);
+}
+.acct-aside {
+  padding: var(--spacing-u1) 0 var(--spacing-u0-5);
+  font-size: var(--typography-paper-size-sm);
+  line-height: var(--spacing-u4-5);
+  color: var(--colors-ink-3);
+}
+.set-text small {
+  display: block;
+  font-size: var(--typography-paper-size-sm);
+  line-height: var(--spacing-u4-5);
+  color: var(--colors-ink-3);
+}
+.acct-link {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-u2-5);
+  width: calc(100% + var(--spacing-u4));
+  height: var(--spacing-u10);
+  margin: 0 calc(var(--spacing-u2) * -1);
+  padding: 0 var(--spacing-u2);
+  border-radius: var(--spacing-u2);
+  color: var(--colors-ink-1);
+  font-size: var(--typography-paper-size-base);
+  text-align: left;
+  transition: background var(--motion-fast) ease;
+}
+.acct-link > .icon:first-child {
+  color: var(--colors-ink-2);
+}
+.acct-link > span {
+  flex: 1;
+}
+.acct-link b {
+  font: 500 var(--typography-paper-size-sm) / 1
+    var(--typography-paper-family-mono);
+  color: var(--colors-ink-2);
+}
+.acct-link > .icon:last-child {
+  width: var(--spacing-u3-5);
+  height: var(--spacing-u3-5);
+  color: var(--colors-ink-3);
+}
+.acct-link small {
+  font-size: var(--typography-paper-size-sm);
+  color: var(--colors-ink-3);
+}
+.acct-link.is-static {
+  color: var(--colors-ink-3);
+}
+.acct-link.is-static > .icon:first-child {
+  color: var(--colors-ink-3);
+}
+.acct-link:focus-visible {
+  outline-offset: calc(var(--spacing-u0-5) * -1);
+}
+@media (hover: hover) {
+  .acct-link:not(.is-static):hover {
+    background: var(--colors-fill-2);
+  }
+}
+.acct-label small {
+  font-size: var(--typography-paper-size-xs);
+  font-weight: 400;
+  color: var(--colors-ink-3);
+}
+
+/* ---------- 底部提示 ---------- */
+.toasts {
+  position: fixed;
+  left: 50%;
+  bottom: var(--spacing-u19);
+  z-index: var(--components-paper-layer-toast);
+  display: grid;
+  justify-items: center;
+  width: max-content;
+  max-width: calc(100vw - var(--spacing-u8) - var(--page-dock));
+  transform: translate3d(calc(-50% - var(--page-dock) / 2), 0, 0);
+  pointer-events: none;
+}
+.toast {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-u3-5);
+  max-width: var(--components-paper-pop-toast-max);
+  min-height: var(--spacing-u10-5);
+  padding: var(--spacing-u2-5) var(--spacing-u3) var(--spacing-u2-5)
+    var(--spacing-u4-5);
+  border-radius: var(--spacing-u5-25);
+  background: var(--colors-ink-1);
+  box-shadow: var(--shadows-paper-toast);
+  color: var(--colors-on-ink);
+  font-size: var(--typography-paper-size-base);
+  font-weight: 500;
+  line-height: var(--spacing-u5);
+  pointer-events: auto;
+  opacity: 0;
+  transform: translate3d(0, var(--spacing-u2-5), 0);
+  transition:
+    opacity var(--motion-base) ease,
+    transform var(--motion-base) var(--components-paper-motion-ease-out);
+}
+.toast > span {
+  padding-right: var(--spacing-u1-5);
+}
+.toast.is-in {
+  opacity: 1;
+  transform: none;
+}
+.toast-act {
+  flex: none;
+  height: var(--spacing-u6-5);
+  padding: 0 var(--spacing-u2-75);
+  border-radius: var(--rounded-full);
+  background: var(--colors-on-ink-fill);
+  color: var(--colors-on-ink);
+  font-weight: 600;
+  transition: background var(--motion-fast) ease;
+}
+.toast-act:focus-visible {
+  outline-color: var(--colors-on-ink);
+}
+@media (hover: hover) {
+  .toast-act:hover {
+    background: var(--colors-on-ink-fill-strong);
+  }
+}
+
+/* ---------- 窄屏：浮层从底部升起 ---------- */
+@media (width < 48rem) {
+  .pop-shade {
+    background: var(--colors-bar-hover);
+    opacity: 0;
+    transition: opacity var(--motion-base) ease;
+  }
+  .pop-shade.is-in {
+    opacity: 1;
+  }
+  .pop {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    max-height: calc(100dvh - var(--spacing-u14));
+    padding: var(--spacing-u5) var(--spacing-u4)
+      calc(var(--spacing-u5) + env(safe-area-inset-bottom));
+    border-radius: var(--rounded-paper-xl) var(--rounded-paper-xl) 0 0;
+    opacity: 1;
+    transform: translate3d(0, 100%, 0);
+    transition: transform var(--motion-slow)
+      var(--components-paper-motion-ease-out);
+  }
+  .pop-actions .btn {
+    flex: 1;
+    height: var(--spacing-u11);
+  }
+  .acct-link {
+    height: var(--spacing-u11);
+  }
+  .toasts {
+    bottom: calc(var(--spacing-u5) + env(safe-area-inset-bottom));
+  }
+}
+
+/* 封面：星图打底（样式在 constellation.css），铺满外面的框；图片封面盖在上面，加载好了再淡入，打不开会被藏起来。
+   图片层垫一层白纸：很多封面图带透明区域，不垫的话底下的星图和大字会透上来 */
+/* 两个类连写：constellation.css 后加载，里面的 .cover-star 是 relative，单写 .cover-fill 会被它盖掉 */
+.cover-star.cover-fill {
+  position: absolute;
+  inset: 0;
+}
+.cover-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: var(--colors-paper-raised);
+  opacity: 0;
+  transition: opacity var(--motion-base) ease;
+}
+.cover-photo.is-loaded {
+  opacity: 1;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: var(--spacing-u0-25);
+  height: var(--spacing-u0-25);
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* 开场先不播过渡，免得一进页面所有东西都在动 */
+.is-booting *,
+.is-booting *::before,
+.is-booting *::after {
+  transition: none !important;
+}
+
+/* 菜单项带一句小字说明（花几次 AI、先出预览）：说明放在名字下面一行，不挤成两截 */
+.menu-item:has(> small) {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--spacing-u2-5);
+  row-gap: var(--spacing-u0-5);
+  height: auto;
+  padding-block: var(--spacing-u2);
+}
+.menu-item > small {
+  grid-column: 2;
+  color: var(--colors-ink-3);
+  font-size: var(--typography-paper-size-xs);
+}
+.menu-item--child {
+  padding-left: var(--spacing-u7);
+}
+
+/* 预览栏里「改简介和标签」：就地改，存好立刻换上 */
+.insp-edit {
+  display: grid;
+  gap: var(--spacing-u2-5);
+  padding-top: var(--spacing-u6);
+}
+.insp-edit-title {
+  margin-bottom: var(--spacing-u1);
+  font-size: var(--typography-paper-size-xl);
+  font-weight: 600;
+  color: var(--colors-ink-1);
+}
+.edit-label,
+.edit-tags legend {
+  display: flex;
+  align-items: baseline;
+  gap: var(--spacing-u2);
+  font-size: var(--typography-paper-size-sm);
+  font-weight: 600;
+  color: var(--colors-ink-3);
+}
+.edit-tags legend small {
+  font-size: var(--typography-paper-size-xs);
+  font-weight: 400;
+}
+.edit-input,
+.edit-add input {
+  width: 100%;
+  height: var(--spacing-u10);
+  padding: 0 var(--spacing-u3);
+  border: 0;
+  border-radius: var(--rounded-paper-md);
+  background: var(--colors-paper-raised);
+  box-shadow: var(--shadows-paper-ring);
+  color: var(--colors-ink-1);
+  font-size: var(--typography-paper-size-md);
+}
+.edit-input:focus-visible,
+.edit-add input:focus-visible {
+  outline: none;
+  box-shadow: var(--shadows-paper-ring-hover);
+}
+.edit-tags {
+  display: grid;
+  gap: var(--spacing-u2);
+  /* fieldset 自带左右各 2 像素的外边距，不清掉就比上面的简介框窄一圈 */
+  margin: var(--spacing-u3) 0 0;
+  padding: 0;
+  border: 0;
+}
+.edit-tags legend {
+  margin-bottom: var(--spacing-u2);
+  padding: 0;
+}
+.edit-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-u1-5);
+}
+.edit-chips:empty {
+  display: none;
+}
+.edit-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-u1);
+  height: var(--spacing-u7-5);
+  padding: 0 var(--spacing-u1) 0 var(--spacing-u3);
+  border-radius: var(--rounded-full);
+  background: var(--colors-fill-2);
+  color: var(--colors-ink-1);
+  font-size: var(--typography-paper-size-sm);
+}
+.edit-chip button {
+  display: grid;
+  place-items: center;
+  width: var(--spacing-u6);
+  height: var(--spacing-u6);
+  border-radius: 50%;
+  color: var(--colors-ink-3);
+}
+.edit-chip button .icon {
+  width: var(--spacing-u3);
+  height: var(--spacing-u3);
+}
+@media (hover: hover) {
+  .edit-chip button:hover {
+    background: var(--colors-fill-3);
+    color: var(--colors-ink-1);
+  }
+}
+.edit-add {
+  display: flex;
+  gap: var(--spacing-u2);
+}
+.edit-add .btn {
+  flex: none;
+  height: var(--spacing-u10);
+}
+.edit-error {
+  color: var(--colors-danger-ink);
+  font-size: var(--typography-paper-size-sm);
+}
+.edit-actions {
+  display: flex;
+  gap: var(--spacing-u2);
+  margin-top: var(--spacing-u4);
+}

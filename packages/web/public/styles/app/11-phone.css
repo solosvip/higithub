@@ -1,0 +1,138 @@
+/* 横屏手机两侧有刘海或圆角，内容让出安全区（普通屏幕上这两个值是 0） */
+.app-shell {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+/* 手机上的底部导航、顶栏搜索按钮、只在手机上出现的区块：比手机宽就都不出现。
+   写成和下面「手机端」严格互补的范围，中间没有缝 */
+@media (width >= 48rem) {
+  .mobile-tabbar,
+  .mobile-search,
+  .mobile-only {
+    display: none;
+  }
+}
+
+/* 手机端（窄于 768 像素）：侧栏收成细顶栏，主要页面放到屏幕底部 */
+@media (width < 48rem) {
+  /* 「⋯」菜单贴着整行操作区展开，不从按钮往右冒出屏幕 */
+  .detail-actions {
+    position: relative;
+  }
+
+  .detail-menu {
+    position: static;
+  }
+
+  .detail-menu-body {
+    min-width: 0;
+    right: 0;
+  }
+
+  .sidebar {
+    gap: var(--spacing-xs);
+    padding: var(--spacing-xs) var(--spacing-md);
+    position: relative;
+  }
+
+  .brand {
+    align-items: center;
+    display: inline-flex;
+    margin-right: auto;
+    min-height: calc(var(--spacing-xl) + var(--spacing-sm));
+  }
+
+  .sidebar-footer {
+    display: none;
+  }
+
+  .mobile-search {
+    height: calc(var(--spacing-xl) + var(--spacing-sm));
+    width: calc(var(--spacing-xl) + var(--spacing-sm));
+  }
+
+  .mobile-search .icon {
+    height: var(--components-sidebar-nav-item-icon-size);
+    width: var(--components-sidebar-nav-item-icon-size);
+  }
+
+  /* 收藏按钮只留一个「+」，读屏用按钮上的名字 */
+  .capture-toggle {
+    position: static;
+  }
+
+  .capture-summary span {
+    display: none;
+  }
+
+  .capture-summary {
+    min-height: calc(var(--spacing-xl) + var(--spacing-sm));
+    min-width: calc(var(--spacing-xl) + var(--spacing-sm));
+    padding: 0;
+  }
+
+  .capture-form {
+    left: var(--spacing-md);
+    right: var(--spacing-md);
+    top: 100%;
+    width: auto;
+  }
+
+  /* 给底部导航留出位置，最后的内容不被挡住 */
+  .content-main {
+    padding-bottom: calc(
+      var(--components-mobile-tabbar-height) + env(safe-area-inset-bottom) +
+        var(--spacing-lg)
+    );
+  }
+
+  .mobile-tabbar {
+    background: var(--colors-canvas);
+    border-top: calc(var(--spacing-xxs) / 4) solid var(--colors-hairline);
+    bottom: 0;
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    left: 0;
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom)
+      env(safe-area-inset-left);
+    position: fixed;
+    right: 0;
+    /* 压在页面内容上面，但低于「⋯」菜单、标签面板、收藏弹层这些浮层 */
+    z-index: 20;
+  }
+
+  .tab-item {
+    align-items: center;
+    color: var(--colors-muted);
+    display: flex;
+    flex-direction: column;
+    font-size: var(--components-mobile-tabbar-label-size);
+    gap: calc(var(--spacing-xxs) / 2);
+    justify-content: center;
+    min-height: var(--components-mobile-tabbar-height);
+    text-decoration: none;
+  }
+
+  .tab-item .icon {
+    border-radius: var(--rounded-pill);
+    box-sizing: content-box;
+    padding: calc(var(--spacing-xxs) / 2) var(--spacing-sm);
+  }
+
+  /* 当前页：图标衬一块胶囊底、字加粗，不只靠颜色 */
+  .tab-item[aria-current="page"] {
+    color: var(--colors-ink);
+    font-weight: var(--typography-title-sm-font-weight);
+  }
+
+  .tab-item[aria-current="page"] .icon {
+    background: var(--colors-surface-strong);
+  }
+
+  .tab-item:focus-visible {
+    outline: calc(var(--spacing-xxs) / 2) solid var(--colors-brand-accent);
+    outline-offset: calc(var(--spacing-xxs) / -2);
+  }
+}

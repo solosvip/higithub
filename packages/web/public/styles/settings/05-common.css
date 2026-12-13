@@ -1,0 +1,440 @@
+/* 设置里每一块的样子。一条规矩贯穿到底：
+   纸上的是「内容」（清单、说明、记录），用中性细线分隔；
+   白的是「能动的」（按钮、输入框、选中的那一行、等你定的事、正在跑的进度）。
+   强调色只有荧光笔黄一种，只标「等你定」；红只写在出错的字上；绿只点在「通了 / 校验通过」的圆点和勾上。
+   宽窄按每一块自己实际有多宽来变（旁边开着右栏时会变窄），不按屏幕宽度。只引用 tokens.css 里的变量。 */
+
+/* ---------- 每一块开头的那句话 ---------- */
+.sec-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--spacing-u6);
+  margin-bottom: var(--spacing-u6);
+}
+.lead {
+  max-width: 38em;
+  text-wrap: balance;
+  font-size: var(--typography-paper-size-md);
+  line-height: var(--spacing-u6);
+  color: var(--colors-ink-2);
+}
+.sec-acts {
+  display: flex;
+  flex: none;
+  gap: var(--spacing-u2);
+}
+.group-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--spacing-u0-5) var(--spacing-u2-5);
+  margin-bottom: var(--spacing-u2-5);
+  font-size: var(--typography-paper-size-md);
+  font-weight: 600;
+  line-height: var(--spacing-u5-5);
+  color: var(--colors-ink-1);
+}
+.group-title small {
+  font-size: var(--typography-paper-size-sm);
+  font-weight: 400;
+  color: var(--colors-ink-3);
+}
+.group-title--gap {
+  margin-top: var(--spacing-u10);
+}
+.note {
+  max-width: 76ch;
+  text-wrap: pretty;
+  margin-top: var(--spacing-u3);
+  font-size: var(--typography-paper-size-sm);
+  line-height: var(--spacing-u5);
+  color: var(--colors-ink-3);
+}
+.textlink {
+  margin: 0 var(--spacing-u0-5);
+  color: var(--colors-ink-1);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--colors-line-3);
+  text-underline-offset: var(--spacing-u0-75);
+}
+@media (hover: hover) {
+  .textlink:hover {
+    text-decoration-color: var(--colors-ink-1);
+  }
+}
+.repo {
+  font-family: var(--typography-paper-family-mono);
+  letter-spacing: -0.02em;
+  color: var(--colors-ink-2);
+  overflow-wrap: anywhere;
+}
+.repo i {
+  color: var(--colors-ink-3);
+}
+a.repo {
+  text-decoration: underline;
+  text-decoration-color: var(--colors-line-2);
+  text-underline-offset: var(--spacing-u0-75);
+}
+@media (hover: hover) {
+  a.repo:hover {
+    color: var(--colors-ink-1);
+    text-decoration-color: var(--colors-ink-1);
+  }
+}
+.cut {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pill {
+  flex: none;
+  margin-left: var(--spacing-u2);
+  padding: 0 var(--spacing-u1-75);
+  border-radius: var(--spacing-u1-25);
+  background: var(--colors-fill-2);
+  font-size: var(--typography-paper-size-xs);
+  font-weight: 500;
+  line-height: var(--spacing-u5);
+  color: var(--colors-ink-2);
+  white-space: nowrap;
+}
+
+/* 白的一张：等你定的事、正在跑的进度 */
+.sheet {
+  margin-bottom: var(--spacing-u7);
+  padding: var(--spacing-u4-5) var(--spacing-u5);
+  border-radius: var(--rounded-paper-lg);
+  background: var(--colors-paper-raised);
+  box-shadow: var(--shadows-paper-raised);
+}
+.sheet > .group-title {
+  margin-bottom: var(--spacing-u1);
+}
+.sheet > .note {
+  margin-top: var(--spacing-u2-5);
+  padding-top: var(--spacing-u3);
+  border-top: var(--spacing-u0-25) solid var(--colors-line-1);
+  max-width: none;
+}
+/* 没事的时候：一句安静的话 */
+.quiet {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-u3);
+  margin-bottom: var(--spacing-u7);
+  padding: var(--spacing-u3-5) var(--spacing-u4);
+  border-radius: var(--rounded-paper-lg);
+  background: var(--colors-fill-1);
+  font-size: var(--typography-paper-size-base);
+  line-height: var(--spacing-u5-5);
+  color: var(--colors-ink-2);
+}
+.quiet b {
+  margin-right: var(--spacing-u2);
+  font-weight: 600;
+  color: var(--colors-ink-1);
+}
+.quiet p {
+  max-width: 72ch;
+}
+.quiet-ic {
+  display: inline-flex;
+  flex: none;
+  margin-top: var(--spacing-u0-75);
+  color: var(--colors-ink-3);
+}
+
+/* 圆点：通了 / 没通 / 还没有 */
+.dot {
+  flex: none;
+  width: var(--spacing-u2);
+  height: var(--spacing-u2);
+  border-radius: 50%;
+  background: var(--colors-ink-faint);
+}
+.dot--ok {
+  background: var(--colors-ok-ink);
+}
+.dot--fail {
+  background: var(--colors-danger-ink);
+}
+.dot--none {
+  background: transparent;
+  box-shadow: inset 0 0 0 var(--spacing-u0-375) var(--colors-line-3);
+}
+
+/* ---------- 输入 ---------- */
+.input,
+.textarea {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 0 var(--spacing-u3);
+  border: 0;
+  border-radius: var(--rounded-paper-md);
+  background: var(--colors-paper-raised);
+  box-shadow: var(--shadows-paper-button);
+  color: var(--colors-ink-1);
+  font-size: var(--typography-paper-size-base);
+  transition: box-shadow var(--motion-fast) ease;
+}
+.input {
+  height: var(--spacing-u10);
+}
+.textarea {
+  padding: var(--spacing-u2-5) var(--spacing-u3);
+  line-height: var(--spacing-u5-5);
+  resize: vertical;
+}
+.input--mono,
+.textarea--mono {
+  font-family: var(--typography-paper-family-mono);
+  font-size: var(--typography-paper-size-sm);
+  letter-spacing: -0.01em;
+}
+.input:placeholder-shown {
+  text-overflow: ellipsis;
+}
+.input::placeholder,
+.textarea::placeholder {
+  color: var(--colors-ink-3);
+  opacity: 1;
+}
+@media (hover: hover) {
+  .input:hover,
+  .textarea:hover {
+    box-shadow: var(--shadows-paper-button-hover);
+  }
+}
+.input:focus-visible,
+.textarea:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 var(--spacing-u0-375) var(--colors-ink-1);
+}
+.field {
+  display: grid;
+  gap: var(--spacing-u1-5);
+  margin-bottom: var(--spacing-u4-5);
+}
+.field-label {
+  font-size: var(--typography-paper-size-sm);
+  font-weight: 500;
+  line-height: var(--spacing-u4-5);
+  color: var(--colors-ink-1);
+}
+.field-label small {
+  margin-left: var(--spacing-u2);
+  font-size: var(--typography-paper-size-xs);
+  font-weight: 400;
+  color: var(--colors-ink-3);
+}
+.field-help {
+  font-size: var(--typography-paper-size-xs);
+  line-height: var(--spacing-u4-5);
+  color: var(--colors-ink-3);
+}
+.field-help code {
+  padding: var(--spacing-u0-25) var(--spacing-u1-25);
+  border-radius: var(--spacing-u1);
+  background: var(--colors-fill-2);
+  font: 500 var(--typography-paper-size-xs) / 1
+    var(--typography-paper-family-mono);
+  color: var(--colors-ink-2);
+}
+.field-err {
+  font-size: var(--typography-paper-size-xs);
+  line-height: var(--spacing-u4-5);
+  color: var(--colors-danger-ink);
+}
+.field-err:empty {
+  display: none;
+}
+.field.is-bad .input,
+.field.is-bad .textarea {
+  box-shadow: inset 0 0 0 var(--spacing-u0-375) var(--colors-danger-ink);
+}
+.field-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--spacing-u4);
+  margin-top: var(--spacing-u1-5);
+  font-size: var(--typography-paper-size-xs);
+  line-height: var(--spacing-u4-5);
+  color: var(--colors-ink-3);
+}
+.counter {
+  margin-left: auto;
+  font-family: var(--typography-paper-family-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.form-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-u2) var(--spacing-u2-5);
+}
+.form-note {
+  font-size: var(--typography-paper-size-sm);
+  color: var(--colors-ink-3);
+}
+.btn--sm {
+  height: var(--spacing-u7-5);
+  padding: 0 var(--spacing-u2-5) 0 var(--spacing-u2);
+  gap: var(--spacing-u1-25);
+  border-radius: var(--spacing-u2);
+  font-size: var(--typography-paper-size-sm);
+}
+.btn--sm .icon {
+  width: var(--spacing-u3-5);
+  height: var(--spacing-u3-5);
+}
+.btn--select {
+  justify-content: space-between;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--colors-ink-3);
+  font-weight: 400;
+}
+.btn--select > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.btn--select.is-set {
+  color: var(--colors-ink-1);
+  font-weight: 500;
+}
+.btn--select .icon {
+  width: var(--spacing-u3-5);
+  height: var(--spacing-u3-5);
+  color: var(--colors-ink-3);
+}
+.btn--danger {
+  color: var(--colors-danger-ink);
+}
+.btn--danger-solid {
+  background: var(--colors-danger-ink);
+  box-shadow: none;
+  color: var(--colors-on-ink);
+  font-weight: 600;
+}
+@media (hover: hover) {
+  .btn--danger-solid:hover {
+    background: var(--colors-danger-ink-strong);
+    box-shadow: none;
+  }
+}
+.btn .spinner {
+  margin-right: var(--spacing-u0-5);
+}
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  width: max-content;
+}
+.stepper output {
+  min-width: var(--spacing-u11);
+  text-align: center;
+  font: 500 var(--typography-paper-size-lg) / 1
+    var(--typography-paper-family-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--colors-ink-1);
+}
+.stepper .btn {
+  font-size: var(--typography-paper-size-xxl);
+  font-weight: 400;
+}
+
+/* 说明小块：测试结果、要你点头的事 */
+.callout {
+  padding: var(--spacing-u3) var(--spacing-u3-5);
+  border-radius: var(--rounded-paper-md);
+  background: var(--colors-fill-1);
+  font-size: var(--typography-paper-size-sm);
+  line-height: var(--spacing-u5);
+  color: var(--colors-ink-2);
+}
+.callout + .callout {
+  margin-top: var(--spacing-u2-5);
+}
+.callout p + p {
+  margin-top: var(--spacing-u1-5);
+}
+.callout b {
+  font-weight: 600;
+  color: var(--colors-ink-1);
+}
+.callout-title {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-u2);
+  font-size: var(--typography-paper-size-base);
+  font-weight: 600;
+  line-height: var(--spacing-u5);
+  color: var(--colors-ink-1);
+}
+.callout-title + p,
+.callout-title + .track {
+  margin-top: var(--spacing-u1);
+}
+.callout-title .icon {
+  width: var(--spacing-u4);
+  height: var(--spacing-u4);
+}
+.callout--ok .callout-title .icon {
+  color: var(--colors-ok-ink);
+}
+.callout--failed {
+  background: var(--colors-danger-wash);
+}
+.callout--failed .callout-title {
+  color: var(--colors-danger-ink);
+}
+.callout--ask {
+  background: var(--colors-marker-wash);
+  color: var(--colors-ink-1);
+}
+.callout-raw {
+  max-height: var(--spacing-u33);
+  overflow: auto;
+  font: 400 var(--typography-paper-size-xs) / var(--spacing-u4-5)
+    var(--typography-paper-family-mono);
+  overflow-wrap: anywhere;
+  color: var(--colors-ink-1);
+}
+.callout-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-u2);
+  margin-top: var(--spacing-u3);
+}
+.callout-n {
+  margin-left: auto;
+  font: 400 var(--typography-paper-size-sm) / 1
+    var(--typography-paper-family-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--colors-ink-3);
+}
+.callout-n b {
+  font-weight: 600;
+}
+.track {
+  height: var(--spacing-u0-75);
+  margin: var(--spacing-u3) 0 var(--spacing-u2-5);
+  border-radius: var(--spacing-u0-5);
+  background: var(--colors-fill-3);
+  overflow: hidden;
+}
+.track i {
+  display: block;
+  height: 100%;
+  background: var(--colors-star);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform var(--components-paper-motion-flip) linear;
+}

@@ -1,0 +1,225 @@
+/* 手机上一行一个 */
+.tile--r .tile-in {
+  display: grid;
+  grid-template-columns: var(--cover-w) minmax(0, 1fr);
+  align-items: center;
+}
+.tile--r .tile-cover {
+  border-radius: var(--spacing-u2);
+}
+.tile--r .tile-body {
+  padding: 0 0 0 var(--spacing-u3);
+}
+.tile--r .tile-name {
+  line-height: var(--spacing-u5);
+}
+.tile--r .tile-one,
+.tile--r .tile-hit {
+  margin-top: 0;
+  line-height: var(--spacing-u5);
+}
+.tile--r.has-hit .tile-one {
+  -webkit-line-clamp: 1;
+}
+.tile--r.has-hit .tile-hit {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+}
+.tile--r.is-pending .tile-one {
+  -webkit-line-clamp: 1;
+}
+
+/* 悬停、选中 */
+@media (hover: hover) {
+  .tile:hover {
+    z-index: var(--components-paper-layer-hover);
+  }
+  .tile:hover .tile-cover {
+    transform: translate3d(0, calc(var(--spacing-u0-75) * -1), 0);
+    box-shadow: var(--shadows-paper-cover-up);
+  }
+  .tile:hover .tile-cover::after {
+    box-shadow: var(--shadows-paper-cover-edge-strong);
+  }
+  .tile--x:hover .tile-cover,
+  .tile--r:hover .tile-cover {
+    transform: none;
+  }
+}
+.tile.is-selected {
+  z-index: var(--components-paper-layer-selected);
+}
+.tile.is-selected .tile-cover {
+  outline: var(--spacing-u0-5) solid var(--colors-ink-1);
+  outline-offset: var(--spacing-u0-75);
+}
+.tile:active .tile-cover {
+  transform: scale(0.985);
+}
+
+/* 每个月第一块上方的小字 */
+.wall-labels,
+.wall-headings {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.wall-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-size: var(--typography-paper-size-sm);
+  line-height: var(--spacing-u4);
+  color: var(--colors-ink-3);
+  white-space: nowrap;
+}
+.wall-label.is-year {
+  color: var(--colors-ink-2);
+}
+.wall-labels.is-fresh .wall-label {
+  animation: label-in var(--components-paper-motion-label)
+    var(--components-paper-motion-ease-out) both;
+}
+@keyframes label-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* 一组的标题：「还有 N 个沾一点边的」「刚带回来的 7 个」 */
+.wall-heading {
+  position: absolute;
+  left: var(--page-pad);
+  right: var(--page-pad);
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-u2-5);
+  height: var(--spacing-u11);
+  color: var(--colors-ink-2);
+  font-size: var(--typography-paper-size-md);
+  text-align: left;
+  pointer-events: auto;
+  transition: color var(--motion-fast) ease;
+}
+.wall-heading b {
+  flex: none;
+  font-weight: 600;
+  color: var(--colors-ink-1);
+  white-space: nowrap;
+}
+/* 标题后面的补充说明：放不下就省略，不换行 */
+.wall-heading > span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--colors-ink-3);
+}
+.wall-heading-line {
+  flex: 1;
+  min-width: var(--spacing-u3);
+  height: var(--spacing-u0-25);
+  background: var(--colors-line-1);
+}
+.wall-heading .icon {
+  width: var(--spacing-u4);
+  height: var(--spacing-u4);
+  margin-left: calc(var(--spacing-u1) * -1);
+  transition: transform var(--motion-base)
+    var(--components-paper-motion-ease-out);
+}
+.wall-heading.is-collapsed .icon {
+  transform: rotate(-90deg);
+}
+.wall-heading-act {
+  display: inline-flex;
+  align-items: center;
+  height: var(--spacing-u8);
+  padding: 0 var(--spacing-u3-5);
+  flex: none;
+  border-radius: var(--rounded-full);
+  background: var(--colors-paper-raised);
+  box-shadow: var(--shadows-paper-raised);
+  white-space: nowrap;
+  font-size: var(--typography-paper-size-sm);
+  font-weight: 500;
+  color: var(--colors-ink-1);
+  transition: box-shadow var(--motion-fast) ease;
+}
+@media (hover: hover) {
+  button.wall-heading:hover b,
+  button.wall-heading:hover .icon {
+    color: var(--colors-ink-1);
+  }
+  .wall-heading-act:hover {
+    box-shadow: var(--shadows-paper-raised-hover);
+  }
+}
+@media (width < 48rem) {
+  /* 手指点的范围撑到 44 像素高，看起来不变 */
+  .wall-heading-act {
+    position: relative;
+  }
+  .wall-heading-act::before {
+    content: "";
+    position: absolute;
+    inset: calc((var(--spacing-u8) - var(--spacing-u11)) / 2) 0;
+  }
+}
+
+/* 没找到 */
+.empty {
+  padding: var(--spacing-u18) var(--page-pad) var(--spacing-u30);
+  max-width: var(--components-wall-empty-max);
+}
+.empty h2 {
+  font-size: var(--typography-paper-size-display-sm);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--colors-ink-1);
+}
+.empty p {
+  margin-top: var(--spacing-u2-5);
+  text-wrap: pretty;
+  font-size: var(--typography-paper-size-lg);
+  line-height: var(--spacing-u6-5);
+  color: var(--colors-ink-2);
+}
+.empty-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-u2);
+  margin-top: var(--spacing-u7);
+}
+.empty-ways .btn b {
+  font: 600 var(--typography-paper-size-base) / 1
+    var(--typography-paper-family-mono);
+  color: var(--colors-ink-1);
+}
+
+@media (width < 48rem) {
+  .tile-cover {
+    border-radius: var(--spacing-u2-5);
+  }
+  /* 手机上两列时块窄，字比宽屏小一号 */
+  .tile--s .tile-body {
+    padding-top: var(--spacing-u2-5);
+  }
+  .tile--s .tile-name {
+    font-size: var(--typography-paper-size-base);
+    line-height: var(--spacing-u5);
+  }
+  .tile--s .tile-one {
+    margin-top: var(--spacing-u0-5);
+    font-size: var(--typography-paper-size-sm);
+    line-height: var(--spacing-u4-75);
+  }
+  .wall-heading {
+    height: var(--spacing-u11);
+    font-size: var(--typography-paper-size-base);
+  }
+  .empty {
+    padding-top: var(--spacing-u12);
+  }
+}
