@@ -1,12 +1,10 @@
 import { pathToFileURL } from "node:url";
 
-import { startWebServerFromEnvironment } from "./lib/server.ts";
+import { startWebServerFromEnvironment } from "./lib/start.ts";
 
-export {
-  createWebServer,
-  startWebServerFromEnvironment,
-  type WebServerOptions,
-} from "./lib/server.ts";
+export { createWebServer } from "./lib/server.ts";
+export { startWebServerFromEnvironment } from "./lib/start.ts";
+export type { WebServerOptions } from "./lib/services.ts";
 
 if (
   process.argv[1] &&
