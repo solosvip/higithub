@@ -2,31 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { OrganizerError, createOpenAICompatibleOrganizer } from "../index.ts";
-
-const repository = {
-  id: 1,
-  owner: "openai",
-  name: "openai-node",
-  fullName: "openai/openai-node",
-  canonicalUrl: "https://github.com/openai/openai-node",
-  description: "Official JavaScript library",
-  topics: ["openai", "typescript"],
-  primaryLanguage: "TypeScript",
-  license: { name: "Apache License 2.0", spdxId: "Apache-2.0" },
-  stars: 10,
-  archived: false,
-  updatedAt: "2026-07-20T12:00:00Z",
-  readme: "# OpenAI Node",
-};
-const categories = [
-  {
-    id: "ai",
-    name: "AI 与智能工具",
-    parentId: null,
-    path: "AI 与智能工具",
-  },
-  { id: "other", name: "其他", parentId: null, path: "其他" },
-];
+import { categories, repository, validOrganization } from "./fixtures.ts";
 
 test("OpenAI 兼容接口返回通过验证的中文结构", async () => {
   const organizer = createOpenAICompatibleOrganizer({
@@ -198,17 +174,6 @@ test("仓库许可证不会混入技术标签", async () => {
   assert.deepEqual(result.techTags, ["TypeScript"]);
 });
 
-const validOrganization = {
-  oneLine: "用于调用 OpenAI API 的 TypeScript 官方工具包",
-  detailedSummary: "它为 Node.js 应用提供类型安全的 OpenAI API 调用能力。",
-  capabilities: ["流式响应", "类型安全请求"],
-  scenarios: ["构建 AI 应用", "接入结构化输出"],
-  categoryId: "ai",
-  usageTags: ["AI 开发", "API 客户端"],
-  techTags: ["TypeScript", "Node.js"],
-  newCategorySuggestion: null,
-};
-
 test("服务商偶发抽风会自动重试，重试成功就算成功", async () => {
   let calls = 0;
   const organizer = createOpenAICompatibleOrganizer({
@@ -275,11 +240,8 @@ test("重试用尽后报出的是具体哪条规则没满足", async () => {
             message: {
               content: JSON.stringify({
                 ...validOrganization,
-                usageTags: [
-                  "AI 开发",
-                  "API 客户端",
-                  "太长的标签太长的标签太长了",
-                ],
+                // 一组里只有个别超长会被丢掉；全都超长、一个能用的都没有才算不合格
+                usageTags: ["太长的标签太长的标签太长了"],
               }),
             },
           },

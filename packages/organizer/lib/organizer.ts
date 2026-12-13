@@ -12,12 +12,20 @@ export class OrganizerError extends Error {
   readonly code: OrganizerErrorCode;
   /** 这次失败是不是「再试一次可能就好了」那种偶发故障 */
   readonly retryable: boolean;
+  /** AI 写出来了但不合要求时，哪里不合格；别的失败没有 */
+  readonly rejection: string | undefined;
 
-  constructor(code: OrganizerErrorCode, message: string, retryable = false) {
+  constructor(
+    code: OrganizerErrorCode,
+    message: string,
+    retryable = false,
+    rejection?: string
+  ) {
     super(message);
     this.name = "OrganizerError";
     this.code = code;
     this.retryable = retryable;
+    this.rejection = rejection;
   }
 }
 
@@ -92,10 +100,11 @@ export function createOpenAICompatibleOrganizer(options: {
 }): RepositoryOrganizer {
   const fetchImplementation = options.fetch ?? fetch;
   const backoffMs = options.retryBackoffMs ?? retryBackoffMs;
-  const attempt: RepositoryOrganizer["organize"] = async ({
-    repository,
-    categories,
-  }) => {
+  // rejection：上一次写的哪里不合格。原样重发，AI 多半照样写错，所以要告诉它
+  const attempt = async (
+    { repository, categories }: Parameters<RepositoryOrganizer["organize"]>[0],
+    rejection?: string
+  ): Promise<Organization> => {
     let response: Response;
     try {
       response = await fetchImplementation(
@@ -136,6 +145,14 @@ export function createOpenAICompatibleOrganizer(options: {
                   categories,
                 }),
               },
+              ...(rejection
+                ? [
+                    {
+                      role: "user",
+                      content: `你上一次写的不合格：${rejection}。改正这一处，其他要求不变，重新返回完整的对象。`,
+                    },
+                  ]
+                : []),
             ],
             response_format: {
               type: "json_schema",
@@ -217,14 +234,16 @@ export function createOpenAICompatibleOrganizer(options: {
   return {
     async organize(input) {
       let lastError: OrganizerError | undefined;
+      let rejection: string | undefined;
       for (let round = 1; round <= maxAttempts; round += 1) {
         try {
-          return await attempt(input);
+          return await attempt(input, rejection);
         } catch (error) {
           // 鉴权、额度、超时重试也是白等，直接抛给调用方
           if (!(error instanceof OrganizerError) || !error.retryable)
             throw error;
           lastError = error;
+          rejection = error.rejection ?? rejection;
           if (round < maxAttempts) {
             await new Promise((resolve) =>
               setTimeout(resolve, backoffMs * round)
@@ -316,15 +335,9 @@ function validateOrganization(
     40
   );
   // 用途标签不强制中文：Agent、RAG、MCP 这些词硬翻成中文反而看不懂
-  const usageTags = requiredStringArray(
-    "用途标签",
-    candidate.usageTags,
-    1,
-    4,
-    12
-  );
+  const usageTags = requiredTags("用途标签", candidate.usageTags, 12);
   const techTags = removeLicenseTags(
-    requiredStringArray("技术标签", candidate.techTags, 1, 4, 20),
+    requiredTags("技术标签", candidate.techTags, 20),
     repository
   );
   if (!techTags.length) {
@@ -430,6 +443,29 @@ function requiredStringArray(
   return unique;
 }
 
+/**
+ * 标签里有超长的只丢掉那一个：专有名词本来就短不了（比如 23 个字的 Kitty Graphics
+ * Protocol），AI 重写几遍还是它，不能为一个标签作废整份结果。全都超长才算不合格。
+ */
+function requiredTags(
+  field: string,
+  value: unknown,
+  maxLength: number
+): string[] {
+  const fitting = Array.isArray(value)
+    ? value.filter(
+        (tag) => typeof tag !== "string" || tag.trim().length <= maxLength
+      )
+    : [];
+  return requiredStringArray(
+    field,
+    fitting.length ? fitting : value,
+    1,
+    4,
+    maxLength
+  );
+}
+
 function requiredChineseStringArray(
   field: string,
   value: unknown,
@@ -454,6 +490,7 @@ function invalidResponse(reason: string): OrganizerError {
   return new OrganizerError(
     "invalid_response",
     `AI 返回的内容不符合要求：${reason}`,
-    true
+    true,
+    reason
   );
 }
