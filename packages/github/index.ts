@@ -1,15 +1,21 @@
 export {
   GitHubRepositoryError,
-  createGitHubRepositoryReader,
-  normalizeGitHubRepositoryUrl,
   type GitHubRepositoryErrorCode,
+} from "./lib/api.ts";
+export {
+  normalizeGitHubRepositoryUrl,
   type RepositoryAddress,
+} from "./lib/address.ts";
+export {
+  createGitHubRepositoryReader,
   type RepositoryReader,
-  type RepositorySnapshot,
-  type StarredAbout,
-  type StarredRepository,
-  type StarredRepositories,
 } from "./lib/repository.ts";
+export type {
+  RepositorySnapshot,
+  StarredAbout,
+  StarredRepository,
+  StarredRepositories,
+} from "./lib/snapshot.ts";
 export {
   minRepositoryImageBytes,
   repositoryImagePaths,
