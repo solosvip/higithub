@@ -5,7 +5,7 @@
  * 限流、服务商故障、服务商那边任务失败、超时、连不上可以过一会儿再试。
  */
 
-import { maxUploadBytes } from "./covers.ts";
+import { maxUploadBytes } from "./compress.ts";
 
 export interface ImageGeneratorConfiguration {
   /** 写到 /v1 为止，比如 https://api.example.com/v1 */

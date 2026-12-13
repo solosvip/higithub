@@ -1,16 +1,14 @@
+export { openCovers } from "./lib/covers.ts";
+export { compressCover, coverUpload, maxUploadBytes } from "./lib/compress.ts";
 export {
   CoverError,
-  compressCover,
   coverSources,
-  coverUpload,
-  maxUploadBytes,
-  openCovers,
   type CoverInfo,
   type CoverSource,
   type CoverStore,
   type CoverTask,
   type CoverTaskStatus,
-} from "./lib/covers.ts";
+} from "./lib/types.ts";
 export {
   ImageGenerationError,
   createImageGenerator,
