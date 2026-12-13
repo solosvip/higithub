@@ -31,7 +31,6 @@
       "packages/web/tests/server.test.ts",
       "packages/web/public/settings.css",
       "packages/web/public/app.css",
-      "packages/web/lib/server.ts",
       "packages/web/public/home.css",
       "packages/web/public/home/main.js",
       "packages/web/tests/bring-in.test.ts",
