@@ -30,11 +30,7 @@
       "packages/web/public/tokens.css",
       "packages/web/public/settings.css",
       "packages/web/public/app.css",
-      "packages/web/public/home.css",
-      "packages/web/public/home/main.js",
-      "packages/web/public/settings/sections/categories.js",
-      "packages/web/public/settings/sections/tags.js",
-      "packages/web/public/home/inspector.js"
+      "packages/web/public/home.css"
     ]
   },
   "doc_extensions": {

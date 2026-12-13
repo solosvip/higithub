@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 
 import {
@@ -308,11 +308,12 @@ test("首页的样式和脚本用到的设计令牌都存在（改了令牌名�
     ["sync.css", read("sync.css")],
     ["login.css", read("login.css")],
     ["constellation.css", read("constellation.css")],
-    ["home/main.js", read("home/main.js")],
-    ["home/layout.js", read("home/layout.js")],
   ]);
+  // 首页的脚本一个不落都查：拆出新文件也自动算进来
+  for (const name of readdirSync(new URL("../public/home/", import.meta.url)))
+    if (name.endsWith(".js")) sources.set(name, read(`home/${name}`));
   // 各文件自己声明的变量（页面留白、分类色调这类）和墙的脚本按块设的也算有
-  for (const text of [...sources.values(), read("home/wall.js")]) {
+  for (const text of sources.values()) {
     for (const match of text.matchAll(
       /(--[a-z0-9-]+)\s*:|setProperty\("(--[a-z0-9-]+)"/gu
     )) {

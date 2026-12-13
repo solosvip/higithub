@@ -41,7 +41,7 @@ const RAW_ENTER_ALLOWED = new Map<string, { count: number; why: string }>([
     },
   ],
   [
-    "home/main.js",
+    "home/keyboard.js",
     {
       count: 1,
       why: "墙上用空格或回车开关预览栏：焦点在封面上，不在输入框里，不会有输入法拼字",
