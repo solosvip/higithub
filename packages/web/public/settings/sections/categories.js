@@ -17,6 +17,7 @@ import {
   paintBars,
 } from "../kit.js";
 import { state, store, send } from "../store.js";
+import { isEnter } from "../../home/keys.js";
 
 const MAX_NAME = state.limits.categoryName;
 const MAX_NOTE = state.limits.categoryNote;
@@ -296,7 +297,7 @@ ${
       );
       nameInput.addEventListener("blur", commitName);
       nameInput.addEventListener("keydown", (event) => {
-        if (event.key === "Enter") nameInput.blur();
+        if (isEnter(event)) nameInput.blur();
         if (event.key === "Escape") nameInput.value = cat.name;
       });
 
@@ -535,10 +536,7 @@ ${
               draft.name = event.target.value;
           });
           content.addEventListener("keydown", (event) => {
-            if (
-              event.key === "Enter" &&
-              event.target.matches('[data-field="name"]')
-            )
+            if (isEnter(event) && event.target.matches('[data-field="name"]'))
               create();
           });
           content.addEventListener("click", (event) => {

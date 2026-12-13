@@ -2311,7 +2311,8 @@ body.has-sheet {
 .edit-tags {
   display: grid;
   gap: var(--spacing-u2);
-  margin-top: var(--spacing-u3);
+  /* fieldset 自带左右各 2 像素的外边距，不清掉就比上面的简介框窄一圈 */
+  margin: var(--spacing-u3) 0 0;
   padding: 0;
   border: 0;
 }

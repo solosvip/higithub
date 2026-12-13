@@ -6,6 +6,7 @@ import { icon } from "../icons.js";
 import { escapeHtml, sameKey, toast, openMenu, coverThumb } from "../kit.js";
 import { state, store, send } from "../store.js";
 import { homeSearch } from "../topbar.js";
+import { isEnter } from "../../home/keys.js";
 
 const MAX_NAME = state.limits.tagName;
 const MAX_NOTE = state.limits.tagNote;
@@ -325,7 +326,7 @@ ${where ? `<p class="ed-hint">想少并一个：在${where}的表里再点它一
         toast(`「${old}」改名成了「${name}」。`);
       });
       nameInput.addEventListener("keydown", (event) => {
-        if (event.key === "Enter") nameInput.blur();
+        if (isEnter(event)) nameInput.blur();
         if (event.key === "Escape") nameInput.value = tag.name;
       });
       noteInput.addEventListener(
@@ -440,7 +441,7 @@ ${where ? `<p class="ed-hint">想少并一个：在${where}的表里再点它一
     });
     host.addEventListener("keydown", (event) => {
       if (!event.target.matches("[data-find]")) return;
-      if (event.key === "Enter") addTag();
+      if (isEnter(event)) addTag();
       if (event.key === "Escape" && query) {
         event.stopPropagation();
         query = "";
