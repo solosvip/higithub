@@ -1,31 +1,31 @@
+export { openCatalog } from "./lib/catalog.ts";
+export { catalogSchemaVersion } from "./lib/schema.ts";
 export {
   categoryColors,
   categoryIcons,
   maxCollectionOneLineLength,
   maxTechTagLength,
   maxUsageTagLength,
-  maxUsageTagNoteLength,
-  maxUsageTagsPerCollection,
-  openCatalog,
   type Catalog,
+  type CatalogStore,
+  type Category,
   type CategoryAppearance,
   type CategoryColor,
   type CategoryIcon,
-  type CatalogStore,
-  type Category,
   type CategorySuggestion,
   type Collection,
-  type HandEdited,
-  type RelatedCollection,
   type CollectionDraft,
   type CollectionSearch,
+  type HandEdited,
+  type RelatedCollection,
   type SharedCollection,
   type User,
   type UserResolution,
-  type PendingTag,
-  type PendingTagResult,
+} from "./lib/types.ts";
+export {
+  maxUsageTagNoteLength,
+  maxUsageTagsPerCollection,
   type UsageTag,
-  catalogSchemaVersion,
-  defaultUsageTags,
-  legacyUsageTagMap,
-} from "./lib/catalog.ts";
+} from "./lib/usage-tags.ts";
+export type { PendingTag, PendingTagResult } from "./lib/pending-tags.ts";
+export { defaultUsageTags, legacyUsageTagMap } from "./lib/usage-tag-table.ts";
