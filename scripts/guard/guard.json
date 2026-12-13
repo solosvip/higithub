@@ -28,12 +28,10 @@
     ],
     "值": [
       "packages/web/public/tokens.css",
-      "packages/web/tests/server.test.ts",
       "packages/web/public/settings.css",
       "packages/web/public/app.css",
       "packages/web/public/home.css",
       "packages/web/public/home/main.js",
-      "packages/web/tests/bring-in.test.ts",
       "packages/web/public/settings/sections/categories.js",
       "packages/web/public/settings/sections/tags.js",
       "packages/web/public/home/inspector.js"
