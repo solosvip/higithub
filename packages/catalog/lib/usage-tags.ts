@@ -1,6 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 
-import { defaultUsageTags, legacyUsageTagMap } from "./usage-tag-table.ts";
+import { defaultUsageTags } from "./usage-tag-table.ts";
 
 /**
  * 标签表和待收标签：每人一份固定的用途标签清单，整理时只能从里面挑；
@@ -15,20 +15,6 @@ export interface UsageTag {
   note: string;
   /** 在用的收藏里有几个贴了它（已归档的不算） */
   count: number;
-}
-
-export interface PendingTag {
-  id: number;
-  name: string;
-  /** 提它的收藏，按提的先后 */
-  collections: Array<{ id: number; owner: string; name: string }>;
-}
-
-/** 收进表或并入已有标签后：几个收藏贴上了，几个已满 4 个没贴上 */
-export interface PendingTagResult {
-  tag: string;
-  tagged: number;
-  full: number;
 }
 
 export const maxUsageTagsPerCollection = 4;
@@ -67,7 +53,7 @@ export function usageTagKey(name: string): string {
   return name.normalize("NFKC").toLocaleLowerCase("zh-CN").replace(/\s+/gu, "");
 }
 
-function cleanName(name: string, maxLength: number): string {
+export function cleanName(name: string, maxLength: number): string {
   const value = name.trim().replaceAll(/\s+/gu, " ");
   if (!value) throw new Error("标签名不能为空");
   if (value.length > maxLength) {
@@ -84,7 +70,7 @@ function cleanNote(note: string): string {
   return value;
 }
 
-function transaction<T>(database: DatabaseSync, work: () => T): T {
+export function transaction<T>(database: DatabaseSync, work: () => T): T {
   database.exec("BEGIN IMMEDIATE");
   try {
     const result = work();
@@ -102,7 +88,7 @@ interface TagRow {
   note: string;
 }
 
-function tableRows(database: DatabaseSync, userId: string): TagRow[] {
+export function tableRows(database: DatabaseSync, userId: string): TagRow[] {
   return database
     .prepare(
       "SELECT name, tag_key, note FROM usage_tags WHERE user_id = ? ORDER BY position, name"
@@ -110,7 +96,7 @@ function tableRows(database: DatabaseSync, userId: string): TagRow[] {
     .all(userId) as unknown as TagRow[];
 }
 
-function findRow(
+export function findRow(
   database: DatabaseSync,
   userId: string,
   name: string
@@ -123,7 +109,7 @@ function findRow(
   return row ? (row as unknown as TagRow) : null;
 }
 
-function requireRow(
+export function requireRow(
   database: DatabaseSync,
   userId: string,
   name: string
@@ -133,7 +119,7 @@ function requireRow(
   return row;
 }
 
-function insertRow(
+export function insertRow(
   database: DatabaseSync,
   userId: string,
   name: string,
@@ -189,7 +175,7 @@ export function seedDefaultUsageTags(
  * 把这个人每条收藏（含已归档的）的用途标签过一遍 transform，有变化的才写回。
  * 结果去重、最多留 4 个。
  */
-function rewriteCollectionTags(
+export function rewriteCollectionTags(
   database: DatabaseSync,
   userId: string,
   transform: (tags: string[]) => string[]
@@ -349,257 +335,5 @@ export function deleteUsageTag(
     return rewriteCollectionTags(database, userId, (tags) =>
       tags.filter((tag) => usageTagKey(tag) !== row.tag_key)
     );
-  });
-}
-
-// ---------- 待收标签 ----------
-
-/**
- * 整理时 AI 想贴、表里又没有的标签，记成待收，写明是哪条收藏提的。
- * 表里已经有同一个时不进待收（整理那边应该直接从表里挑），返回 null。
- */
-export function recordPendingTag(
-  database: DatabaseSync,
-  userId: string,
-  name: string,
-  collectionId: number,
-  maxLength: number
-): PendingTag | null {
-  const value = cleanName(name, maxLength);
-  if (findRow(database, userId, value)) return null;
-  const owned = database
-    .prepare("SELECT 1 AS ok FROM collections WHERE id = ? AND user_id = ?")
-    .get(collectionId, userId);
-  if (!owned) throw new Error("收藏不存在");
-  const timestamp = new Date().toISOString();
-  return transaction(database, () => {
-    database
-      .prepare(
-        "INSERT INTO pending_tags (user_id, name, tag_key, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, tag_key) DO NOTHING"
-      )
-      .run(userId, value, usageTagKey(value), timestamp);
-    const id = Number(
-      database
-        .prepare(
-          "SELECT id FROM pending_tags WHERE user_id = ? AND tag_key = ?"
-        )
-        .get(userId, usageTagKey(value))?.id
-    );
-    database
-      .prepare(
-        "INSERT INTO pending_tag_collections (pending_tag_id, collection_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING"
-      )
-      .run(id, collectionId, timestamp);
-    return getPendingTag(database, userId, id) as PendingTag;
-  });
-}
-
-function getPendingTag(
-  database: DatabaseSync,
-  userId: string,
-  id: number
-): PendingTag | null {
-  const row = database
-    .prepare("SELECT id, name FROM pending_tags WHERE id = ? AND user_id = ?")
-    .get(id, userId) as { id: number; name: string } | undefined;
-  if (!row) return null;
-  const collections = database
-    .prepare(
-      `SELECT collections.id AS id,
-              json_extract(collections.repository_json, '$.owner') AS owner,
-              json_extract(collections.repository_json, '$.name') AS name
-         FROM pending_tag_collections
-         JOIN collections ON collections.id = pending_tag_collections.collection_id
-        WHERE pending_tag_collections.pending_tag_id = ?
-        ORDER BY pending_tag_collections.created_at, collections.id`
-    )
-    .all(row.id) as Array<{ id: number; owner: string; name: string }>;
-  return {
-    id: Number(row.id),
-    name: row.name,
-    collections: collections.map((item) => ({
-      id: Number(item.id),
-      owner: item.owner,
-      name: item.name,
-    })),
-  };
-}
-
-export function listPendingTags(
-  database: DatabaseSync,
-  userId: string
-): PendingTag[] {
-  return (
-    database
-      .prepare(
-        "SELECT id FROM pending_tags WHERE user_id = ? ORDER BY created_at, id"
-      )
-      .all(userId) as Array<{ id: number }>
-  )
-    .map((row) => getPendingTag(database, userId, Number(row.id)))
-    .filter((tag): tag is PendingTag => tag !== null);
-}
-
-function requirePending(
-  database: DatabaseSync,
-  userId: string,
-  id: number
-): PendingTag {
-  const pending = getPendingTag(database, userId, id);
-  if (!pending) throw new Error("这个待收标签不存在或已经处理过了");
-  return pending;
-}
-
-/** 给提过它的收藏贴上 tagName：已经贴着的不重复，已满 4 个的不贴 */
-function tagProposers(
-  database: DatabaseSync,
-  userId: string,
-  pending: PendingTag,
-  tagName: string
-): PendingTagResult {
-  const ids = new Set(pending.collections.map((item) => item.id));
-  const key = usageTagKey(tagName);
-  let tagged = 0;
-  let full = 0;
-  const rows = database
-    .prepare(
-      "SELECT id, json_extract(organization_json, '$.usageTags') AS tags FROM collections WHERE user_id = ?"
-    )
-    .all(userId) as Array<{ id: number; tags: string | null }>;
-  const update = database.prepare(
-    "UPDATE collections SET organization_json = json_set(organization_json, '$.usageTags', json(?)), updated_at = ? WHERE id = ? AND user_id = ?"
-  );
-  const timestamp = new Date().toISOString();
-  for (const row of rows) {
-    if (!ids.has(Number(row.id))) continue;
-    const tags = row.tags ? (JSON.parse(row.tags) as string[]) : [];
-    if (tags.some((tag) => usageTagKey(tag) === key)) continue;
-    if (tags.length >= maxUsageTagsPerCollection) {
-      full += 1;
-      continue;
-    }
-    update.run(JSON.stringify([...tags, tagName]), timestamp, row.id, userId);
-    tagged += 1;
-  }
-  return { tag: tagName, tagged, full };
-}
-
-function removePending(
-  database: DatabaseSync,
-  userId: string,
-  id: number
-): void {
-  database
-    .prepare("DELETE FROM pending_tags WHERE id = ? AND user_id = ?")
-    .run(id, userId);
-}
-
-/** 收进表（可以顺手改个名）：提过它的收藏自动贴上，仍不超过 4 个 */
-export function adoptPendingTag(
-  database: DatabaseSync,
-  userId: string,
-  id: number,
-  name: string | undefined,
-  maxLength: number
-): PendingTagResult {
-  const pending = requirePending(database, userId, id);
-  const value = cleanName(name ?? pending.name, maxLength);
-  return transaction(database, () => {
-    // 表里已经有同一个（比如刚手动加过）：就等于并入它
-    const existing = findRow(database, userId, value);
-    if (!existing) insertRow(database, userId, value, "");
-    const result = tagProposers(
-      database,
-      userId,
-      pending,
-      existing?.name ?? value
-    );
-    removePending(database, userId, id);
-    return result;
-  });
-}
-
-/** 并入已有标签：提过它的收藏贴上那个已有标签 */
-export function mergePendingTag(
-  database: DatabaseSync,
-  userId: string,
-  id: number,
-  into: string
-): PendingTagResult {
-  const pending = requirePending(database, userId, id);
-  const target = requireRow(database, userId, into);
-  return transaction(database, () => {
-    const result = tagProposers(database, userId, pending, target.name);
-    removePending(database, userId, id);
-    return result;
-  });
-}
-
-export function discardPendingTag(
-  database: DatabaseSync,
-  userId: string,
-  id: number
-): void {
-  requirePending(database, userId, id);
-  removePending(database, userId, id);
-}
-
-// ---------- 换表：老版本自由写的用途标签按对照表换成新表里的 ----------
-
-const tagTableMigratedKey = "usage_tag_table_migrated";
-
-/** 还没换过表、而且有收藏的老库：要换，换之前先备份 */
-export function needsUsageTagMigration(database: DatabaseSync): boolean {
-  const done = database
-    .prepare("SELECT 1 AS ok FROM app_metadata WHERE key = ?")
-    .get(tagTableMigratedKey);
-  return !done;
-}
-
-export function hasCollections(database: DatabaseSync): boolean {
-  return Boolean(
-    database.prepare("SELECT 1 AS ok FROM collections LIMIT 1").get()
-  );
-}
-
-/**
- * 一个老标签换成什么：先查对照表（空字符串＝丢掉），
- * 对照表里没有的（对照表定稿以后才出现的），和新表里某个同名就用它，否则丢掉。
- */
-export function migratedUsageTag(
-  tag: string,
-  table: ReadonlyMap<string, string>
-): string | null {
-  const key = usageTagKey(tag);
-  const mapped = legacyUsageTagMap[key];
-  if (mapped !== undefined) return mapped || null;
-  return table.get(key) ?? null;
-}
-
-/**
- * 每个人：没有表的从默认表起步；每条收藏（含已归档的）的用途标签按对照表换掉，
- * 去重后最多 4 个。全站只做一次。
- */
-export function migrateUsageTags(database: DatabaseSync): void {
-  transaction(database, () => {
-    const users = database.prepare("SELECT id FROM users").all() as Array<{
-      id: string;
-    }>;
-    for (const { id } of users) {
-      seedDefaultUsageTags(database, id);
-      const table = new Map(
-        tableRows(database, id).map((row) => [row.tag_key, row.name])
-      );
-      rewriteCollectionTags(database, id, (tags) =>
-        tags
-          .map((tag) => migratedUsageTag(tag, table))
-          .filter((tag): tag is string => tag !== null)
-      );
-    }
-    database
-      .prepare(
-        "INSERT INTO app_metadata (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
-      )
-      .run(tagTableMigratedKey, new Date().toISOString());
   });
 }
