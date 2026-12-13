@@ -4,6 +4,7 @@
 新文件只受上限约束（新文件过了 500 行是否该拆，交给提交前拷问去问 AI，机器不替它判断）。
 用户同意的例外：提交说明里写一行「行数例外：原因」，用 git commit --no-verify 提交（跳过提交前检查）；
 CI 逐个提交查时，这个提交不查行数和行宽，它前后的提交照查。
+上限每次查全部文件，没改过的也查：用户同意超过上限的文件，要登记进 guard.json 的 skip_paths，只写「行数例外」不够。
 git 提交前检查、提交前拷问钩子、CI 检查入口都调这里，规则只写这一份。数字在 scripts/guard/guard.json。
 """
 from __future__ import annotations
@@ -100,7 +101,7 @@ def new_files_over_soft_line(changes: List[Change], config=None) -> List[Change]
 
 
 def files_over_limit(cwd, config=None) -> List[Change]:
-    """没有基准可比时的硬底线：仓库里所有源码文件，超过上限的都列出来"""
+    """硬底线：仓库里所有源码文件，不管改没改过，超过上限的都列出来"""
     config = config or guard_config.load()
     found = []
     for path in list_files(cwd):
@@ -129,7 +130,8 @@ def rule_text(config=None) -> str:
     config = config or guard_config.load()
     return (f'规则：任何源码文件不得超过 {config.line_limit} 行；已超过 {config.shrink_only_from} 行的文件只许变短'
             '（AGENTS.md E 段）。\n先按职责拆开再提交；确需例外，先向用户说明原因与影响，取得明确同意后，'
-            '在提交说明里写一行「行数例外：原因（用户已同意）」，并用 git commit --no-verify 提交。')
+            '在提交说明里写一行「行数例外：原因（用户已同意）」，并用 git commit --no-verify 提交；'
+            f'超过 {config.line_limit} 行的还要登记进 scripts/guard/guard.json 的 skip_paths。')
 
 
 def _read_blob(cwd, spec: str) -> Optional[bytes]:

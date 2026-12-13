@@ -4,7 +4,8 @@
 用法：python3 scripts/check.py [--base <git 提交号>] [--lines-only]
   --base  对比的基准提交（PR 的目标分支）。给了：基准之后的每个提交各自和它的上一个提交比（合并不压缩，
           main 上每个提交都是回退点），本机还没提交的改动和 HEAD 比；行数按「改前 → 改后」比（超过 500 行的
-          只许变短），行宽只查加进来的行。没给：只查行数硬线（任何源码文件不超过 900 行），行宽跳过。
+          只许变短），行宽只查加进来的行。没给：这两样跳过。
+          给不给都把全部源码文件过一遍行数硬线（不超过 900 行），没改过的老文件也查。
   --lines-only  只跑 ①② 两项，几秒钟：部署、发版前拿上次上线的版本当 --base 对账，拦住绕过提交前检查的提交。
 检查项：① 文件行数 ② 行宽 ③ 不该提交的内容（密钥、调试标记、删留档文件） ④ 文档登记 ⑤ 规则文件 ⑥ 会话钩子登记
         ⑦ 锁约定自洽 ⑧ 本项目自己的检查 ⑨ 自动测试（tests/ 下的 unittest，目录可在 guard.json 的 test_dirs 改）
@@ -65,12 +66,9 @@ def commit_label(sha, message):
 
 
 def check_lines(config, parts):
-    errors, notes = [], []
+    errors, notes, reported = [], [], set()
     if not parts:
-        for change in file_lines.files_over_limit(ROOT, config):
-            errors.append(f'{change.path}：{change.after} 行，超过 {config.line_limit} 行的硬底线，必须按职责拆开')
         notes.append(f'没给 --base：只查了行数硬线；「超过 {config.shrink_only_from} 行只许变短」要和基准比，CI 里会查')
-        return errors, notes
     for part in parts:
         if part.exemption:
             notes.append(f'例外放行（提交说明里写明用户已同意，这个提交不查行数和行宽）：{part.label}　{part.exemption}')
@@ -78,9 +76,14 @@ def check_lines(config, parts):
         changes = file_lines.collect_changes(ROOT, config=config, **part.scope)
         for violation in file_lines.find_violations(changes, config):
             errors.append(f'{part.label}：{file_lines.describe_change(violation.change)}　← {violation.reason}')
+            reported.add(violation.change.path)
         for change in file_lines.new_files_over_soft_line(changes, config):
             notes.append(f'{part.label}：{file_lines.describe_change(change)}：新文件超过 {config.shrink_only_from} 行，'
                          '先判断它是否只管一件事，不是就拆，并在提交报告里说明理由')
+    # 硬线每次查全部文件：只看改动过的，没人碰的老文件超长多少都不会报
+    for change in file_lines.files_over_limit(ROOT, config):
+        if change.path not in reported:
+            errors.append(f'{change.path}：{change.after} 行，超过 {config.line_limit} 行的硬底线（这次没改到的文件也查）')
     if errors:
         errors.append(file_lines.rule_text(config))
     return errors, notes

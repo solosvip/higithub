@@ -257,6 +257,33 @@ class LinesOnlyTest(unittest.TestCase):
         self.assertEqual(failed.returncode, 1, '例外只管写着它的那个提交，后面的提交照查')
         self.assertIn('顺手又加长', failed.stdout)
 
+    def test_untouched_long_file_is_reported_every_time(self):
+        """防的问题：只看改动过的文件，没人碰的老文件超长多少都不报，一直是绿的"""
+        self.repo.write('src/old.py', 901)
+        self.repo.git('add', '-A')
+        self.repo.git('commit', '-q', '--no-verify', '-m', '早就有的超长文件')
+        self.base = self.repo.git('rev-parse', 'HEAD').strip()
+        self.repo.write('src/small.py', 10)
+        result = self.check()
+        self.assertEqual(result.returncode, 1, '这次没改到它，也要报')
+        self.assertIn('src/old.py：901 行', result.stdout)
+        self.assertIn('skip_paths', result.stdout, '报错写明用户同意留着的登记在哪')
+        self.allow('src/old.py')
+        self.assertEqual(self.check().returncode, 0, '登记过的不再报')
+
+    def test_changed_long_file_is_reported_once(self):
+        self.repo.write('src/new.py', 901)
+        output = self.check().stdout
+        self.assertEqual(output.count('src/new.py'), 1, '比对改动时已经报过的，查全部文件时不再报一遍：' + output)
+
+    def allow(self, path):
+        config = os.path.join(self.repo.dir, 'scripts', 'guard', 'guard.json')
+        with open(config, encoding='utf-8') as file:
+            raw = json.load(file)
+        raw['skip_paths']['值'] = raw['skip_paths']['值'] + [path]
+        with open(config, 'w', encoding='utf-8') as file:
+            json.dump(raw, file, ensure_ascii=False)
+
     def test_uncommitted_changes_count_too(self):
         self.repo.write('src/big.py', 610)
         result = self.check()
