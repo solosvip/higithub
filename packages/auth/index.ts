@@ -1,11 +1,11 @@
-export {
-  createGitHubOAuthClient,
-  openAuthentication,
-  type AuthenticatedUser,
-  type AiConfiguration,
-  type Authentication,
-  type AuthenticationOptions,
-  type CompleteLoginResult,
-  type GitHubOAuth,
-  type ImageConfiguration,
-} from "./lib/authentication.ts";
+export { openAuthentication } from "./lib/authentication.ts";
+export { createGitHubOAuthClient } from "./lib/github-oauth.ts";
+export type {
+  AiConfiguration,
+  AuthenticatedUser,
+  Authentication,
+  AuthenticationOptions,
+  CompleteLoginResult,
+  GitHubOAuth,
+  ImageConfiguration,
+} from "./lib/types.ts";
