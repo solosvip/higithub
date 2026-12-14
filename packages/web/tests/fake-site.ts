@@ -11,6 +11,7 @@ import {
   type ImageGeneratorConfiguration,
 } from "../../covers/index.ts";
 import { GitHubRepositoryError } from "../../github/index.ts";
+import type { Organization } from "../../organizer/index.ts";
 import { createWebServer } from "../index.ts";
 
 export const temporaryDirectory = await mkdtemp(
@@ -47,6 +48,8 @@ export const fake = {
   // 假整理器最近一次拿到的分类（看分类说明有没有交给 AI）
   lastOrganizerCategories: [] as Array<{ id: string; note?: string }>,
   organizerFailing: false,
+  // 假整理器这次多写、改写的几项
+  organizerExtras: {} as Partial<Organization>,
   failingImportRepository: true,
   // 卡住整理，好在导入跑到一半时按下停止；不设时就是原来的即时返回
   organizerGate: null as Promise<void> | null,
@@ -340,10 +343,15 @@ export const serverOptions: Parameters<typeof createWebServer>[0] = {
         capabilities: ["流式响应", "类型安全请求"],
         scenarios: ["构建 AI 应用", "接入结构化输出"],
         categoryId: "ai-tools",
-        usageTags: ["AI 开发", "API 客户端"],
+        usageTags: ["AI 应用开发", "后端与 API"],
         techTags: ["TypeScript", "Node.js"],
         newCategorySuggestion: null,
+        ...fake.organizerExtras,
       };
+    },
+    async pickTags() {
+      fake.organizationNumber += 1;
+      return { usageTags: ["开发工具"], suggestedTags: [] };
     },
   },
 };

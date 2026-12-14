@@ -13,6 +13,7 @@ import {
   type CoverSource,
   type CoverTask,
 } from "../../covers/index.ts";
+import type { Usage } from "../../organizer/index.ts";
 import { renderCategoryGlyph } from "./category-appearance.ts";
 import type { SyncState } from "./home-sync.ts";
 import { escapeHtml } from "./html.ts";
@@ -43,6 +44,9 @@ export interface HomeItem {
   sum: string;
   caps: string[];
   scenes: string[];
+  /** 怎么用上、别人会怎么叫它：v0.43.0 之前整理的没有 */
+  usage: Usage | null;
+  aliases: string[];
   cat: string;
   utags: string[];
   ttags: string[];
@@ -83,6 +87,8 @@ export function homeItem(
     sum: organization.detailedSummary,
     caps: organization.capabilities,
     scenes: organization.scenarios,
+    usage: organization.usage ?? null,
+    aliases: organization.aliases ?? [],
     cat: collection.category.id,
     utags: organization.usageTags,
     ttags: organization.techTags,

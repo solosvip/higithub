@@ -37,6 +37,7 @@ export function createRequestContext(basics: RequestBasics) {
     authentication,
     store,
     importQueue,
+    reorganizeQueue,
     backupManager,
     covers,
     coverTests,
@@ -221,6 +222,7 @@ export function createRequestContext(basics: RequestBasics) {
         userId: appUser().id,
         includeUnowned: appUser().isOwner,
       }).tasks,
+      reorganize: reorganizeQueue.current(appUser().id),
       latestBackup: backupManager.getLatestBackup(),
     });
   };

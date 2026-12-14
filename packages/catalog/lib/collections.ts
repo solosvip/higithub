@@ -15,14 +15,16 @@ import {
   collectionTags,
   sameCollectionTags,
 } from "./collection-records.ts";
+import { insertSuggestedTags } from "./pending-tags.ts";
 import {
   type Catalog,
   type CollectedOrganization,
   type Collection,
   type HandEdited,
   maxCollectionOneLineLength,
+  maxUsageTagLength,
 } from "./types.ts";
-import { canonicalUsageTags } from "./usage-tags.ts";
+import { canonicalUsageTags, fitTagChoice, transaction } from "./usage-tags.ts";
 
 /** 收藏：查、搜、改、归档、删除，以及按 GitHub 星标同步 */
 export function collectionMethods(
@@ -155,6 +157,42 @@ export function collectionMethods(
           userId
         );
       if (result.changes !== 1) throw new Error("收藏不存在");
+    },
+    reorganizeCollection(collectionId, organized) {
+      const collection = catalog.getCollection(collectionId);
+      if (collection?.status !== "active") throw new Error("收藏不存在");
+      const previous = collection.organization;
+      const { handEdited } = previous;
+      const { suggestedTags, ...fitted } = {
+        ...organized,
+        ...fitTagChoice(database, userId, organized, maxUsageTagLength),
+      };
+      const next: CollectedOrganization = { ...previous, ...fitted };
+      const organization: CollectedOrganization = {
+        ...next,
+        // 分类只由用户和第一次整理来定
+        categoryId: previous.categoryId,
+        newCategorySuggestion: previous.newCategorySuggestion,
+        oneLine: handEdited?.oneLine ? previous.oneLine : next.oneLine,
+        ...collectionTags(handEdited?.tags ? previous : next, previous),
+      };
+      return transaction(database, () => {
+        database
+          .prepare(
+            "UPDATE collections SET organization_json = ?, updated_at = ? WHERE id = ? AND user_id = ?"
+          )
+          .run(
+            JSON.stringify(organization),
+            new Date().toISOString(),
+            collectionId,
+            userId
+          );
+        // 标签是用户自己定的，就不再替这条收藏提建议
+        if (!handEdited?.tags) {
+          insertSuggestedTags(database, userId, suggestedTags, collectionId);
+        }
+        return catalog.getCollection(collectionId) as Collection;
+      });
     },
     deleteArchivedCollection(id) {
       const collection = catalog.getCollection(id);

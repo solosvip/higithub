@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { createOpenAICompatibleOrganizer } from "../index.ts";
-import { categories, repository, validOrganization } from "./fixtures.ts";
+import { categories, repository, tags, validOrganization } from "./fixtures.ts";
 
 /** 假的 AI 服务：依次给出准备好的回答，记下每次收到的对话 */
 function scriptedOrganizer(answers: Array<Record<string, unknown>>) {
@@ -39,7 +39,7 @@ test("有一个标签超长：只丢掉那一个，简介、分类和别的标�
     },
   ]);
 
-  const result = await organizer.organize({ repository, categories });
+  const result = await organizer.organize({ repository, categories, tags });
 
   assert.deepEqual(result.usageTags, ["浏览器"]);
   assert.deepEqual(result.techTags, ["Rust", "Chromium"]);
@@ -54,7 +54,7 @@ test("内容不合格、自动重试时，把上次哪里不合格告诉 AI，�
     {},
   ]);
 
-  const result = await organizer.organize({ repository, categories });
+  const result = await organizer.organize({ repository, categories, tags });
 
   assert.equal(result.oneLine, validOrganization.oneLine);
   assert.equal(conversations.length, 2);
@@ -85,7 +85,7 @@ test("服务商没给出内容时的重试，没有不合格的地方可说，�
     },
   });
 
-  await organizer.organize({ repository, categories });
+  await organizer.organize({ repository, categories, tags });
 
   assert.equal(bodies.length, 2);
   assert.equal(bodies[1], bodies[0]);

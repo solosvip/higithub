@@ -18,9 +18,11 @@ import {
 } from "../../catalog/index.ts";
 import { maxCoverPromptLength, type CoverInfo } from "../../covers/index.ts";
 import type { ImportTask } from "../../imports/index.ts";
+import type { ReorganizeRun } from "../../reorganize/index.ts";
 import { categoryAppearanceOptions } from "./category-appearance.ts";
 import type { CoverTestState } from "./cover-test.ts";
 import { brandStar, coverUrl, embedJson, paperDocument } from "./home-page.ts";
+import { reorganizeData } from "./reorganize-data.ts";
 
 /**
  * 设置页：一次看一块（总览、分类、标签、重新整理、接口、同步记录、备份和导出、已归档、账号和朋友）。
@@ -50,6 +52,8 @@ export interface SettingsPageInput {
   coverTest: CoverTestState | null;
   /** 这个人所有的同步任务，从早到晚 */
   importTasks: ImportTask[];
+  /** 正在跑、或等他看过样品的那一趟「重新整理」 */
+  reorganize: ReorganizeRun | null;
   latestBackup: BackupResult | null;
 }
 
@@ -228,6 +232,11 @@ export function settingsData(input: SettingsPageInput) {
       },
     },
     sync: syncData(input.importTasks),
+    reorganize: reorganizeData(
+      input.reorganize,
+      input.collections,
+      (collection) => project(collection, input.covers)
+    ),
     backup: backupData(input.latestBackup),
     archived: input.archived.map((collection) => ({
       ...project(collection, input.covers),

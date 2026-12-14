@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { OrganizerError, createOpenAICompatibleOrganizer } from "../index.ts";
-import { categories, repository, validOrganization } from "./fixtures.ts";
+import { categories, repository, tags, validOrganization } from "./fixtures.ts";
 
 test("OpenAI 兼容接口返回通过验证的中文结构", async () => {
   const organizer = createOpenAICompatibleOrganizer({
@@ -15,7 +15,10 @@ test("OpenAI 兼容接口返回通过验证的中文结构", async () => {
       assert.equal(request.model, "test-model");
       assert.ok(request.response_format);
       const systemPrompt = JSON.stringify(request.messages);
-      assert.match(systemPrompt, /usageTags 写 1 至 4 个/);
+      assert.match(
+        systemPrompt,
+        /usageTags 只能从 tags 里挑，逐字照抄 name，写 1 至 4 个/
+      );
       assert.match(systemPrompt, /techTags 写 1 至 4 个/);
       assert.match(systemPrompt, /此刻唯一有效的人工分类树/);
       return Response.json({
@@ -23,6 +26,7 @@ test("OpenAI 兼容接口返回通过验证的中文结构", async () => {
           {
             message: {
               content: JSON.stringify({
+                ...validOrganization,
                 oneLine: "用于调用 OpenAI API 的 TypeScript 官方工具包",
                 detailedSummary:
                   "它为 Node.js 应用提供类型安全的 OpenAI API 调用能力。",
@@ -40,7 +44,7 @@ test("OpenAI 兼容接口返回通过验证的中文结构", async () => {
     },
   });
 
-  const result = await organizer.organize({ repository, categories });
+  const result = await organizer.organize({ repository, categories, tags });
   assert.equal(result.categoryId, "ai");
   assert.match(result.oneLine, /[\u3400-\u9fff]/u);
   assert.deepEqual(result.techTags, ["TypeScript", "Node.js"]);
@@ -78,7 +82,7 @@ test("非法分类和不可解析内容不会进入预览", async () => {
       fetch: async () => Response.json({ choices: [{ message: { content } }] }),
     });
     await assert.rejects(
-      () => organizer.organize({ repository, categories }),
+      () => organizer.organize({ repository, categories, tags }),
       (error) =>
         error instanceof OrganizerError && error.code === "invalid_response"
     );
@@ -98,7 +102,7 @@ test("AI 鉴权、额度和网络故障保持可区分", async () => {
       fetch: async () => new Response("error", { status }),
     });
     await assert.rejects(
-      () => organizer.organize({ repository, categories }),
+      () => organizer.organize({ repository, categories, tags }),
       (error) => error instanceof OrganizerError && error.code === code
     );
   }
@@ -106,6 +110,7 @@ test("AI 鉴权、额度和网络故障保持可区分", async () => {
 
 test("超过四个标签或过长文案会被拒绝", async () => {
   const baseOrganization = {
+    ...validOrganization,
     oneLine: "帮助使用者快速整理和查找开源项目",
     detailedSummary:
       "它把仓库信息整理成容易理解的中文收藏卡片，并保留真正影响选择的内容。以后只需按分类或关键词就能重新找到项目。",
@@ -136,7 +141,7 @@ test("超过四个标签或过长文案会被拒绝", async () => {
         }),
     });
     await assert.rejects(
-      () => organizer.organize({ repository, categories }),
+      () => organizer.organize({ repository, categories, tags }),
       (error) =>
         error instanceof OrganizerError && error.code === "invalid_response"
     );
@@ -155,13 +160,14 @@ test("仓库许可证不会混入技术标签", async () => {
           {
             message: {
               content: JSON.stringify({
+                ...validOrganization,
                 oneLine: "帮助开发者更方便地调用人工智能接口",
                 detailedSummary:
                   "它封装了常用接口并提供完整类型，让应用接入过程更直接。适合需要稳定调用服务并减少重复请求代码的项目。",
                 capabilities: ["调用服务接口", "提供类型检查"],
                 scenarios: ["开发智能应用", "维护服务端集成"],
                 categoryId: "ai",
-                usageTags: ["智能开发"],
+                usageTags: ["AI 开发"],
                 techTags: ["TypeScript", "Apache-2.0"],
                 newCategorySuggestion: null,
               }),
@@ -170,7 +176,7 @@ test("仓库许可证不会混入技术标签", async () => {
         ],
       }),
   });
-  const result = await organizer.organize({ repository, categories });
+  const result = await organizer.organize({ repository, categories, tags });
   assert.deepEqual(result.techTags, ["TypeScript"]);
 });
 
@@ -193,7 +199,7 @@ test("服务商偶发抽风会自动重试，重试成功就算成功", async ()
     },
   });
 
-  const result = await organizer.organize({ repository, categories });
+  const result = await organizer.organize({ repository, categories, tags });
   assert.equal(result.categoryId, "ai");
   assert.equal(calls, 2, "第一次失败后应该自己再试一次");
 });
@@ -215,7 +221,7 @@ test("鉴权失败不重试，并且把服务商的原话带出来", async () =>
   });
 
   await assert.rejects(
-    () => organizer.organize({ repository, categories }),
+    () => organizer.organize({ repository, categories, tags }),
     (error) =>
       error instanceof OrganizerError &&
       error.code === "unauthorized" &&
@@ -251,7 +257,7 @@ test("重试用尽后报出的是具体哪条规则没满足", async () => {
   });
 
   await assert.rejects(
-    () => organizer.organize({ repository, categories }),
+    () => organizer.organize({ repository, categories, tags }),
     (error) =>
       error instanceof OrganizerError &&
       error.code === "invalid_response" &&
@@ -289,8 +295,9 @@ test("超长 README 只把开头发给 AI，并注明后面已省略", async () 
   await organizer.organize({
     repository: { ...repository, readme: longReadme },
     categories,
+    tags,
   });
-  await organizer.organize({ repository, categories });
+  await organizer.organize({ repository, categories, tags });
 
   const [trimmed, short] = sentReadmes;
   assert.ok(trimmed?.startsWith(head), "开头原样保留");
@@ -328,8 +335,9 @@ test("README 上限正好两万字：两万字原样发，多一个字就截断�
   await organizer.organize({
     repository: { ...repository, readme: exact },
     categories,
+    tags,
   });
-  await organizer.organize({ repository: oneOver, categories });
+  await organizer.organize({ repository: oneOver, categories, tags });
 
   const [atLimit, overLimit] = sentReadmes;
   assert.equal(atLimit, exact, "正好两万字一字不改");
@@ -367,6 +375,7 @@ test("分类说明交给 AI：每个分类带上用户写的说明，规则里�
         note: "凡是给 AI 助手用的技能包，不管什么领域，一律放这里。",
       },
     ],
+    tags,
   });
   const system = sent.request?.messages.find(
     (message) => message.role === "system"

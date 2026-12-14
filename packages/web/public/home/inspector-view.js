@@ -40,6 +40,13 @@ function tagButtons(tags, pieces) {
     .join("");
 }
 
+function usageHtml({ forms, selfHost, needsKey }, pieces) {
+  const row = (label, text) =>
+    `<div><dt>${label}</dt><dd>${highlight(text, pieces)}</dd></div>`;
+  return `<section><h3>怎么用上</h3><dl class="insp-facts">${row("是什么", forms.join("、"))}\
+${row("部署", selfHost ? "要自己部署" : "不用")}${row("密钥", needsKey ? "要填密钥" : "不用")}</dl></section>`;
+}
+
 /** 一个整理好的项目：是什么、能做什么、标签、相近的 */
 export function bodyHtml(item, { db, context, coverState }) {
   const pieces = context.hit?.pieces ?? null;
@@ -68,10 +75,8 @@ export function bodyHtml(item, { db, context, coverState }) {
     item.scenes?.length
       ? `<section><h3>什么时候用得上</h3>${list(item.scenes, pieces)}</section>`
       : "",
-    // 「怎么用上」「别人会怎么叫它」整理升级之后才有，没有数据时不显示
-    item.usage
-      ? `<section><h3>怎么用上</h3><p>${highlight(item.usage, pieces)}</p></section>`
-      : "",
+    // 「怎么用上」「别人会怎么叫它」v0.43.0 之前整理的没有，没有时不显示
+    item.usage ? usageHtml(item.usage, pieces) : "",
     item.aliases?.length
       ? `<section><h3>别人会怎么叫它</h3><p>${highlight(item.aliases.join("、"), pieces)}</p></section>`
       : "",

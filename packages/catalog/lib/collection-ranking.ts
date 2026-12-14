@@ -125,7 +125,12 @@ export function matchTier(
   const { repository, organization } = collection;
   const tiers = [
     [repository.name, repository.owner, repository.fullName],
-    [organization.oneLine, ...organization.usageTags, ...organization.techTags],
+    [
+      organization.oneLine,
+      ...organization.usageTags,
+      ...organization.techTags,
+      ...(organization.aliases ?? []),
+    ],
     [
       organization.detailedSummary,
       ...organization.capabilities,

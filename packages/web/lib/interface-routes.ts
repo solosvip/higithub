@@ -150,11 +150,13 @@ export async function interfaceRoutes(
     let testResult: { ok: boolean; message: string };
     try {
       await organizeRepository(
-        options,
-        authentication,
-        appUser().id,
-        aiProbeRepository,
-        catalog().listCategories()
+        {
+          options,
+          authentication,
+          accountId: appUser().id,
+          catalog: catalog(),
+        },
+        aiProbeRepository
       );
       const seconds = Math.round((Date.now() - startedAt) / 1_000);
       testResult = { ok: true, message: `可用，这次整理用了 ${seconds} 秒` };

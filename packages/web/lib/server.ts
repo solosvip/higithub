@@ -16,6 +16,7 @@ import {
 } from "../../covers/index.ts";
 import { openImportQueue } from "../../imports/index.ts";
 import { OrganizerError } from "../../organizer/index.ts";
+import { openReorganizeQueue } from "../../reorganize/index.ts";
 import { assetRoutes } from "./asset-routes.ts";
 import { collectionRoutes } from "./collection-routes.ts";
 import { coverRoutes } from "./cover-routes.ts";
@@ -41,6 +42,8 @@ import { loginRoutes } from "./login-routes.ts";
 import { organizeRepository } from "./organize.ts";
 import { pageRoutes } from "./page-routes.ts";
 import { renderStatusPage } from "./page-shell.ts";
+import { reorganizeRoutes } from "./reorganize-routes.ts";
+import { processReorganizeQueue } from "./reorganize-worker.ts";
 import { createRequestContext } from "./request-context.ts";
 import type {
   DraftOwner,
@@ -67,6 +70,8 @@ export function createWebServer(options: WebServerOptions): Server {
   });
   const importQueue = openImportQueue(options.databasePath);
   importQueue.recoverInterrupted();
+  const reorganizeQueue = openReorganizeQueue(options.databasePath);
+  reorganizeQueue.recoverInterrupted();
   const authentication = openAuthentication({
     ...options.authentication,
     databasePath: options.databasePath,
@@ -93,11 +98,8 @@ export function createWebServer(options: WebServerOptions): Server {
       previewErrors.delete(draft.id);
       const job = (async () => {
         const organization = await organizeRepository(
-          options,
-          authentication,
-          owner.accountId,
-          draft.repository,
-          owner.catalog.listCategories()
+          { ...owner, options, authentication },
+          draft.repository
         );
         owner.catalog.saveDraftOrganization(draft.id, organization);
       })()
@@ -133,13 +135,15 @@ export function createWebServer(options: WebServerOptions): Server {
     };
   };
   let stopped = false;
-  // 两个后台：导入和封面。网站关闭时等两个都停下再关数据库
+  // 几个后台：导入、重新整理、封面、补点星时间。网站关闭时等它们都停下再关数据库
   let importWork: Promise<void> | null = null;
+  let reorganizeWork: Promise<void> | null = null;
   let storesClosed = false;
   const closeStoresWhenIdle = (): void => {
     if (
       !stopped ||
       importWork ||
+      reorganizeWork ||
       coverWorker.running ||
       starredTimes.running ||
       storesClosed
@@ -150,6 +154,7 @@ export function createWebServer(options: WebServerOptions): Server {
     authentication.close();
     store.close();
     importQueue.close();
+    reorganizeQueue.close();
     covers.close();
   };
   const imageGeneratorFor =
@@ -233,6 +238,19 @@ export function createWebServer(options: WebServerOptions): Server {
       closeStoresWhenIdle();
     });
   };
+  const runReorganizeWorker = (): void => {
+    if (reorganizeWork || stopped) return;
+    reorganizeWork = processReorganizeQueue(
+      reorganizeQueue,
+      authentication,
+      resolveOwner,
+      options,
+      () => stopped
+    ).finally(() => {
+      reorganizeWork = null;
+      closeStoresWhenIdle();
+    });
+  };
   const starCheck = createStarCheck(
     options.repositories,
     options.starCheckTtlMs,
@@ -247,8 +265,10 @@ export function createWebServer(options: WebServerOptions): Server {
       authentication,
       store,
       importQueue,
+      reorganizeQueue,
       backupManager,
       runImportWorker,
+      runReorganizeWorker,
       queueCover,
       queueMissingCovers,
       backfillStarredTimes,
@@ -275,6 +295,7 @@ export function createWebServer(options: WebServerOptions): Server {
   backupTimer.unref();
   server.on("listening", () => {
     runImportWorker();
+    runReorganizeWorker();
     // 还没有封面的收藏（比如封面功能上线前收的）在启动时补上
     queueMissingCovers();
     // 升级前收的老收藏没有点星时间，有 GitHub 授权的人在启动时补上
@@ -371,6 +392,7 @@ async function handleRequest(
     collectionRoutes,
     interfaceRoutes,
     settingsRoutes,
+    reorganizeRoutes,
     labelRoutes,
   ]) {
     if (await route(context)) return;

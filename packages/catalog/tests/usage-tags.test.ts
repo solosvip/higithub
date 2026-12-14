@@ -226,12 +226,19 @@ test("老库升级：先自动备份，再按对照表换掉老用途标签，�
   const backupDirectory = path.join(directory, "legacy-backups");
   const before = openCatalog(upgradePath, { backupDirectory });
   const mine = userCatalog(before, 1);
+  const legacyTags = {
+    assistant: ["AI助手", "代码生成", "MCP"],
+    dropped: ["效率工具", "RAG"],
+    many: ["Agent", "AI 代理", "视频下载", "提示词工程"],
+    unknown: ["从没见过的标签", "AI 绘画"],
+    archived: ["网页抓取"],
+  };
   const ids = {
-    assistant: save(mine, 401, ["AI助手", "代码生成", "MCP"]),
-    dropped: save(mine, 402, ["效率工具", "RAG"]),
-    many: save(mine, 403, ["Agent", "AI 代理", "视频下载", "提示词工程"]),
-    unknown: save(mine, 404, ["从没见过的标签", "AI 绘画"]),
-    archived: save(mine, 405, ["网页抓取"]),
+    assistant: save(mine, 401, []),
+    dropped: save(mine, 402, []),
+    many: save(mine, 403, []),
+    unknown: save(mine, 404, []),
+    archived: save(mine, 405, []),
   };
   mine.setCollectionStatus(ids.archived, "archived");
   before.close();
@@ -248,6 +255,13 @@ test("老库升级：先自动备份，再按对照表换掉老用途标签，�
     DELETE FROM app_metadata WHERE key = 'usage_tag_table_migrated';
     UPDATE app_metadata SET value = '7' WHERE key = 'schema_version';
   `);
+  for (const name of Object.keys(ids) as Array<keyof typeof ids>) {
+    raw
+      .prepare(
+        "UPDATE collections SET organization_json = json_set(organization_json, '$.usageTags', json(?)) WHERE id = ?"
+      )
+      .run(JSON.stringify(legacyTags[name]), ids[name]);
+  }
   raw.close();
 
   const upgraded = openCatalog(upgradePath, { backupDirectory });

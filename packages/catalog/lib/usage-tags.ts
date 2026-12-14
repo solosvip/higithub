@@ -1,5 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 
+import type { TagChoice } from "../../organizer/index.ts";
 import { defaultUsageTags } from "./usage-tag-table.ts";
 
 /**
@@ -256,6 +257,30 @@ export function canonicalUsageTags(
     insertRow(database, userId, tag, "");
     return tag;
   });
+}
+
+/**
+ * AI 挑的用途标签只认表里有的（换成表里的写法）；表里没有的不贴，
+ * 和它另提的放在一起当建议标签，等收藏存好后记进待收标签。
+ */
+export function fitTagChoice(
+  database: DatabaseSync,
+  userId: string,
+  choice: TagChoice,
+  maxLength: number
+): Required<TagChoice> {
+  const usageTags: string[] = [];
+  const suggestedTags: string[] = [];
+  for (const tag of [...choice.usageTags, ...(choice.suggestedTags ?? [])]) {
+    const row = findRow(database, userId, tag);
+    if (row) usageTags.push(row.name);
+    else if (tag.trim() && tag.trim().length <= maxLength)
+      suggestedTags.push(tag.trim());
+  }
+  return {
+    usageTags: uniqueTags(usageTags).slice(0, maxUsageTagsPerCollection),
+    suggestedTags: uniqueTags(suggestedTags),
+  };
 }
 
 export function renameUsageTag(
