@@ -24,6 +24,7 @@ import {
   settingsData,
   usageTagsByUse,
 } from "./settings-page.ts";
+import { vectorProgress } from "./vector-data.ts";
 
 /** 认出是谁以后，各组地址共用的东西：他的收藏空间、页面要的数据、办成和没办成怎么回 */
 export type RequestContext = ReturnType<typeof createRequestContext>;
@@ -41,6 +42,7 @@ export function createRequestContext(basics: RequestBasics) {
     backupManager,
     covers,
     coverTests,
+    vectors,
   } = basics;
 
   const renderLogin = (): string =>
@@ -123,6 +125,7 @@ export function createRequestContext(basics: RequestBasics) {
   // 首页「找」：本人在用的收藏整份嵌进页面，找、筛、预览都在浏览器里做
   const homePage = (viewer: AuthenticatedUser, notice?: string): string => {
     const collections = catalog().listCollections();
+    const vector = authentication.getVectorConfiguration(appUser().id);
     return renderHomePage({
       ...accountMenu(viewer),
       categories: catalog().listCategories(),
@@ -139,6 +142,9 @@ export function createRequestContext(basics: RequestBasics) {
         )
       ),
       aiReady: aiReady(),
+      similar: Boolean(
+        vector && vectors.ready(appUser().id, vector.model).done.size
+      ),
       usageTags: usageTagsByUse(catalog().listUsageTags()).map(
         (tag) => tag.name
       ),
@@ -195,6 +201,7 @@ export function createRequestContext(basics: RequestBasics) {
       status: "archived",
       sort: "recent",
     });
+    const vector = authentication.getVectorConfiguration(appUser().id);
     return settingsData({
       user: user as AuthenticatedUser,
       account: appUser(),
@@ -212,6 +219,15 @@ export function createRequestContext(basics: RequestBasics) {
       ai: authentication.getAiConfiguration(appUser().id),
       aiFromServer: Boolean(options.organizer),
       image: authentication.getImageConfiguration(appUser().id),
+      vector: vector && {
+        ...vector,
+        progress: vectorProgress(
+          vectors,
+          appUser().id,
+          vector,
+          collections.map(({ id }) => id)
+        ),
+      },
       coverPrompt: {
         template: covers.promptTemplate(appUser().id),
         custom: covers.hasCustomPromptTemplate(appUser().id),

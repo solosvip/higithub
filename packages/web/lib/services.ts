@@ -20,8 +20,14 @@ import type { RepositoryReader } from "../../github/index.ts";
 import type { ImportQueue } from "../../imports/index.ts";
 import type { RepositoryOrganizer } from "../../organizer/index.ts";
 import type { ReorganizeQueue } from "../../reorganize/index.ts";
+import type {
+  Embedder,
+  EmbedderConfiguration,
+  VectorStore,
+} from "../../vectors/index.ts";
 import type { CoverTestRunner } from "./cover-test.ts";
 import type { StarCheck } from "./home-sync.ts";
+import type { QueryVectors } from "./similar-routes.ts";
 
 export interface WebServerOptions {
   databasePath: string;
@@ -40,6 +46,10 @@ export interface WebServerOptions {
   ) => ImageGenerator;
   /** AI 画封面偶发失败后隔多久再试，测试里设得很短 */
   coverRetryDelayMs?: number;
+  /** 按某人的向量配置拿到向量接口；测试里换成假的，不联网、不花钱 */
+  embedderFor?: (configuration: EmbedderConfiguration) => Embedder;
+  /** 向量接口偶发失败后隔多久再试，测试里设得很短 */
+  vectorRetryDelayMs?: number;
   /** 打开首页看过一次新星标后，多久以内不再去读 GitHub；测试里设成 0 */
   starCheckTtlMs?: number;
 }
@@ -74,6 +84,13 @@ export interface Services {
   covers: CoverStore;
   coverTests: CoverTestRunner;
   starCheck: StarCheck;
+  vectors: VectorStore;
+  embedderFor: (configuration: EmbedderConfiguration) => Embedder;
+  queryVectors: QueryVectors;
+  /** 这些收藏要（重新）算向量；没填向量接口的人什么都不发生 */
+  queueVectors: (userId: string, collectionIds: number[]) => void;
+  /** 接口又能用了：之前停着的接着算 */
+  resumeVectors: (userId: string) => void;
 }
 
 /** 每个请求一进来就有的东西：请求、回应、网址，和网站一直开着的服务 */

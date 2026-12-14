@@ -95,13 +95,9 @@ export function derive(library, state) {
   const byTime = (a, b) => b.time - a.time;
   const byScore = (a, b) =>
     hits.get(b.id).score - hits.get(a.id).score || b.time - a.time;
-  const main = primary
-    .filter((item) => inTime(item) && inCat(item))
-    .sort(hits ? byScore : byTime);
-  const extra =
-    hits && !fallback
-      ? weak.filter((item) => inTime(item) && inCat(item)).sort(byScore)
-      : [];
+  const fits = (item) => inTime(item) && inCat(item);
+  const main = primary.filter(fits).sort(hits ? byScore : byTime);
+  const extra = hits && !fallback ? weak.filter(fits).sort(byScore) : [];
   return {
     items,
     link,
@@ -110,6 +106,7 @@ export function derive(library, state) {
     typed,
     rest,
     fallback,
+    fits,
     main,
     extra,
     primary,
@@ -126,8 +123,56 @@ function monthTotals(items) {
   return totals;
 }
 
-/** 把算出来的分成墙上的几堆：刚带回来的、对上的、沾一点边的 */
-export function groupsOf(d, { narrowed, freshRids, weakOpen, mobile }) {
+/** 一次最多补几个：再往后的已经不太像了 */
+const mostSimilar = 8;
+
+/**
+ * 意思相近的（similar.js 问回来的），总是摆在最后：补上的时候，已经摆出来的都不挪地方。
+ * shown 是上面已经摆着的，不再摆一遍；收着没展开的「沾一点边」里有的，提到这里来。
+ */
+function similarGroup(d, similar, { shown, alone, mobile }) {
+  const { phase, ids, left } = similar;
+  const waiting = left ? `朋友的头一次要现算，还剩 ${left} 个` : "";
+  const group = { key: "similar", items: [], note: waiting };
+  if (phase === "asking" || phase === "done") {
+    const byId = new Map(d.items.map((item) => [item.id, item]));
+    const items = ids
+      .map((id) => byId.get(id))
+      .filter((item) => item && d.fits(item) && !shown.has(item))
+      .slice(0, mostSimilar);
+    if (items.length)
+      return {
+        ...group,
+        items,
+        tier: alone ? tierFor(items.length, mobile) : mobile ? "r" : "s",
+        heading: alone
+          ? `没有字面对上的，这 ${items.length} 个意思相近`
+          : `意思相近的 ${items.length} 个`,
+      };
+    if (phase === "asking" || left)
+      return {
+        ...group,
+        heading: alone
+          ? "没有字面对上的，正在找意思相近的…"
+          : "正在找意思相近的…",
+      };
+  }
+  // 一个都没对上时，空着的那一屏里会说（empty.js）
+  if (phase === "failed" && !alone)
+    return {
+      ...group,
+      heading: "意思相近的这次没找成",
+      note: "向量接口没接通，不影响上面这些",
+      action: "去看看",
+    };
+  return null;
+}
+
+/** 把算出来的分成墙上的几堆：刚带回来的、对上的、沾一点边的、意思相近的 */
+export function groupsOf(
+  d,
+  { narrowed, freshRids, weakOpen, mobile, similar }
+) {
   const groups = [];
   // 什么条件都没给时，刚带回来的单独摆在最上面；一找东西就和大家混在一起
   const arrived =
@@ -168,5 +213,13 @@ export function groupsOf(d, { narrowed, freshRids, weakOpen, mobile }) {
       collapsed: main.length > 0 && !weakOpen,
     });
   }
+  const near = similarGroup(d, similar, {
+    shown: new Set(
+      groups.flatMap((group) => (group.collapsed ? [] : group.items))
+    ),
+    alone: groups.length === 0,
+    mobile,
+  });
+  if (near) groups.push(near);
   return groups;
 }

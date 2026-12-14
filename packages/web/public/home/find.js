@@ -1,5 +1,6 @@
 // 「找」的总控，首页和朋友页共用：保存「现在是什么条件」，条件一变就重新算出墙上该有什么，再通知各个部件去画。
-// 各部件互不认识，都只和这里说话。数据是服务器嵌在页面里的，每打一个字都在浏览器里算，不请求服务器。
+// 各部件互不认识，都只和这里说话。数据是服务器嵌在页面里的，每打一个字都在浏览器里算，不请求服务器；
+// 只有填了向量接口的，停下来不打字时才去问一次「意思相近的」（similar.js）。
 // 两页不一样的地方（首页的同步和归档、朋友页的那一排朋友）由 main.js、friends.js 从 page 里接进来。
 
 import { readUrl, writeUrl } from "./address.js";
@@ -15,6 +16,7 @@ import { createInspector } from "./inspector.js";
 import { createKeyboard } from "./keyboard.js";
 import { isEnter } from "./keys.js";
 import { derive, groupsOf } from "./results.js";
+import { createSimilar } from "./similar.js";
 import { pagePad, tiers, tokenPx } from "./sizes.js";
 import { parseTimeCue, rangeFromMonths } from "./timecue.js";
 import { createTimeline } from "./timeline.js";
@@ -33,6 +35,7 @@ const noFresh = new Set();
  *   inspector    预览栏里这一页才有的操作（见 inspector.js）
  *   freshRids    () => 刚带回来的那几个，单独摆在最上面
  *   since        () => 时间轴最早要画到哪一天
+ *   similar      { enabled, where }：要不要找意思相近的、在谁的收藏里找
  *   onGroupAction 点了哪一堆标题右边的按钮
  *   onWay        空着时点了这一页自己的哪条出路
  *   onState      条件变了、还没开始算的时候（朋友页在这里定好看谁的）
@@ -74,7 +77,11 @@ export function createFind(library, page) {
       if (key === "weak")
         set({ weakOpen: !state.weakOpen }, { scroll: false, keepPinned: true });
     },
-    onGroupAction: (key) => page.onGroupAction?.(key),
+    onGroupAction(key) {
+      if (key === "similar")
+        window.location.assign("/settings?open=if:vector#/interfaces");
+      else page.onGroupAction?.(key);
+    },
     onHover(id) {
       if (!finePointer.matches) return;
       const item = id == null ? null : byId(id);
@@ -218,6 +225,11 @@ export function createFind(library, page) {
     onClear: () => clearAll(),
   });
 
+  const similar = createSimilar({
+    ...page.similar,
+    onChange: () => update({ animate: true }),
+  });
+
   // ---------- 条件变了 → 重画 ----------
   function set(patch, options = {}) {
     Object.assign(state, patch);
@@ -232,11 +244,13 @@ export function createFind(library, page) {
     const d = derive(library, state);
     const mobile = mobileQuery.matches;
     const narrowed = Boolean(d.hits || d.time || state.cat);
+    const near = similar.look(d.hits && !d.link ? d.rest : "");
     const groups = groupsOf(d, {
       narrowed,
       freshRids: page.freshRids?.() ?? noFresh,
       weakOpen: state.weakOpen,
       mobile,
+      similar: near,
     });
 
     // 已经滚到墙里面了，条件一变就回到墙的开头（输入框还贴在顶上）
@@ -276,7 +290,8 @@ export function createFind(library, page) {
     const isEmpty = groups.length === 0;
     empty.show(isEmpty);
     wallEl.hidden = isEmpty;
-    if (isEmpty) empty.render(d, state);
+    if (isEmpty)
+      empty.render(d, state, { similarFailed: near.phase === "failed" });
     const total = d.items.length;
     finder.setCount({
       n: narrowed ? d.main.length : total,

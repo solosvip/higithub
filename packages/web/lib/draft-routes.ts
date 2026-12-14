@@ -22,6 +22,7 @@ export async function draftRoutes(context: RequestContext): Promise<boolean> {
     options,
     pathname,
     queueCover,
+    queueVectors,
     previews,
     renderLogin,
     user,
@@ -229,8 +230,9 @@ export async function draftRoutes(context: RequestContext): Promise<boolean> {
       );
       return true;
     }
-    // 收藏已经存好；排封面放在出错处理外面，它出问题也不会让页面说「保存失败」
+    // 收藏已经存好；排封面、算向量放在出错处理外面，它出问题也不会让页面说「保存失败」
     queueCover(collection.id, appUser().id);
+    queueVectors(appUser().id, [collection.id]);
     previews.takeError(draft.id);
     response.writeHead(303, { location: `/?open=${collection.id}&saved=1` });
     response.end();

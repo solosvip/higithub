@@ -124,13 +124,14 @@
 .if-form .field:last-of-type {
   margin-bottom: var(--spacing-u5);
 }
+/* 行高和下边距跟左边表单的小标题一样：标题对标题，下面的灰块对输入框 */
 .if-h {
   display: flex;
   align-items: center;
-  margin-bottom: var(--spacing-u2-5);
+  margin: 0 0 var(--spacing-u1-5);
   font-size: var(--typography-paper-size-sm);
   font-weight: 600;
-  line-height: var(--spacing-u5);
+  line-height: var(--spacing-u4-5);
   color: var(--colors-ink-1);
 }
 .if-h--gap {
@@ -146,6 +147,13 @@
   gap: var(--spacing-u7) var(--spacing-u12);
   padding-top: var(--spacing-u6);
   border-top: var(--spacing-u0-25) solid var(--colors-line-1);
+}
+/* 左边标题带着小标签，高一点；右边跟它一样高，下面的说明才对得齐 */
+.if-prompt .if-h {
+  min-height: var(--spacing-u5);
+}
+.if-prompt-side .form-note {
+  margin-top: var(--spacing-u2);
 }
 .if-prompt .field-help {
   display: block;

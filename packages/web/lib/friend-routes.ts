@@ -10,9 +10,11 @@ export async function friendRoutes(context: RequestContext): Promise<boolean> {
     request,
     response,
     pathname,
+    authentication,
     store,
     covers,
     queueCover,
+    queueVectors,
     renderLogin,
     user,
     appUser,
@@ -40,6 +42,7 @@ export async function friendRoutes(context: RequestContext): Promise<boolean> {
         covers: covers.current(
           friends.flatMap(({ collections }) => collections.map(({ id }) => id))
         ),
+        similar: Boolean(authentication.getVectorConfiguration(appUser().id)),
         assetVersion,
       })
     );
@@ -75,6 +78,7 @@ export async function friendRoutes(context: RequestContext): Promise<boolean> {
     // 朋友没有能照搬的封面（没找到过，或者是他自己上传的）：照常给这一条自己找
     if (placed !== "already" && !covers.copy(theirId, collection.id))
       queueCover(collection.id, appUser().id);
+    if (placed !== "already") queueVectors(appUser().id, [collection.id]);
     sendJson(response, 200, {
       id: collection.id,
       placed,

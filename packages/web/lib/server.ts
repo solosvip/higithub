@@ -17,6 +17,7 @@ import {
 import { openImportQueue } from "../../imports/index.ts";
 import { OrganizerError } from "../../organizer/index.ts";
 import { openReorganizeQueue } from "../../reorganize/index.ts";
+import { createEmbedder, openVectors } from "../../vectors/index.ts";
 import { assetRoutes } from "./asset-routes.ts";
 import { collectionRoutes } from "./collection-routes.ts";
 import { coverRoutes } from "./cover-routes.ts";
@@ -54,7 +55,10 @@ import type {
   WebServerOptions,
 } from "./services.ts";
 import { settingsRoutes } from "./settings-routes.ts";
+import { createQueryVectors, similarRoutes } from "./similar-routes.ts";
 import { createStarredTimesBackfill } from "./starred-times.ts";
+import { vectorRoutes } from "./vector-routes.ts";
+import { createVectorWorker } from "./vector-worker.ts";
 
 export function createWebServer(options: WebServerOptions): Server {
   const store = openCatalog(options.databasePath, {
@@ -64,6 +68,7 @@ export function createWebServer(options: WebServerOptions): Server {
   // 封面表要在第一次备份前建好，备份检查会要它
   const covers = openCovers(options.databasePath);
   covers.recoverInterrupted();
+  const vectors = openVectors(options.databasePath);
   const backupManager = openBackupManager({
     databasePath: options.databasePath,
     backupDirectory: options.backupDirectory,
@@ -136,7 +141,7 @@ export function createWebServer(options: WebServerOptions): Server {
     };
   };
   let stopped = false;
-  // 几个后台：导入、重新整理、封面、补点星时间。网站关闭时等它们都停下再关数据库
+  // 几个后台：导入、重新整理、封面、补点星时间、算向量。网站关闭时等它们都停下再关数据库
   let importWork: Promise<void> | null = null;
   let reorganizeWork: Promise<void> | null = null;
   let storesClosed = false;
@@ -147,6 +152,7 @@ export function createWebServer(options: WebServerOptions): Server {
       reorganizeWork ||
       coverWorker.running ||
       starredTimes.running ||
+      vectorWorker.running ||
       storesClosed
     ) {
       return;
@@ -157,6 +163,7 @@ export function createWebServer(options: WebServerOptions): Server {
     importQueue.close();
     reorganizeQueue.close();
     covers.close();
+    vectors.close();
   };
   const imageGeneratorFor =
     options.imageGeneratorFor ??
@@ -211,6 +218,34 @@ export function createWebServer(options: WebServerOptions): Server {
     starredTimes.kick(
       userId ? [userId] : store.listUsers().map((account) => account.id)
     );
+  const embedderFor = options.embedderFor ?? createEmbedder;
+  const vectorWorker = createVectorWorker(
+    {
+      vectors,
+      configurationOf: (userId) =>
+        authentication.getVectorConfiguration(userId),
+      collectionsOf: (userId) => [
+        ...store.forUser(userId).listCollections(),
+        ...store
+          .listSharedCollections(userId)
+          .flatMap(({ collections }) => collections),
+      ],
+      embedderFor,
+      retryDelayMs: options.vectorRetryDelayMs ?? 10_000,
+      shouldStop: () => stopped,
+    },
+    () => closeStoresWhenIdle()
+  );
+  const queueVectors = (userId: string, collectionIds: number[]): void => {
+    if (!collectionIds.length || !authentication.getVectorConfiguration(userId))
+      return;
+    vectors.queue(userId, collectionIds);
+    vectorWorker.kick();
+  };
+  const resumeVectors = (userId: string): void => {
+    vectors.resume(userId);
+    vectorWorker.kick();
+  };
   // 收藏入库后给它排封面任务，马上开始找；重新整理的老收藏已经查过，不会再排
   const queueCover = (collectionId: number, userId: string): void => {
     covers.queueTasks([{ collectionId, userId }]);
@@ -232,7 +267,10 @@ export function createWebServer(options: WebServerOptions): Server {
       authentication,
       resolveOwner,
       options,
-      queueCover,
+      (collectionId, userId) => {
+        queueCover(collectionId, userId);
+        queueVectors(userId, [collectionId]);
+      },
       () => stopped
     ).finally(() => {
       importWork = null;
@@ -246,6 +284,7 @@ export function createWebServer(options: WebServerOptions): Server {
       authentication,
       resolveOwner,
       options,
+      queueVectors,
       () => stopped
     ).finally(() => {
       reorganizeWork = null;
@@ -261,6 +300,9 @@ export function createWebServer(options: WebServerOptions): Server {
     options.imageGeneratorFor ??
       ((configuration) => createImageGenerator(configuration))
   );
+  const queryVectors = createQueryVectors(embedderFor, (userId) => {
+    if (vectors.pauseReason(userId) !== null) resumeVectors(userId);
+  });
   const server = createServer((request, response) => {
     void handleRequest(request, response, options, {
       authentication,
@@ -278,6 +320,11 @@ export function createWebServer(options: WebServerOptions): Server {
       covers,
       coverTests,
       starCheck,
+      vectors,
+      embedderFor,
+      queryVectors,
+      queueVectors,
+      resumeVectors,
     }).catch(() => {
       if (!response.headersSent) {
         setSecurityHeaders(response);
@@ -297,6 +344,7 @@ export function createWebServer(options: WebServerOptions): Server {
   server.on("listening", () => {
     runImportWorker();
     runReorganizeWorker();
+    vectorWorker.kick();
     // 还没有封面的收藏（比如封面功能上线前收的）在启动时补上
     queueMissingCovers();
     // 升级前收的老收藏没有点星时间，有 GitHub 授权的人在启动时补上
@@ -388,11 +436,13 @@ async function handleRequest(
   for (const route of [
     pageRoutes,
     friendRoutes,
+    similarRoutes,
     draftRoutes,
     importRoutes,
     coverRoutes,
     collectionRoutes,
     interfaceRoutes,
+    vectorRoutes,
     settingsRoutes,
     reorganizeRoutes,
     labelRoutes,

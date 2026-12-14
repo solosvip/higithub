@@ -36,7 +36,7 @@ export function createEmpty(root, { library, words, onWay, onReturn }) {
     root.innerHTML = html;
   }
 
-  function render(d, state) {
+  function render(d, state, { similarFailed = false } = {}) {
     if (d.link)
       return setEmpty(
         d.link.kind === "repo" ? words.link(d.link, state) : badLink(d.link)
@@ -65,6 +65,9 @@ export function createEmpty(root, { library, words, onWay, onReturn }) {
     relax.push(
       `<button class="btn btn--ghost" type="button" data-way="all">全部清空，从头找</button>`
     );
+    const failed = similarFailed
+      ? `<p class="empty-aside">意思相近的这次也没找成：向量接口没接通。<a href="/settings?open=if:vector#/interfaces">去看看</a></p>`
+      : "";
     const said = [
       d.rest && `「${escapeHtml(d.rest)}」`,
       d.time && `「${escapeHtml(d.time.label)}」`,
@@ -73,8 +76,8 @@ export function createEmpty(root, { library, words, onWay, onReturn }) {
     ].filter(Boolean);
     setEmpty(
       said.length > 1
-        ? `<h2>这几样放在一起，一个都没有</h2><p>${said.join(" + ")} 同时对上的没有。放宽一样试试：</p>${ways(...relax)}`
-        : `<h2>没找到</h2><p>${said[0] ?? "这里"} 没有对得上的。换个说法试试——用途、名字里的几个字母、大概什么时候点的星，都可以。</p>${ways(...relax)}`
+        ? `<h2>这几样放在一起，一个都没有</h2><p>${said.join(" + ")} 同时对上的没有。放宽一样试试：</p>${ways(...relax)}${failed}`
+        : `<h2>没找到</h2><p>${said[0] ?? "这里"} 没有对得上的。换个说法试试——用途、名字里的几个字母、大概什么时候点的星，都可以。</p>${ways(...relax)}${failed}`
     );
   }
 

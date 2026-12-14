@@ -206,13 +206,14 @@ store.on((topics) => {
   watch();
 });
 
-// ---------- 后台在跑的事（带回星标、重新整理、测试生成封面）：隔几秒问一次进度，跑完就不问了 ----------
+// ---------- 后台在跑的事（带回星标、重新整理、测试生成封面、补算向量）：隔几秒问一次进度，跑完就不问了 ----------
 let watching = 0;
 function busy() {
   return (
     state.sync.busy ||
     state.reorganize.run?.busy ||
-    state.interfaces.image.cover?.phase === "running"
+    state.interfaces.image.cover?.phase === "running" ||
+    state.interfaces.vector.progress?.phase === "running"
   );
 }
 function watch() {
@@ -223,10 +224,14 @@ function watch() {
     try {
       const wasSyncing = state.sync.task?.phase === "running";
       const reorganizing = state.reorganize.run;
+      const computing = state.interfaces.vector.progress?.phase;
       await reload();
       store.emit("sync", "interfaces", "reorganize", "background");
       const news = reorganizeNews(reorganizing, state.reorganize.run);
       if (news) toast(news);
+      const { progress } = state.interfaces.vector;
+      if (computing === "running" && progress?.phase === "done")
+        toast("向量补算完了，搜索时会在后面补上意思相近的。");
       if (wasSyncing && state.sync.task?.phase === "finished") {
         const { succeeded, failed } = state.sync.task.progress;
         toast(
