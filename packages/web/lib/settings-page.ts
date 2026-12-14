@@ -74,19 +74,29 @@ function project(collection: Collection, covers: Map<number, CoverInfo>) {
   };
 }
 
-function syncData(tasks: ImportTask[]) {
+function syncData(tasks: ImportTask[], collected: Set<number>) {
   const latest = tasks.at(-1) ?? null;
-  const failed = tasks.flatMap((task) =>
-    task.items
-      .filter((item) => item.status === "failed")
-      .map((item) => ({
-        id: item.id,
-        full: item.repository.fullName,
-        stage: item.failureStage,
-        reason: item.errorMessage ?? "",
-        retries: item.retryCount,
-      }))
+  // 同一个项目可能带回过好几次，只看最近一次
+  const attempts = new Map(
+    tasks
+      .flatMap((task) => task.items)
+      .map((item) => [item.repository.id, item] as const)
   );
+  // 和首页同一个算法：已经收进来的、早就不在星标里的（history）不用再管
+  const failed = [...attempts.values()]
+    .filter(
+      (item) =>
+        item.status === "failed" &&
+        item.shelf !== "history" &&
+        !collected.has(item.repository.id)
+    )
+    .map((item) => ({
+      id: item.id,
+      full: item.repository.fullName,
+      stage: item.failureStage,
+      reason: item.errorMessage ?? "",
+      retries: item.retryCount,
+    }));
   return {
     // 停下来的任务和跑完的任务在库里都是 completed，靠还剩没剩活儿区分
     task: latest
@@ -240,7 +250,14 @@ export function settingsData(input: SettingsPageInput) {
         progress: input.vector?.progress ?? null,
       },
     },
-    sync: syncData(input.importTasks),
+    sync: syncData(
+      input.importTasks,
+      new Set(
+        [...input.collections, ...input.archived].map(
+          ({ repository }) => repository.id
+        )
+      )
+    ),
     reorganize: reorganizeData(
       input.reorganize,
       input.collections,

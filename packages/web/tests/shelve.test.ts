@@ -17,6 +17,7 @@ import {
   shelve,
   star,
   state,
+  syncRecord,
   unreadable,
   until,
 } from "./star-site.ts";
@@ -299,4 +300,23 @@ test("从「已归档」里恢复过的，下次看星标不再归档；重新�
   fake.stars = without();
   await look();
   assert.ok((await archived()).includes("newest-tool"), "照旧自动归档");
+});
+
+test("没整理成的取消了星标：设置页的「没整理成的」也不再列", async () => {
+  const listed = async () =>
+    (await syncRecord()).failed.some(
+      (item: Json) => item.full === "example/stubborn-tool"
+    );
+  fake.stars = [star(230, "stubborn-tool"), ...fake.stars];
+  unreadable.add("stubborn-tool");
+  await look();
+  await bring([230]);
+  await until((value) => !value.working);
+  await shelve();
+  assert.ok(await listed(), "还点着星，列出来让人再试");
+
+  fake.stars = fake.stars.filter((entry) => entry.name !== "stubborn-tool");
+  await look();
+  assert.ok(!(await listed()));
+  unreadable.delete("stubborn-tool");
 });
