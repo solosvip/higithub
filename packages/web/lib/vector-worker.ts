@@ -123,7 +123,8 @@ async function computeFor(
     }
     try {
       const computed = await input.embedderFor(configuration)(
-        batch.map(({ collectionId }) => texts.get(collectionId) ?? "")
+        batch.map(({ collectionId }) => texts.get(collectionId) ?? ""),
+        "document"
       );
       vectors.save(
         userId,

@@ -27,11 +27,13 @@ export function createQueryVectors(
     const key = JSON.stringify([userId, configuration.model, text]);
     const known = kept.get(key);
     if (known) return known;
-    const asked = embedderFor(configuration)([text]).then(([vector]) => {
-      if (!vector) throw new EmbeddingError("向量接口没有给结果", "setup");
-      onWorking(userId);
-      return vector;
-    });
+    const asked = embedderFor(configuration)([text], "query").then(
+      ([vector]) => {
+        if (!vector) throw new EmbeddingError("向量接口没有给结果", "setup");
+        onWorking(userId);
+        return vector;
+      }
+    );
     kept.set(key, asked);
     asked.catch(() => kept.delete(key));
     const oldest = kept.keys().next().value;
