@@ -1,0 +1,358 @@
+/* 首页「找」：顶栏、输入框、分类条、时间轴、封面墙、预览栏、浮层和提示。 */
+
+/* ==== chrome.css ==== */
+/* 页面骨架：顶栏、输入框、分类条、时间轴、键盘提示。 */
+
+.page {
+  padding-right: var(--page-dock);
+}
+
+/* ---------- 顶栏 ---------- */
+.top {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-u5);
+  height: var(--spacing-u15);
+  padding: 0 var(--page-pad);
+}
+.brand,
+.tabs,
+.tab,
+.me {
+  flex: none;
+  white-space: nowrap;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-u2-25);
+  height: var(--spacing-u9);
+  margin-left: calc(var(--spacing-u1-5) * -1);
+  padding: 0 var(--spacing-u1);
+  border-radius: var(--rounded-paper-sm);
+}
+.brand-star {
+  width: var(--spacing-u5);
+  height: var(--spacing-u5);
+  color: var(--colors-star);
+}
+.brand-name {
+  font: 600 var(--typography-paper-size-lg) / 1
+    var(--typography-paper-family-ui);
+  letter-spacing: -0.015em;
+  color: var(--colors-ink-1);
+}
+
+.tabs {
+  display: inline-flex;
+  padding: var(--spacing-u0-75);
+  border-radius: var(--rounded-full);
+  background: var(--colors-fill-2);
+}
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-u1-5);
+  height: var(--spacing-u7-5);
+  padding: 0 var(--spacing-u3-5);
+  border-radius: var(--rounded-full);
+  color: var(--colors-ink-2);
+  font-size: var(--typography-paper-size-base);
+  font-weight: 500;
+  transition:
+    color var(--motion-fast) ease,
+    background var(--motion-base) ease,
+    box-shadow var(--motion-base) ease;
+}
+.tab-n {
+  font: 500 var(--typography-paper-size-sm) / 1
+    var(--typography-paper-family-mono);
+  color: var(--colors-ink-3);
+}
+.tab-n:empty {
+  display: none;
+}
+.tab.is-on {
+  background: var(--colors-paper-raised);
+  box-shadow: var(--shadows-paper-raised);
+  color: var(--colors-ink-1);
+}
+.tab.is-on .tab-n {
+  color: var(--colors-ink-2);
+}
+@media (hover: hover) {
+  .tab:not(.is-on):hover {
+    color: var(--colors-ink-1);
+  }
+}
+.top-space {
+  flex: 1;
+}
+
+.me {
+  position: relative;
+  width: var(--spacing-u9);
+  height: var(--spacing-u9);
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--colors-fill-2);
+  box-shadow: var(--shadows-paper-ring);
+  transition: box-shadow var(--motion-fast) ease;
+}
+.me img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+@media (hover: hover) {
+  .me:hover {
+    box-shadow: var(--shadows-paper-ring-hover);
+  }
+}
+
+/* ---------- 输入框：整页的主角 ---------- */
+.finder-sentinel {
+  height: var(--spacing-u0-25);
+  margin-bottom: calc(var(--spacing-u0-25) * -1);
+}
+.finder {
+  position: sticky;
+  top: 0;
+  z-index: var(--components-paper-layer-finder);
+  padding: 0 var(--page-pad);
+  transition:
+    background var(--motion-base) ease,
+    box-shadow var(--motion-base) ease;
+}
+.finder-row {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-u5);
+  height: var(--spacing-u24);
+  border-bottom: var(--spacing-u0-25) solid var(--colors-line-2);
+  transition:
+    height var(--motion-slow) var(--components-paper-motion-ease-out),
+    border-color var(--motion-base) ease;
+}
+.finder:focus-within .finder-row {
+  border-bottom-color: var(--colors-line-3);
+}
+.finder-home {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--spacing-u8);
+  height: var(--spacing-u8);
+  margin-left: calc(var(--spacing-u1-75) * -1);
+  margin-right: calc(var(--spacing-u2) * -1);
+  border-radius: var(--rounded-paper-sm);
+}
+.finder-field {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-u4-5);
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  cursor: text;
+}
+.finder-glass {
+  flex: none;
+  width: var(--spacing-u7);
+  height: var(--spacing-u7);
+  /* 图标的圆圈离它自己的边框有一点距离，往左收一点，让圆圈的边和版心左边对齐 */
+  margin-left: calc(var(--spacing-u1) * -1);
+  color: var(--colors-ink-3);
+  transition:
+    width var(--motion-slow) var(--components-paper-motion-ease-out),
+    height var(--motion-slow) var(--components-paper-motion-ease-out),
+    color var(--motion-fast) ease;
+}
+.finder:focus-within .finder-glass {
+  color: var(--colors-ink-1);
+}
+.finder-box {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+}
+.finder-input {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--colors-ink-1);
+  caret-color: var(--colors-ink-1);
+  font-size: var(--typography-paper-size-display);
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  transition: font-size var(--motion-slow)
+    var(--components-paper-motion-ease-out);
+}
+.finder-input:focus-visible {
+  outline: none;
+}
+.finder-ghost {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-u4-5);
+  pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+  font-size: var(--typography-paper-size-display);
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  color: var(--colors-ink-faint);
+  transition:
+    font-size var(--motion-slow) var(--components-paper-motion-ease-out),
+    opacity var(--motion-fast) ease;
+}
+.finder.has-text .finder-ghost {
+  opacity: 0;
+}
+.ghost-lead {
+  color: var(--colors-ink-ghost);
+}
+/* 缩小以后字不够大，用正文的灰保证看得清 */
+.finder.is-stuck .ghost-lead {
+  color: var(--colors-ink-3);
+}
+.ghost-eg {
+  font-size: var(--typography-paper-size-xl);
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--colors-ink-3);
+  transition: opacity var(--components-paper-motion-fade) ease;
+}
+.ghost-eg.is-swapping {
+  opacity: 0;
+}
+.ghost-eg em {
+  font-style: normal;
+  color: var(--colors-ink-2);
+}
+
+.finder-side {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-u3);
+  flex: none;
+}
+.finder-clear {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-u2);
+  height: var(--spacing-u8-5);
+  padding: 0 var(--spacing-u2) 0 var(--spacing-u3);
+  border-radius: var(--rounded-full);
+  color: var(--colors-ink-2);
+  font-size: var(--typography-paper-size-base);
+  transition:
+    background var(--motion-fast) ease,
+    color var(--motion-fast) ease;
+}
+@media (hover: hover) {
+  .finder-clear:hover {
+    background: var(--colors-fill-2);
+    color: var(--colors-ink-1);
+  }
+}
+.cue-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-u1-75);
+  height: var(--spacing-u8-5);
+  padding: 0 var(--spacing-u2-5) 0 var(--spacing-u3);
+  border-radius: var(--rounded-full);
+  background: var(--colors-marker-wash);
+  color: var(--colors-marker-ink);
+  font-size: var(--typography-paper-size-base);
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background var(--motion-fast) ease;
+}
+.cue-chip .icon {
+  width: var(--spacing-u3-5);
+  height: var(--spacing-u3-5);
+}
+.cue-chip .icon:last-child {
+  width: var(--spacing-u3-25);
+  height: var(--spacing-u3-25);
+  opacity: 0.7;
+}
+.cue-chip small {
+  font-size: var(--typography-paper-size-sm);
+  font-weight: 400;
+}
+@media (hover: hover) {
+  .cue-chip:hover {
+    background: var(--colors-marker-wash-strong);
+  }
+}
+.finder-count {
+  display: flex;
+  align-items: baseline;
+  gap: var(--spacing-u2);
+  min-width: var(--components-finder-count-min);
+  justify-content: flex-end;
+  white-space: nowrap;
+}
+.finder-count b {
+  font: 500 var(--typography-paper-size-display) / 1
+    var(--typography-paper-family-mono);
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  color: var(--colors-ink-1);
+  transition:
+    font-size var(--motion-slow) var(--components-paper-motion-ease-out),
+    color var(--motion-base) ease;
+}
+/* 收窄了：数字下面划一道荧光笔 */
+.finder-count.is-narrowed b {
+  margin: 0 calc(var(--spacing-u1) * -1);
+  padding: 0 var(--spacing-u1);
+  border-radius: var(--spacing-u0-5);
+  background: linear-gradient(
+    transparent 52%,
+    var(--colors-marker) 52%,
+    var(--colors-marker) 88%,
+    transparent 88%
+  );
+}
+.finder-count span {
+  font-size: var(--typography-paper-size-base);
+  color: var(--colors-ink-3);
+}
+
+/* 往下滚之后：输入框缩成一条，贴在顶上，随时能再打字 */
+.finder.is-stuck {
+  background: var(--colors-paper-frost);
+  -webkit-backdrop-filter: blur(var(--spacing-u6)) saturate(1.6);
+  backdrop-filter: blur(var(--spacing-u6)) saturate(1.6);
+}
+.finder.is-stuck .finder-row {
+  height: var(--spacing-u15);
+  border-bottom-color: var(--colors-line-2);
+}
+.finder.is-stuck .finder-home {
+  display: inline-flex;
+}
+.finder.is-stuck .finder-glass {
+  width: var(--spacing-u5);
+  height: var(--spacing-u5);
+  margin-left: calc(var(--spacing-u0-75) * -1);
+}
+.finder.is-stuck .finder-input,
+.finder.is-stuck .finder-ghost {
+  font-size: var(--typography-paper-size-title);
+}
+.finder.is-stuck .ghost-eg {
+  font-size: var(--typography-paper-size-base);
+}
+.finder.is-stuck .finder-count b {
+  font-size: var(--typography-paper-size-title);
+}

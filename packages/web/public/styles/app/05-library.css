@@ -1,0 +1,432 @@
+/* 首页顶上的「最近收藏」：一排封面卡片，放不下就横着滑，不撑宽页面 */
+.library-heading {
+  align-items: baseline;
+  display: flex;
+  font-family: var(--typography-title-sm-font-family);
+  font-size: var(--typography-title-sm-font-size);
+  font-weight: var(--typography-title-sm-font-weight);
+  gap: var(--spacing-xs);
+  margin: 0;
+}
+
+/* 标题和它下面的内容挨着，两段之间靠页面本身的间距分开 */
+.recent-strip,
+.library-all {
+  display: grid;
+  gap: var(--spacing-sm);
+  min-width: 0;
+}
+
+.library-count {
+  color: var(--colors-muted);
+  font-size: var(--typography-caption-font-size);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 有脚本时条件即时生效，「筛选」按钮用不上就藏起来；没有脚本时它还在 */
+.search-form.is-instant [data-manual-submit] {
+  display: none;
+}
+
+/* 结果区换新内容时先整体变淡，告诉你正在取 */
+.library-results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-lg);
+  min-width: 0;
+  transition: opacity 0.15s ease;
+}
+
+.library-results[aria-busy="true"] {
+  opacity: var(--components-library-results-busy-opacity);
+}
+
+.condition-bar {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-xs);
+}
+
+.condition-label {
+  color: var(--colors-muted);
+  font-size: var(--typography-caption-font-size);
+}
+
+.condition-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-xs);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.condition-chip {
+  align-items: center;
+  background: var(--components-condition-chip-background-color);
+  border-radius: var(--rounded-pill);
+  color: var(--components-condition-chip-text-color);
+  display: inline-flex;
+  font-size: var(--typography-caption-font-size);
+  gap: var(--spacing-xxs);
+  height: var(--components-condition-chip-height);
+  padding: 0 var(--components-condition-chip-padding-x);
+  text-decoration: none;
+}
+
+.condition-chip:hover {
+  background: var(--colors-primary-active);
+}
+
+.condition-remove {
+  color: var(--colors-on-dark-soft);
+}
+
+.condition-clear {
+  color: var(--colors-muted);
+  font-size: var(--typography-caption-font-size);
+}
+
+.condition-clear:hover {
+  color: var(--colors-ink);
+}
+
+.condition-chip:focus-visible,
+.condition-clear:focus-visible {
+  outline: calc(var(--spacing-xxs) / 2) solid var(--colors-brand-accent);
+  outline-offset: calc(var(--spacing-xxs) / 2);
+}
+
+/* 「再显示」就是一个次要按钮，只管居中和加载中的样子 */
+.load-more {
+  justify-self: center;
+}
+
+.load-more[aria-busy="true"] {
+  opacity: var(--components-library-results-busy-opacity);
+  pointer-events: none;
+}
+
+/* 结果区只是脚本放焦点的落脚点，不画聚焦框 */
+.library-results:focus {
+  outline: none;
+}
+
+@media (pointer: coarse) {
+  .condition-chip,
+  .condition-clear {
+    min-height: calc(var(--spacing-xl) + var(--spacing-sm));
+  }
+
+  .condition-clear {
+    align-items: center;
+    display: inline-flex;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .library-results {
+    transition: none;
+  }
+}
+
+/* 卡片 / 紧凑列表切换：当前视图的按钮整块深一档 */
+.view-toggle {
+  display: flex;
+  gap: calc(var(--spacing-xxs) / 2);
+}
+
+/* 当前视图除了底色，还多一圈内框，不只靠颜色区分 */
+.view-option[aria-current="true"] {
+  background: var(--colors-surface-strong);
+  box-shadow: inset 0 0 0 calc(var(--spacing-xxs) / 4) var(--colors-muted-soft);
+  color: var(--colors-ink);
+}
+
+/* 紧凑列表：一行一个，不带封面，一屏能扫十几条 */
+.collection-list {
+  background: var(--colors-canvas);
+  border: calc(var(--spacing-xxs) / 4) solid var(--colors-hairline);
+  border-radius: var(--rounded-lg);
+  display: grid;
+  overflow: hidden;
+}
+
+.collection-row {
+  align-items: center;
+  display: grid;
+  gap: var(--spacing-md);
+  grid-template-columns:
+    auto minmax(0, 1fr) minmax(0, var(--components-collection-row-tags-width))
+    auto auto;
+  padding: var(--spacing-sm) var(--spacing-md);
+  position: relative;
+}
+
+.collection-row + .collection-row {
+  border-top: calc(var(--spacing-xxs) / 4) solid var(--colors-hairline-soft);
+}
+
+.collection-row.is-linked:hover {
+  background: var(--colors-surface-soft);
+}
+
+.collection-row:has(h2 a:focus-visible) {
+  outline: calc(var(--spacing-xxs) / 2) solid var(--colors-brand-accent);
+  outline-offset: calc(var(--spacing-xxs) / -2);
+}
+
+.collection-row h2 {
+  font-family: var(--typography-title-sm-font-family);
+  font-size: var(--typography-title-sm-font-size);
+  font-weight: var(--typography-title-sm-font-weight);
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.collection-row h2 a {
+  color: var(--colors-ink);
+  text-decoration: none;
+}
+
+.collection-row h2 a:focus-visible {
+  outline: none;
+}
+
+.collection-row.is-linked:hover h2 a {
+  text-decoration: underline;
+}
+
+/* 跟卡片一样：标题链接铺满整行，标签浮在上面单独可点 */
+.collection-row h2 a::after {
+  content: "";
+  inset: 0;
+  position: absolute;
+}
+
+.row-main {
+  min-width: 0;
+}
+
+.row-purpose {
+  color: var(--colors-body);
+  font-size: var(--typography-body-sm-font-size);
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 40rem) {
+  .collection-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .row-tags,
+  .collection-row .card-language {
+    display: none;
+  }
+}
+
+/* 标签筛选面板：搜标签 + 常用标签和次数，浮在工具条下面 */
+.tag-filter {
+  flex: 0 0 auto;
+  position: relative;
+}
+
+.tag-filter-count {
+  background: var(--colors-ink);
+  border-radius: var(--rounded-pill);
+  color: var(--colors-on-dark);
+  font-size: var(--typography-caption-font-size);
+  font-variant-numeric: tabular-nums;
+  margin-left: var(--spacing-xxs);
+  padding: 0 var(--spacing-xs);
+}
+
+.tag-filter-count[hidden] {
+  display: none;
+}
+
+.tag-filter-body {
+  background: var(--colors-canvas);
+  border: calc(var(--spacing-xxs) / 4) solid var(--colors-hairline);
+  border-radius: var(--rounded-md);
+  box-shadow: var(--shadows-elevated);
+  display: grid;
+  gap: var(--spacing-md);
+  max-height: var(--components-tag-filter-max-height);
+  overflow-y: auto;
+  padding: var(--spacing-md);
+  position: absolute;
+  right: 0;
+  top: calc(100% + var(--spacing-xxs));
+  width: min(
+    var(--components-tag-filter-width),
+    calc(100vw - var(--spacing-xl))
+  );
+  z-index: 15;
+}
+
+/* 搜标签要靠脚本，没有脚本时不摆一个用不了的输入框 */
+.tag-filter-search {
+  display: none;
+}
+
+.js .tag-filter-search {
+  border: calc(var(--spacing-xxs) / 4) solid var(--colors-hairline);
+  border-radius: var(--rounded-md);
+  display: block;
+  font: inherit;
+  font-size: var(--typography-body-sm-font-size);
+  min-height: var(--components-control-button-height);
+  padding-inline: var(--spacing-sm);
+  width: 100%;
+}
+
+.tag-filter-list {
+  display: grid;
+  gap: var(--spacing-md);
+}
+
+.tag-filter-section h3 {
+  color: var(--colors-muted);
+  font-size: var(--typography-caption-font-size);
+  font-weight: var(--typography-caption-font-weight);
+  margin: 0 0 var(--spacing-xs);
+}
+
+.tag-filter-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-xxs);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tag-option {
+  align-items: center;
+  background: var(--components-card-tag-background-color);
+  border-radius: var(--rounded-pill);
+  color: var(--colors-body);
+  display: inline-flex;
+  font-size: var(--typography-caption-font-size);
+  gap: var(--spacing-xxs);
+  height: var(--components-tag-filter-option-height);
+  padding: 0 var(--spacing-sm);
+  text-decoration: none;
+}
+
+.tag-option:hover {
+  background: var(--components-card-tag-hover-background-color);
+  color: var(--colors-ink);
+}
+
+.tag-option:focus-visible {
+  outline: calc(var(--spacing-xxs) / 2) solid var(--colors-brand-accent);
+  outline-offset: calc(var(--spacing-xxs) / 2);
+}
+
+.tag-option-count {
+  color: var(--colors-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.tag-option.is-selected {
+  background: var(--components-condition-chip-background-color);
+  color: var(--components-condition-chip-text-color);
+}
+
+.tag-option.is-selected .tag-option-count,
+.tag-option-remove {
+  color: var(--colors-on-dark-soft);
+}
+
+.tag-filter-empty {
+  color: var(--colors-muted);
+  font-size: var(--typography-caption-font-size);
+  margin: 0;
+}
+
+@media (pointer: coarse) {
+  .tag-option {
+    min-height: calc(var(--spacing-xl) + var(--spacing-sm));
+  }
+}
+
+.recent-row {
+  display: grid;
+  gap: var(--spacing-md);
+  grid-auto-columns: var(--components-recent-card-width);
+  grid-auto-flow: column;
+  list-style: none;
+  margin: 0;
+  overflow-x: auto;
+  padding: 0 0 var(--spacing-xs);
+  scroll-snap-type: x mandatory;
+}
+
+.recent-row > li {
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+.recent-card {
+  color: inherit;
+  display: grid;
+  gap: var(--spacing-xxs);
+  text-decoration: none;
+}
+
+.recent-cover {
+  border-radius: var(--rounded-lg);
+  margin-bottom: var(--spacing-xxs);
+  transition: box-shadow 0.15s ease;
+}
+
+.recent-card .cover-name {
+  font-size: var(--components-recent-card-name-size);
+}
+
+.recent-card:hover .recent-cover {
+  box-shadow: var(--shadows-elevated);
+}
+
+.recent-card:hover .recent-name {
+  text-decoration: underline;
+}
+
+.recent-card:focus-visible {
+  border-radius: var(--rounded-lg);
+  outline: calc(var(--spacing-xxs) / 2) solid var(--colors-brand-accent);
+  outline-offset: calc(var(--spacing-xxs) / 2);
+}
+
+.recent-name {
+  color: var(--colors-ink);
+  font-size: var(--typography-title-sm-font-size);
+  font-weight: var(--typography-title-sm-font-weight);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recent-purpose {
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--colors-muted);
+  display: -webkit-box;
+  font-size: var(--typography-body-sm-font-size);
+  line-height: var(--typography-body-sm-line-height);
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .recent-cover {
+    transition: none;
+  }
+}

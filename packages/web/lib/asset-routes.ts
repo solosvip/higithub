@@ -4,10 +4,18 @@ import type { ServerResponse } from "node:http";
 
 import type { RequestBasics } from "./services.ts";
 
-const appCss = readFileSync(
-  new URL("../public/app.css", import.meta.url),
-  "utf8"
-);
+// 大的样式表拆成几段放在 styles/<名字>/，按文件名前面的编号依次拼回一份：
+// 样式谁写在后面谁说了算，所以编号就是先后顺序，不能随便换
+function joinedStyles(name: string): string {
+  const folder = new URL(`../public/styles/${name}/`, import.meta.url);
+  return readdirSync(folder)
+    .filter((file) => file.endsWith(".css"))
+    .sort()
+    .map((file) => readFileSync(new URL(file, folder), "utf8"))
+    .join("\n");
+}
+
+const appCss = joinedStyles("app");
 
 const appScript = readFileSync(
   new URL("../public/app.js", import.meta.url),
@@ -15,14 +23,16 @@ const appScript = readFileSync(
 );
 
 // 首页「找」和登录页用的样式：纸、墨、荧光笔；星图封面的样式朋友页、归档页也用
-const paperStyles: Record<string, string> = Object.fromEntries(
-  ["paper", "home", "sync", "login", "settings", "constellation"].map(
-    (name) => [
+const paperStyles: Record<string, string> = {
+  home: joinedStyles("home"),
+  settings: joinedStyles("settings"),
+  ...Object.fromEntries(
+    ["paper", "sync", "login", "constellation"].map((name) => [
       name,
       readFileSync(new URL(`../public/${name}.css`, import.meta.url), "utf8"),
-    ]
-  )
-);
+    ])
+  ),
+};
 
 // 首页和设置页的脚本拆成几个小模块，互相按相对路径引用；地址里带版本号，部署后整套一起换
 const pageScripts = new Map(

@@ -1,0 +1,361 @@
+.settings-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-md);
+  max-width: calc(var(--spacing-section) * 8);
+}
+
+.settings-content > .button {
+  align-self: flex-start;
+}
+
+.category-create-form {
+  max-width: calc(var(--spacing-section) * 6);
+}
+
+.settings-section {
+  border-top: calc(var(--spacing-xxs) / 4) solid var(--colors-hairline);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+  padding-block: var(--spacing-xl);
+}
+
+.settings-section > .button {
+  align-self: flex-start;
+}
+
+.settings-section:first-of-type {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.settings-section > p {
+  color: var(--colors-muted);
+  font-size: var(--typography-body-sm-font-size);
+  max-width: 65ch;
+}
+
+/* 测试生成的封面：按封面比例整张显示，下面一行用时 */
+.cover-test {
+  display: grid;
+  gap: var(--spacing-sm);
+  margin: 0;
+  max-width: calc(var(--spacing-section) * 6);
+}
+
+.cover-test-image {
+  aspect-ratio: 2 / 1;
+  border-radius: var(--rounded-md);
+  display: block;
+  height: auto;
+  width: 100%;
+}
+
+.settings-section h2 {
+  font-family: var(--typography-title-md-font-family);
+  font-size: var(--typography-title-md-font-size);
+}
+
+.inline-form,
+.ai-config-form,
+.category-actions,
+.category-actions form,
+.disable-category,
+.enable-category,
+.suggestion-row {
+  align-items: end;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-sm);
+}
+
+.enable-category {
+  align-items: center;
+}
+
+.ai-config-form {
+  align-items: stretch;
+  flex-direction: column;
+  max-width: calc(var(--spacing-section) * 5);
+}
+
+/* 单选框是颜色图标选择器的，不套文本框外观 */
+.inline-form input:not([type="radio"]),
+.ai-config-form input,
+.category-actions input {
+  border: calc(var(--spacing-xxs) / 4) solid var(--colors-hairline);
+  border-radius: var(--rounded-md);
+  display: block;
+  font: inherit;
+  margin-top: var(--spacing-xs);
+  min-height: var(--components-button-primary-height);
+  padding-inline: var(--spacing-md);
+}
+
+.ai-config-form input {
+  width: 100%;
+}
+
+/* 额外参数是几行 JSON，框的外观跟上面的输入框保持一致 */
+.ai-config-form textarea {
+  border: calc(var(--spacing-xxs) / 4) solid var(--colors-hairline);
+  border-radius: var(--rounded-md);
+  color: var(--colors-ink);
+  display: block;
+  font: inherit;
+  margin-top: var(--spacing-xs);
+  padding: var(--spacing-sm) var(--spacing-md);
+  resize: vertical;
+  width: 100%;
+}
+
+/* 字段名是给输入框做说明的，不该比里面填的值还重 */
+.ai-config-form label {
+  color: var(--colors-muted);
+  font-size: var(--typography-body-sm-font-size);
+}
+
+.ai-config-form .button {
+  align-self: flex-start;
+}
+
+.inline-form .button,
+.category-list,
+.suggestion-list {
+  list-style: none;
+}
+
+.category-list {
+  border: calc(var(--spacing-xxs) / 4) solid var(--colors-hairline);
+  border-radius: var(--rounded-lg);
+  overflow: hidden;
+}
+
+.category-row + .category-row {
+  border-top: calc(var(--spacing-xxs) / 4) solid var(--colors-hairline-soft);
+}
+
+.category-summary {
+  align-items: center;
+  cursor: pointer;
+  display: flex;
+  gap: var(--spacing-xs);
+  list-style: none;
+  padding: var(--spacing-sm) var(--spacing-md);
+}
+
+.category-summary::-webkit-details-marker {
+  display: none;
+}
+
+.category-summary:hover {
+  background: var(--colors-surface-soft);
+}
+
+/* 子分类靠左边距体现层级，跟侧栏分类树同一套缩进语言 */
+.category-row-child .category-summary {
+  padding-left: calc(var(--spacing-md) + var(--spacing-lg));
+}
+
+.category-title {
+  font-weight: var(--typography-title-sm-font-weight);
+}
+
+.category-flag {
+  color: var(--colors-muted-soft);
+  font-size: var(--typography-caption-font-size);
+}
+
+.category-kind {
+  color: var(--colors-muted-soft);
+  font-size: var(--typography-caption-font-size);
+  margin-left: auto;
+}
+
+.category-editor {
+  background: var(--colors-surface-soft);
+  border-top: calc(var(--spacing-xxs) / 4) solid var(--colors-hairline-soft);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+  padding: var(--spacing-md);
+}
+
+/* 列表行里的操作按钮用紧凑档，不用大按钮 */
+.category-actions .button,
+.category-appearance-form .button,
+.category-note-form .button,
+.disable-category .button,
+.enable-category .button,
+.suggestion-row .button {
+  font-size: var(--typography-nav-link-font-size);
+  min-height: var(--components-control-button-height);
+  padding: var(--components-control-button-padding);
+}
+
+.category-actions input,
+.disable-category select {
+  min-height: var(--components-control-button-height);
+}
+
+.category-create-form > label {
+  flex: 1;
+  min-width: calc(var(--spacing-section) * 2);
+}
+
+/* 新建分类时颜色图标单独占一整行，放在名称和位置下面 */
+.category-create-appearance {
+  display: grid;
+  flex-basis: 100%;
+  gap: var(--spacing-sm);
+}
+
+.category-appearance-form {
+  align-items: start;
+  display: grid;
+  gap: var(--spacing-sm);
+  justify-items: start;
+}
+
+/* 折叠着也能看到写了什么说明：一行灰色小字，太长截断 */
+.category-note-preview {
+  color: var(--colors-muted);
+  flex: 1;
+  font-size: var(--typography-caption-font-size);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 分类说明：一段写给整理 AI 看的话，说明框占满一行 */
+.category-note-form,
+.cover-prompt-form {
+  color: var(--colors-muted);
+  display: grid;
+  font-size: var(--typography-caption-font-size);
+  gap: var(--spacing-xxs);
+  justify-items: start;
+}
+
+.category-note-form textarea,
+.cover-prompt-form textarea {
+  border: calc(var(--spacing-xxs) / 4) solid var(--colors-hairline);
+  border-radius: var(--rounded-sm);
+  color: var(--colors-ink);
+  font: inherit;
+  font-size: var(--typography-body-sm-font-size);
+  padding: var(--spacing-xs);
+  resize: vertical;
+  width: 100%;
+}
+
+.category-disabled .category-title {
+  color: var(--colors-muted);
+}
+
+.suggestion-row {
+  background: var(--colors-surface-card);
+  border-radius: var(--rounded-md);
+  margin-bottom: var(--spacing-sm);
+  padding: var(--spacing-md);
+}
+
+.suggestion-row > span {
+  flex: 1;
+}
+
+.visually-hidden {
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  height: calc(var(--spacing-xxs) / 4);
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: calc(var(--spacing-xxs) / 4);
+}
+
+/* 节奏交给容器统一控制。间距挂在某个子元素身上，
+   后面再加元素就会紧贴上一个——停止按钮就是这么贴上去的。 */
+.import-status {
+  background: var(--colors-surface-card);
+  border-radius: var(--rounded-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-lg);
+  margin-top: var(--spacing-xl);
+  padding: var(--spacing-lg);
+}
+
+.import-status > form {
+  align-self: flex-start;
+}
+
+.import-status h2 {
+  font-family: var(--typography-title-md-font-family);
+  font-size: var(--typography-title-md-font-size);
+  margin: 0;
+}
+
+.progress-grid {
+  display: grid;
+  gap: var(--spacing-sm);
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(calc(var(--spacing-section) * 1.2), 1fr)
+  );
+  margin: 0;
+}
+
+.progress-grid div {
+  background: var(--colors-canvas);
+  border-radius: var(--rounded-md);
+  padding: var(--spacing-md);
+}
+
+.progress-grid dt {
+  color: var(--colors-muted);
+  font-size: var(--typography-caption-font-size);
+}
+
+.progress-grid dd {
+  font-family: var(--typography-title-lg-font-family);
+  font-size: var(--typography-title-lg-font-size);
+  font-weight: var(--typography-title-lg-font-weight);
+  margin: var(--spacing-xs) 0 0;
+}
+
+.failure-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.failure-list li {
+  align-items: center;
+  background: var(--colors-surface-card);
+  border-radius: var(--rounded-md);
+  display: flex;
+  gap: var(--spacing-md);
+  justify-content: space-between;
+  margin-bottom: var(--spacing-sm);
+  padding: var(--spacing-md);
+}
+
+.failure-list p,
+.failure-list small {
+  color: var(--colors-muted);
+  margin: var(--spacing-xs) 0 0;
+}
+
+button:disabled {
+  background: var(--components-button-primary-disabled-background-color);
+  color: var(--components-button-primary-disabled-text-color);
+  cursor: not-allowed;
+}
+
+.secondary-actions {
+  border-top: calc(var(--spacing-xxs) / 4) solid var(--colors-hairline);
+  padding-top: var(--spacing-lg);
+}

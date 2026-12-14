@@ -27,10 +27,7 @@
       "node_modules 和交换区总是不查，不用写。"
     ],
     "值": [
-      "packages/web/public/tokens.css",
-      "packages/web/public/settings.css",
-      "packages/web/public/app.css",
-      "packages/web/public/home.css"
+      "packages/web/public/tokens.css"
     ]
   },
   "doc_extensions": {

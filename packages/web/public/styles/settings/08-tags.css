@@ -1,0 +1,277 @@
+/* ---------- 标签 ---------- */
+.pend-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-u2-5) var(--spacing-u5);
+  padding: var(--spacing-u3) 0;
+}
+.pend-row + .pend-row {
+  border-top: var(--spacing-u0-25) solid var(--colors-line-1);
+}
+.pend-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-u1-5) var(--spacing-u3-5);
+  min-width: 0;
+}
+.pend-name {
+  display: inline-flex;
+  align-items: center;
+  height: var(--spacing-u7-5);
+  padding: 0 var(--spacing-u3);
+  border-radius: var(--rounded-full);
+  background: var(--colors-marker-wash);
+  font-size: var(--typography-paper-size-base);
+  font-weight: 600;
+  color: var(--colors-marker-ink);
+  white-space: nowrap;
+}
+.pend-by {
+  font-size: var(--typography-paper-size-sm);
+  line-height: var(--spacing-u5);
+  color: var(--colors-ink-3);
+}
+.pend-acts {
+  display: flex;
+  flex: none;
+  gap: var(--spacing-u2);
+}
+.pend-acts .btn .icon {
+  width: var(--spacing-u3-5);
+  height: var(--spacing-u3-5);
+  margin: 0 calc(var(--spacing-u1) * -1) 0 calc(var(--spacing-u0-5) * -1);
+  color: var(--colors-ink-3);
+}
+.tagbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-u3) var(--spacing-u6);
+  margin: var(--spacing-u10) 0 var(--spacing-u4);
+}
+.tagbar .group-title {
+  margin: 0;
+}
+.tagfind-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  flex-direction: row-reverse;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--spacing-u2) var(--spacing-u3);
+  min-width: 0;
+}
+.tagfind {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-u2-25);
+  width: var(--spacing-u85);
+  max-width: 100%;
+  height: var(--spacing-u10);
+  padding: 0 var(--spacing-u3-5) 0 var(--spacing-u3);
+  border-radius: var(--rounded-full);
+  background: var(--colors-paper-raised);
+  box-shadow: var(--shadows-paper-raised);
+  color: var(--colors-ink-3);
+  cursor: text;
+  transition: box-shadow var(--motion-fast) ease;
+}
+.tagfind:focus-within {
+  box-shadow: 0 0 0 var(--spacing-u0-375) var(--colors-ink-1);
+  color: var(--colors-ink-1);
+}
+.tagfind input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--colors-ink-1);
+  font-size: var(--typography-paper-size-base);
+}
+.tagfind input::placeholder {
+  color: var(--colors-ink-3);
+  opacity: 1;
+}
+.tagfind input:focus-visible {
+  outline: none;
+}
+.tagfind-msg {
+  font-size: var(--typography-paper-size-sm);
+  color: var(--colors-ink-2);
+}
+.tagfind-msg.is-bad {
+  color: var(--colors-danger-ink);
+}
+[data-find-msg]:empty {
+  display: none;
+}
+[data-find-msg] .btn {
+  max-width: 100%;
+}
+.tagcloud {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-u2);
+}
+.tagchip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-u2);
+  max-width: 100%;
+  height: var(--spacing-u8-5);
+  padding: 0 var(--spacing-u2-75) 0 var(--spacing-u3-25);
+  border-radius: var(--rounded-full);
+  background: var(--colors-fill-2);
+  color: var(--colors-ink-1);
+  font-size: var(--typography-paper-size-base);
+  white-space: nowrap;
+  transition:
+    background var(--motion-fast) ease,
+    color var(--motion-fast) ease,
+    opacity var(--motion-base) ease,
+    transform var(--motion-fast) ease;
+}
+.tagchip > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tagchip i {
+  font: 500 var(--typography-paper-size-xs) / 1
+    var(--typography-paper-family-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--colors-ink-3);
+}
+.tagchip:active {
+  transform: scale(0.97);
+}
+.tagchip.is-zero {
+  color: var(--colors-ink-3);
+}
+/* 打字找标签时，对不上的故意压暗（不是给人读的状态，是给对上的让路） */
+.tagchip.is-dim:not(.is-on) {
+  opacity: 0.32;
+}
+/* 手机上表有两三屏长，对不上的直接收起来，对上的才不会落在屏幕外面 */
+@container sec (width < 28.8125rem) {
+  .tagchip.is-dim:not(.is-on) {
+    display: none;
+  }
+}
+.tagchip.is-on {
+  background: var(--colors-ink-1);
+  color: var(--colors-on-ink);
+}
+.tagchip.is-on i {
+  color: var(--colors-on-ink-soft);
+}
+.tagchip.is-on mark {
+  background: none;
+  color: inherit;
+}
+.tagchip.is-new {
+  animation: chip-new var(--components-paper-motion-flash) ease;
+}
+@keyframes chip-new {
+  0%,
+  55% {
+    background: var(--colors-marker-wash-strong);
+    box-shadow: 0 0 0 var(--spacing-u0-25) var(--colors-marker-line);
+  }
+}
+@media (hover: hover) {
+  .tagchip:not(.is-on):hover {
+    background: var(--colors-fill-3);
+  }
+}
+.keep {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-u2);
+}
+.proj-list li + li {
+  margin-top: var(--spacing-u0-5);
+}
+.proj {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-u3);
+  margin: 0 calc(var(--spacing-u2) * -1);
+  padding: var(--spacing-u1-75) var(--spacing-u2);
+  border-radius: var(--rounded-paper-md);
+  transition: background var(--motion-fast) ease;
+}
+@media (hover: hover) {
+  .proj:hover {
+    background: var(--colors-fill-1);
+  }
+}
+.thumb {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--spacing-u19);
+  height: var(--spacing-u9-5);
+  border-radius: var(--spacing-u1-5);
+  overflow: hidden;
+  background: var(--colors-fill-2);
+  color: var(--colors-ink-3);
+}
+.thumb::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--shadows-paper-cover-edge);
+}
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.proj-text {
+  display: block;
+  min-width: 0;
+}
+.proj-text b,
+.proj-text span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.proj-text b {
+  font: 600 var(--typography-paper-size-base) / var(--spacing-u5)
+    var(--typography-paper-family-mono);
+  letter-spacing: -0.025em;
+  color: var(--colors-ink-1);
+}
+.proj-text span {
+  font-size: var(--typography-paper-size-sm);
+  line-height: var(--spacing-u4-5);
+  color: var(--colors-ink-3);
+}
+@container sec (width < 38.8125rem) {
+  .pend-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .pend-acts .btn {
+    flex: 1;
+    padding: 0 var(--spacing-u2);
+  }
+  .tagfind-wrap,
+  .tagfind {
+    width: 100%;
+  }
+  .tagfind-wrap {
+    flex-direction: row;
+  }
+}
