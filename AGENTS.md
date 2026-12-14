@@ -88,6 +88,7 @@
   - 分支：从最新 main 开 `<类型>/<简述>`（feat、fix、docs、chore）；几个 AI 同时写代码时各用自己的 worktree。
   - PR：所有改动都走 PR，不直接推送 main；一个 PR 一件事、一个版本号；说明照 `.github/pull_request_template.md` 写三段。
   - 合并和上线：AI 先在真浏览器里按 1440、1024、390 三种宽度逐屏看过，GitHub 检查「护栏」「verify」全绿，就压缩合并（`gh pr merge <号> --squash`），main 上一个 PR 一个提交；随后直接用 `scripts/deploy.sh` 部署到维护者自己的站，核对数据没少，再告诉用户去线上看哪里。外观和手感由用户在线上看，不满意就再改一版，或按「回退」撤掉。
+  - 合并后清理：PR 合并、上线后，直接删掉本机那条分支和它的 worktree，不用先问用户；删前用 `git diff` 比一遍，和合并进 main 的那个提交一模一样才删。有差别的、没合并的，照旧先问。
   - main 锁定：配置在 `scripts/github/main-protection.json`，每次开会话自动核对，不对时照提示办。
   - 回退：撤掉某个改动就撤 main 上它那一个提交（`git revert <提交>`），撤回也走 PR。
 - 文档地图补充：`HiGitHub 产品需求.md`（产品做什么、给谁用、边界在哪；产品方向变化时更新，不写实现细节）；`docs/封面提示词.md`（默认封面提示词的设计思路与调整记录；改 `packages/covers/lib/prompt.ts` 里的默认提示词时同步更新）；`packages/README.md`（各包职责）；`版本管理.md`（见「版本与发版」）；`packages/web/public/fonts/` 下字体的许可原文。新增长期文档同步改 `scripts/guard/guard.json` 的文档地图。
