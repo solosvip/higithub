@@ -282,4 +282,9 @@ test("朋友页：用我自己的接口，朋友的收藏头一次用到时算�
   );
   // 朋友自己没填：他那边什么都没有，也不花他的钱
   assert.deepEqual((await similar(pal, "做幻灯片的")).body.ids, []);
+
+  // 朋友不再公开：向量早就算好存着了，也不能再从这里漏出来
+  await settingsPost(pal, "/settings/sharing", [["shared", "0"]]);
+  const hidden = await similar(cookie, "做幻灯片的", "friends");
+  assert.ok(theirs && !hidden.body.ids.includes(theirs.id));
 });
