@@ -89,6 +89,7 @@ ${
       const cat = byId(id);
       if (!cat) return;
       selected = id;
+      let kidName = null;
       const list = [...ordered(), ...disabled()];
       const at = list.indexOf(cat);
       const li = host.querySelector(`.cat-li[data-id="${CSS.escape(id)}"]`);
@@ -115,8 +116,12 @@ ${
             row.setAttribute("aria-expanded", "false");
           });
         },
+        unsaved: () =>
+          kidName?.value.trim() &&
+          "子分类还没加上。先点「添加」，不要了就把字删掉",
         render(content, foot) {
           content.innerHTML = editorHtml(cat);
+          kidName = content.querySelector('[data-form="add-child"] input');
           const count = cat.parent ? cat.count : total(cat);
           foot.innerHTML = `<a class="btn dock-go" href="/?cat=${encodeURIComponent(cat.id)}"${count ? "" : ' aria-disabled="true" tabindex="-1"'}>\
 ${count ? `去首页看这一类的 ${count} 个项目` : "这一类里还没有项目"}${count ? icon("arrowOut") : ""}</a>`;

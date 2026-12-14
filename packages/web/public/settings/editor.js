@@ -5,7 +5,8 @@
 // 里面的东西改了就存，不用找保存按钮；右上角那句话告诉你存没存。
 
 import { icon } from "./icons.js";
-import { hasOpenLayer, narrow } from "./kit.js";
+import { hasOpenLayer, narrow, toast } from "./kit.js";
+import { watchOutside } from "../home/outside.js";
 
 export function createEditor({ layout }) {
   const dock = document.getElementById("dock");
@@ -109,6 +110,8 @@ export function createEditor({ layout }) {
       mode: now,
       root,
       onClose: opts.onClose,
+      // 有填了一半、要点按钮才算数的东西时，回一句提醒；没有就回空
+      unsaved: opts.unsaved,
       returnTo: opts.returnTo ?? opts.anchor,
     };
     opts.render(content, foot);
@@ -169,6 +172,16 @@ export function createEditor({ layout }) {
     current.mode = now;
     document.body.classList.toggle("has-dock", now === "dock");
     document.body.classList.toggle("has-sheet", now === "sheet");
+  });
+
+  // 点右栏外面的空白处收起；填了一半没提交的，提醒一句，不关
+  watchOutside(dock, {
+    isOpen: () => current?.mode === "dock" && !hasOpenLayer(),
+    onBlank() {
+      const warning = current.unsaved?.();
+      if (warning) toast(warning);
+      else close();
+    },
   });
 
   document.addEventListener("keydown", (event) => {

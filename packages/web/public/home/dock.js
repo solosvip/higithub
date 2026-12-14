@@ -1,5 +1,6 @@
 // 选中墙上的一块，和开着收着的预览栏。宽屏停在右边、墙让出位置；窄屏升起来盖住整页。
 
+import { watchOutside } from "./outside.js";
 import { related } from "./related.js";
 import { tokenPx } from "./sizes.js";
 
@@ -104,6 +105,10 @@ export function createDock({
     onMove();
   }
   window.addEventListener("popstate", () => close({ fromHistory: true }));
+  watchOutside(inspector.root, {
+    isOpen: () => state.dock && !overlayQuery.matches,
+    onBlank: () => inspector.dismiss(),
+  });
 
   /** 被拿走之后，选谁：下一个，没有就上一个 */
   function neighbour(id) {

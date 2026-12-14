@@ -238,7 +238,10 @@ export function createWall(
     if (!tile) return;
     const act = event.target.closest("[data-act]");
     if (act?.dataset.act === "github") return;
-    onActivate(Number(tile.dataset.id), act?.dataset.act ?? "tile");
+    onActivate(Number(tile.dataset.id), {
+      onCover: !act,
+      doubled: event.detail > 1,
+    });
   });
   root.addEventListener("pointerover", (event) => {
     const tile = event.target.closest(".tile");
