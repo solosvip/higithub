@@ -67,6 +67,13 @@ export interface ImageConfiguration {
   extraParameters: Record<string, unknown>;
 }
 
+/** 向量接口配置：搜索时找意思相近的用，选填，每人一份，密钥同样加密存放 */
+export interface VectorConfiguration {
+  baseUrl: string;
+  model: string;
+  apiKey: string;
+}
+
 export type CompleteLoginResult =
   | { ok: true; sessionCookie: string; user: AuthenticatedUser }
   | {
@@ -111,6 +118,12 @@ export interface Authentication {
       extraParameters?: string;
     }
   ): ImageConfiguration;
+  getVectorConfiguration(userId: string): VectorConfiguration | null;
+  /** 密钥不填时沿用原来的；第一次配置必须填。 */
+  saveVectorConfiguration(
+    userId: string,
+    input: { baseUrl: string; model: string; apiKey?: string }
+  ): VectorConfiguration;
   logout(cookieHeader: string | undefined, secureCookie: boolean): string;
   close(): void;
 }

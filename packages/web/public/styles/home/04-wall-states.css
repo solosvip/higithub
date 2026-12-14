@@ -192,6 +192,18 @@
   gap: var(--spacing-u2);
   margin-top: var(--spacing-u7);
 }
+/* 意思相近的没找成：只提一句，不抢上面的出路 */
+.empty .empty-aside {
+  margin-top: var(--spacing-u7);
+  font-size: var(--typography-paper-size-base);
+  color: var(--colors-ink-3);
+}
+.empty-aside a {
+  color: var(--colors-ink-1);
+  text-decoration: underline;
+  text-decoration-color: var(--colors-line-3);
+  text-underline-offset: var(--spacing-u0-75);
+}
 .empty-ways .btn b {
   font: 600 var(--typography-paper-size-base) / 1
     var(--typography-paper-family-mono);

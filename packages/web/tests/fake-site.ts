@@ -1,4 +1,4 @@
-// 网站测试共用：一个真启动的网站，背后的 GitHub、AI、生图接口都是假的；每个测试文件各开一个，互不影响
+// 网站测试共用：一个真启动的网站，背后的 GitHub、AI、生图接口、向量接口都是假的；每个测试文件各开一个，互不影响
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -12,6 +12,7 @@ import {
 } from "../../covers/index.ts";
 import { GitHubRepositoryError } from "../../github/index.ts";
 import type { Organization } from "../../organizer/index.ts";
+import type { EmbeddingError } from "../../vectors/index.ts";
 import { createWebServer } from "../index.ts";
 
 export const temporaryDirectory = await mkdtemp(
@@ -64,6 +65,8 @@ export const fake = {
   imageGate: null as Promise<void> | null,
   imageActive: 0,
   imageMaxActive: 0,
+  // 向量接口这次要不要报错：按给它的那几段文字决定，不报错就返回 null
+  embedderFailure: null as ((texts: string[]) => EmbeddingError | null) | null,
 };
 
 // 假星标列表里每个项目的点星时间：按编号算，每次都一样
@@ -106,6 +109,18 @@ export const imageGenerations: Array<{
   configuration: ImageGeneratorConfiguration;
   prompt: string;
 }> = [];
+
+// 假的向量接口：记下用了哪套配置、给了哪些文字
+export const embeddings: Array<{ model: string; texts: string[] }> = [];
+
+/** 说到幻灯片、PPT 的朝一个方向，别的各有一点偏差、都朝另一个方向 */
+function fakeVector(text: string): Float32Array {
+  const slides = /幻灯片|PPT/u.test(text) ? 2 : 0;
+  const drift = [...text].reduce((sum, char) => sum + char.charCodeAt(0), 0);
+  const values = [1, slides, (drift % 7) / 50];
+  const length = Math.hypot(...values);
+  return Float32Array.from(values, (value) => value / length);
+}
 
 const flakyAttempts = new Map<string, number>();
 const coverCaseIds = new Map<string, number>();
@@ -289,6 +304,15 @@ export const serverOptions: Parameters<typeof createWebServer>[0] = {
     },
   },
   coverRetryDelayMs: 1,
+  vectorRetryDelayMs: 1,
+  embedderFor:
+    ({ model }) =>
+    async (texts) => {
+      embeddings.push({ model, texts });
+      const failure = fake.embedderFailure?.(texts);
+      if (failure) throw failure;
+      return texts.map(fakeVector);
+    },
   imageGeneratorFor: (configuration) => ({
     async generate(prompt) {
       imageGenerations.push({ configuration, prompt });

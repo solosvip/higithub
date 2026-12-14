@@ -1,7 +1,7 @@
 // 设置里的「接口」：基础分析接口、生图接口、封面提示词
 import { CoverError, maxCoverPromptLength } from "../../covers/index.ts";
 import type { RepositorySnapshot } from "../../github/index.ts";
-import { readForm, sendHtml, sendJson } from "./http.ts";
+import { readForm, sendHtml, sendJson, serviceUrl } from "./http.ts";
 import { organizeRepository } from "./organize.ts";
 import { renderStatusPage } from "./page-shell.ts";
 import type { RequestContext } from "./request-context.ts";
@@ -202,18 +202,3 @@ const aiProbeRepository: RepositorySnapshot = {
   readme:
     "# ai-configuration-probe\n\n一个命令行小工具，把项目的 README 读进来，按固定格式输出一段中文摘要，方便在终端里快速判断这个项目值不值得看。支持批量处理目录，也支持从标准输入读取。",
 };
-
-/** 接口地址：只收 http 和 https、不带账号密码，去掉末尾的斜杠 */
-function serviceUrl(input: string): string {
-  const invalid = new Error("接口地址必须是有效的 HTTP 或 HTTPS 地址");
-  if (!URL.canParse(input.trim())) throw invalid;
-  const url = new URL(input.trim());
-  if (
-    !["http:", "https:"].includes(url.protocol) ||
-    url.username ||
-    url.password
-  ) {
-    throw invalid;
-  }
-  return url.toString().replace(/\/$/u, "");
-}

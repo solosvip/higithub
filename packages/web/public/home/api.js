@@ -53,6 +53,14 @@ export const api = {
     }),
   archive: (id) => send(`/collections/${id}/archive`),
   restore: (id) => send(`/collections/${id}/restore`),
+  /** 意思相近的是哪几个，最相近的在前；left 是朋友的收藏里还有几个没算过 */
+  similar: (text, where) =>
+    send("/similar", {
+      body: form([
+        ["q", text],
+        ["where", where],
+      ]),
+    }),
   /** 「我也收藏」：照搬朋友的这一条，不调用 AI */
   collect: (id) => send(`/collections/${id}/collect`),
   uploadCover(id, file) {

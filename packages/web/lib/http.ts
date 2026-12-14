@@ -119,3 +119,18 @@ async function readBody(
   }
   return Buffer.concat(chunks);
 }
+
+/** 接口地址：只收 http 和 https、不带账号密码，去掉末尾的斜杠 */
+export function serviceUrl(input: string): string {
+  const invalid = new Error("接口地址必须是有效的 HTTP 或 HTTPS 地址");
+  if (!URL.canParse(input.trim())) throw invalid;
+  const url = new URL(input.trim());
+  if (
+    !["http:", "https:"].includes(url.protocol) ||
+    url.username ||
+    url.password
+  ) {
+    throw invalid;
+  }
+  return url.toString().replace(/\/$/u, "");
+}

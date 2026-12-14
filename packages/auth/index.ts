@@ -8,4 +8,5 @@ export type {
   CompleteLoginResult,
   GitHubOAuth,
   ImageConfiguration,
+  VectorConfiguration,
 } from "./lib/types.ts";

@@ -174,6 +174,8 @@ export interface HomePageInput extends Omit<AccountMenuInput, "archivedCount"> {
   sync: SyncState;
   /** 基础分析接口填了没有（带回星标要用） */
   aiReady: boolean;
+  /** 填了向量接口、也有算过向量的收藏：搜索时补「意思相近的」 */
+  similar: boolean;
   /** 自己的用途标签表：预览栏手动加标签时从这里挑 */
   usageTags: string[];
   covers: Map<number, CoverInfo>;
@@ -199,6 +201,7 @@ export function homeData(input: HomePageInput) {
     })),
     sync: input.sync,
     aiReady: input.aiReady,
+    similar: input.similar,
     usageTags: input.usageTags,
     limits: {
       oneLine: maxCollectionOneLineLength,

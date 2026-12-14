@@ -15,8 +15,11 @@ export async function collectionRoutes(
     options,
     pathname,
     covers,
+    vectors,
+    queueVectors,
     renderLogin,
     user,
+    appUser,
     catalog,
     collectionState,
     wantsJson,
@@ -75,10 +78,11 @@ export async function collectionRoutes(
       );
       return true;
     }
-    collectionChanged(
-      catalog().getCollection(collection.id) ?? collection,
-      "saved"
-    );
+    const saved = catalog().getCollection(collection.id) ?? collection;
+    // 只改标签的文字没变，不用重算向量
+    if (saved.organization.oneLine !== collection.organization.oneLine)
+      queueVectors(appUser().id, [collection.id]);
+    collectionChanged(saved, "saved");
     return true;
   }
 
@@ -98,6 +102,8 @@ export async function collectionRoutes(
         collectionId,
         action === "archive" ? "archived" : "active"
       );
+      // 归档期间没算过向量，或者换过模型：回来时补上
+      if (action === "restore") queueVectors(appUser().id, [collectionId]);
       if (wantsJson) {
         const changed = catalog().getCollection(collectionId);
         sendJson(
@@ -209,6 +215,7 @@ export async function collectionRoutes(
     }
     catalog().deleteArchivedCollection(collection.id);
     covers.forget(collection.id);
+    vectors.forget(collection.id);
     settingsChanged("archive", { deleted: collection.repository.name });
     return true;
   }

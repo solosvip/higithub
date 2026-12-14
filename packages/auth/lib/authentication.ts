@@ -77,6 +77,14 @@ export function openAuthentication(
       extra_parameters TEXT NOT NULL DEFAULT '',
       updated_at INTEGER NOT NULL
     ) STRICT;
+
+    CREATE TABLE IF NOT EXISTS vector_configuration (
+      user_id TEXT PRIMARY KEY,
+      base_url TEXT NOT NULL,
+      model TEXT NOT NULL,
+      api_key_ciphertext TEXT NOT NULL,
+      updated_at INTEGER NOT NULL
+    ) STRICT;
   `);
   migrateAiConfigurationToPerUser(database);
   ensureImageExtraParameters(database);

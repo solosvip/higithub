@@ -1,37 +1,80 @@
-// 每个人自己的 AI 配置和生图配置：校验、加密存放、老库升级
+// 每个人自己的三组接口配置（基础分析、生图、向量）：校验、加密存放、老库升级
 import { DatabaseSync } from "node:sqlite";
 
 import { decrypt, encrypt } from "./secrets.ts";
-import type { Authentication } from "./types.ts";
+import type {
+  AiConfiguration,
+  Authentication,
+  VectorConfiguration,
+} from "./types.ts";
 
 const LEGACY_AI_CONFIGURATION_USER = "__single_user__";
 
-/** 每个人自己的 AI 配置和生图配置：密钥加密后存放 */
+type PlainTable = "ai_configuration" | "vector_configuration";
+type PlainConfiguration = AiConfiguration & VectorConfiguration;
+
+/** 每个人自己的三组接口配置：密钥加密后存放 */
 export function serviceConfigurationMethods(
   database: DatabaseSync,
   encryptionKey: Buffer,
   now: () => number
 ) {
+  // 基础分析接口和向量接口填的是同样三样：地址、模型、密钥
+  const read = (
+    table: PlainTable,
+    userId: string
+  ): PlainConfiguration | null => {
+    const row = database
+      .prepare(
+        `SELECT base_url, model, api_key_ciphertext FROM ${table} WHERE user_id = ?`
+      )
+      .get(userId) as
+      | { base_url: string; model: string; api_key_ciphertext: string }
+      | undefined;
+    if (!row) return null;
+    try {
+      return {
+        baseUrl: row.base_url,
+        model: row.model,
+        apiKey: decrypt(row.api_key_ciphertext, encryptionKey),
+      };
+    } catch {
+      return null;
+    }
+  };
+  const save = (
+    table: PlainTable,
+    userId: string,
+    input: { baseUrl: string; model: string; apiKey?: string }
+  ): PlainConfiguration => {
+    const baseUrl = input.baseUrl.trim();
+    const model = input.model.trim();
+    if (!baseUrl || !model) throw new Error("接口地址和模型不能为空");
+    const existing = database
+      .prepare(`SELECT api_key_ciphertext FROM ${table} WHERE user_id = ?`)
+      .get(userId) as { api_key_ciphertext: string } | undefined;
+    const apiKeyCiphertext = input.apiKey?.trim()
+      ? encrypt(input.apiKey.trim(), encryptionKey)
+      : existing?.api_key_ciphertext;
+    if (!apiKeyCiphertext) throw new Error("首次配置必须填写 API 密钥");
+    database
+      .prepare(
+        `INSERT INTO ${table} (
+           user_id, base_url, model, api_key_ciphertext, updated_at
+         ) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(user_id) DO UPDATE SET
+           base_url = excluded.base_url,
+           model = excluded.model,
+           api_key_ciphertext = excluded.api_key_ciphertext,
+           updated_at = excluded.updated_at`
+      )
+      .run(userId, baseUrl, model, apiKeyCiphertext, now());
+    return { baseUrl, model, apiKey: decrypt(apiKeyCiphertext, encryptionKey) };
+  };
   return {
-    getAiConfiguration(userId) {
-      const row = database
-        .prepare(
-          "SELECT base_url, model, api_key_ciphertext FROM ai_configuration WHERE user_id = ?"
-        )
-        .get(userId) as
-        | { base_url: string; model: string; api_key_ciphertext: string }
-        | undefined;
-      if (!row) return null;
-      try {
-        return {
-          baseUrl: row.base_url,
-          model: row.model,
-          apiKey: decrypt(row.api_key_ciphertext, encryptionKey),
-        };
-      } catch {
-        return null;
-      }
-    },
+    getAiConfiguration: (userId) => read("ai_configuration", userId),
+    saveAiConfiguration: (userId, input) =>
+      save("ai_configuration", userId, input),
     claimLegacyAiConfiguration(userId) {
       database
         .prepare(
@@ -41,37 +84,9 @@ export function serviceConfigurationMethods(
         )
         .run(userId, LEGACY_AI_CONFIGURATION_USER, userId);
     },
-    saveAiConfiguration(userId, input) {
-      const baseUrl = input.baseUrl.trim();
-      const model = input.model.trim();
-      if (!baseUrl || !model) throw new Error("接口地址和模型不能为空");
-      const existing = database
-        .prepare(
-          "SELECT api_key_ciphertext FROM ai_configuration WHERE user_id = ?"
-        )
-        .get(userId) as { api_key_ciphertext: string } | undefined;
-      const apiKeyCiphertext = input.apiKey?.trim()
-        ? encrypt(input.apiKey.trim(), encryptionKey)
-        : existing?.api_key_ciphertext;
-      if (!apiKeyCiphertext) throw new Error("首次配置必须填写 API 密钥");
-      database
-        .prepare(
-          `INSERT INTO ai_configuration (
-             user_id, base_url, model, api_key_ciphertext, updated_at
-           ) VALUES (?, ?, ?, ?, ?)
-           ON CONFLICT(user_id) DO UPDATE SET
-             base_url = excluded.base_url,
-             model = excluded.model,
-             api_key_ciphertext = excluded.api_key_ciphertext,
-             updated_at = excluded.updated_at`
-        )
-        .run(userId, baseUrl, model, apiKeyCiphertext, now());
-      return {
-        baseUrl,
-        model,
-        apiKey: decrypt(apiKeyCiphertext, encryptionKey),
-      };
-    },
+    getVectorConfiguration: (userId) => read("vector_configuration", userId),
+    saveVectorConfiguration: (userId, input) =>
+      save("vector_configuration", userId, input),
     getImageConfiguration(userId) {
       const row = database
         .prepare(

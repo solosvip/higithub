@@ -14,6 +14,8 @@ export interface FriendsPageInput extends AccountMenuInput {
   categories: Category[];
   friends: FriendCollections[];
   covers: Map<number, CoverInfo>;
+  /** 填了向量接口：搜索时补「意思相近的」 */
+  similar: boolean;
   assetVersion: string;
 }
 
@@ -76,6 +78,7 @@ export function friendsData(input: FriendsPageInput) {
     // 朋友归档了的看不到；自己的归档只在头像菜单里有个数
     archived: [],
     usageTags: [],
+    similar: input.similar,
   };
 }
 

@@ -29,7 +29,8 @@ export async function processImportQueue(
     userId: string | null
   ) => (DraftOwner & { accessToken: string }) | null,
   options: WebServerOptions,
-  queueCover: (collectionId: number, userId: string) => void,
+  /** 收藏存好以后要排的活儿：找封面、算向量 */
+  onCollected: (collectionId: number, userId: string) => void,
   shouldStop: () => boolean
 ): Promise<void> {
   while (!shouldStop()) {
@@ -107,7 +108,7 @@ export async function processImportQueue(
       );
       continue;
     }
-    // 收藏已经存好；排封面放在出错处理外面，它出问题也不会把这条导入记成失败
-    queueCover(collection.id, owner.accountId);
+    // 收藏已经存好；排后面的活儿放在出错处理外面，它出问题也不会把这条导入记成失败
+    onCollected(collection.id, owner.accountId);
   }
 }

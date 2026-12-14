@@ -34,6 +34,7 @@ const people = createPeople(peopleBar, {
 
 const find = createFind(library, {
   emptyWords: friendsWords({ people: db.people, joinOpen: db.join }),
+  similar: { enabled: raw.similar, where: "friends" },
   // 先定好在谁的收藏里找，再算墙上该有什么
   onState: ({ friend }) =>
     library.narrow(friend, (item) =>

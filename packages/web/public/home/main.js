@@ -39,6 +39,7 @@ const find = createFind(library, {
     news: () => sync.news(),
     firstRun: incoming.progress,
   }),
+  similar: { enabled: raw.similar, where: "mine" },
   onGroupAction(key) {
     if (key === "new") sync.shelve();
   },

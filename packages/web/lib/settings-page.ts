@@ -2,6 +2,7 @@ import type {
   AiConfiguration,
   AuthenticatedUser,
   ImageConfiguration,
+  VectorConfiguration,
 } from "../../auth/index.ts";
 import type { BackupResult } from "../../backups/index.ts";
 import {
@@ -23,6 +24,7 @@ import { categoryAppearanceOptions } from "./category-appearance.ts";
 import type { CoverTestState } from "./cover-test.ts";
 import { brandStar, coverUrl, embedJson, paperDocument } from "./home-page.ts";
 import { reorganizeData } from "./reorganize-data.ts";
+import type { VectorProgress } from "./vector-data.ts";
 
 /**
  * 设置页：一次看一块（总览、分类、标签、重新整理、接口、同步记录、备份和导出、已归档、账号和朋友）。
@@ -48,6 +50,7 @@ export interface SettingsPageInput {
   /** 部署时在服务器上配了一套共用的 AI，没自己填也能整理 */
   aiFromServer: boolean;
   image: ImageConfiguration | null;
+  vector: (VectorConfiguration & { progress: VectorProgress }) | null;
   coverPrompt: { template: string; custom: boolean };
   coverTest: CoverTestState | null;
   /** 这个人所有的同步任务，从早到晚 */
@@ -229,6 +232,12 @@ export function settingsData(input: SettingsPageInput) {
         prompt: input.coverPrompt.template,
         promptCustom: input.coverPrompt.custom,
         cover: coverTestData(input.coverTest),
+      },
+      vector: {
+        filled: Boolean(input.vector),
+        baseUrl: input.vector?.baseUrl ?? "",
+        model: input.vector?.model ?? "",
+        progress: input.vector?.progress ?? null,
       },
     },
     sync: syncData(input.importTasks),

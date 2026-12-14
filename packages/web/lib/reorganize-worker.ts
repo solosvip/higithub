@@ -24,6 +24,8 @@ export async function processReorganizeQueue(
     userId: string
   ) => (DraftOwner & { accessToken: string }) | null,
   options: WebServerOptions,
+  /** 文字换了新的，向量也要重算 */
+  queueVectors: (userId: string, collectionIds: number[]) => void,
   shouldStop: () => boolean
 ): Promise<void> {
   const misses = new Map<string, number>();
@@ -84,6 +86,8 @@ export async function processReorganizeQueue(
       }
       owner.catalog.reorganizeCollection(collection.id, organized);
       queue.markSucceeded(item.id);
+      // 只重挑标签的文字没变
+      if (item.mode === "all") queueVectors(item.userId, [collection.id]);
       misses.delete(item.userId);
     } catch (error) {
       failed(item, error);
