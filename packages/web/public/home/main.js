@@ -52,7 +52,10 @@ watchBrokenCovers();
 
 const wall = createWall(wallEl, {
   tiers,
-  onActivate(id) {
+  onActivate(id, { onCover, doubled }) {
+    if (onCover && doubled) return; // 双击的第二下不算，免得刚打开又关上
+    // 再点一次正开着的这张封面，就收起
+    if (onCover && state.dock && state.sel === id) return dock.close();
     state.pinned = null;
     dock.select(id, { scroll: false });
     dock.open();

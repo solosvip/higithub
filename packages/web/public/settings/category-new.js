@@ -25,6 +25,9 @@ export function openNew(host, editor, page) {
     returnTo: host.querySelector('[data-act="add"]'),
     label: "新增分类",
     stateText: "",
+    unsaved: () =>
+      draft.name.trim() &&
+      "新分类还没建。先点「新增这个分类」，不要了就点右上角的关闭",
     render(content, foot) {
       const paint = () => {
         const shown = draft.color || "gray";

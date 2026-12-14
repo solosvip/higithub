@@ -3,7 +3,7 @@
 // 「⋯」菜单里是原来详情页的全部操作：改简介和标签、换封面、移分类、让 AI 重新整理、归档。
 
 import { coverHtml } from "./cover.js";
-import { addTag, editHtml, tagKey, tagsOf } from "./edit-form.js";
+import { addTag, editHtml, isDirty, tagKey, tagsOf } from "./edit-form.js";
 import { bodyHtml, footHtml, menuHtml, pendingHtml } from "./inspector-view.js";
 import { escapeHtml } from "./search.js";
 import { icon } from "./icons.js";
@@ -284,6 +284,7 @@ accept="${escapeHtml(db.coverUpload.accept)}" tabindex="-1" aria-hidden="true" d
   });
 
   return {
+    root,
     show(item, ctx) {
       window.clearTimeout(hideTimer);
       const same = current && current.id === item.id && !root.hidden;
@@ -322,6 +323,14 @@ accept="${escapeHtml(db.coverUpload.accept)}" tabindex="-1" aria-hidden="true" d
         root.hidden = true;
         current = null;
       }, 300);
+    },
+    /** 点了抽屉外面：「⋯」菜单开着先收菜单；简介改了一半没保存，提醒一句，不关 */
+    dismiss() {
+      if (!menu.hidden) return closeMenu();
+      const form = editing && content.querySelector("[data-edit-form]");
+      if (form && isDirty(form, current))
+        return toast("改的还没保存。先点「保存」，不要了就点「取消」");
+      onClose();
     },
     current: () => current,
     isEditing: () => editing,

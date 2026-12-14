@@ -56,8 +56,9 @@ export function wireSingle(content, tag, editor, page) {
       nameInput.value = old;
       return;
     }
-    // 改了名字，服务器回来的是一个新名字的标签：换到它上面接着改
-    pick([name]);
+    // 改了名字，服务器回来的是一个新名字的标签：换到它上面接着改；
+    // 等服务器的这一会儿右栏已经收起了，就不再选中它
+    pick(editor.isOpen() ? [name] : []);
     store.emit("tags");
     render();
     editor.saved(`已保存，${tag.count} 个项目跟着改了`);
@@ -169,6 +170,8 @@ export function openMerge(names, editor, { anchor, onClose, page }) {
     label: "合并标签",
     stateText: "",
     onClose,
+    unsaved: () =>
+      custom.trim() && "还没并。先点下面的「并成…」，不要了就点「不并了」",
     render(content, foot) {
       const paint = () => {
         content.innerHTML = mergeHtml(tags, keepName, custom, editor.mode());

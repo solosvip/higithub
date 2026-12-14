@@ -80,3 +80,14 @@ export const tagsOf = (form, kind) =>
   [...form.querySelectorAll(`[data-kind="${kind}"] .edit-chip > span`)].map(
     (node) => node.textContent
   );
+
+/** 表单里有没有改了还没保存的；打了一半、还没加上的标签也算 */
+export const isDirty = (form, item) =>
+  form.elements.one.value.trim() !== (item.one ?? "").trim() ||
+  ["utags", "ttags"].some(
+    (kind) =>
+      JSON.stringify(tagsOf(form, kind)) !== JSON.stringify(item[kind] ?? [])
+  ) ||
+  [...form.querySelectorAll(".edit-add input")].some((input) =>
+    input.value.trim()
+  );
