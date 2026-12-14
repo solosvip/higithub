@@ -52,8 +52,8 @@ const mainPages: Array<{
   },
   {
     href: "/friends",
-    label: "好朋友的收藏",
-    shortLabel: "好朋友",
+    label: "朋友的收藏",
+    shortLabel: "朋友",
     key: "friends",
     icon: "friends",
   },
@@ -103,11 +103,9 @@ function renderSidebar(
 ${escapeHtml(page.label)}</span></a></li>`
     )
     .join("");
-  // 在哪一页就去哪一页的搜索框；没有搜索框的页面去收藏库的
-  const searchHrefForPage = `${nav.active === "friends" ? "/friends" : "/"}#search`;
   return `<aside class="sidebar">
     <a class="brand" href="/" aria-label="HiGitHub 首页">HiGitHub</a>
-    <a class="icon-button mobile-search" href="${searchHrefForPage}" data-focus-search title="搜索" aria-label="搜索">${icon("search")}</a>
+    <a class="icon-button mobile-search" href="/#search" title="搜索" aria-label="搜索">${icon("search")}</a>
     <details class="capture-toggle"${capture?.open ? " open" : ""}>
       <summary class="capture-summary" aria-label="收藏项目">${icon("plus")}<span>收藏项目</span></summary>
       <form class="capture-form" action="/repositories/preview" method="post">
@@ -175,7 +173,6 @@ function renderDocument(
     <title>HiGitHub</title>
     <link rel="stylesheet" href="/assets/tokens.css?v=${assetVersion}">
     <link rel="stylesheet" href="/assets/app.css?v=${assetVersion}">
-    <link rel="stylesheet" href="/assets/constellation.css?v=${assetVersion}">
     <script src="/assets/app.js?v=${assetVersion}" defer></script>
   </head>
   <body>${content}</body>

@@ -27,7 +27,11 @@ function matchLink(link, items, db) {
   }
   const when = `${dateLabel(new Date(found.at))} ${found.atKind === "star" ? "点的星" : "收进来"}`;
   const snippet = {
-    label: found.pending ? "正在带回来" : "已经收藏过",
+    label: found.pending
+      ? "正在带回来"
+      : found.by
+        ? "朋友收藏了"
+        : "已经收藏过",
     text: when,
   };
   return {

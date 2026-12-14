@@ -51,11 +51,22 @@ export function createLibrary(raw, today) {
   function currentPool() {
     if (poolCache.key !== version) {
       const items = db.items
-        .filter((item) => item.status !== "archived")
+        .filter(
+          (item) =>
+            item.status !== "archived" &&
+            (!narrowed.test || narrowed.test(item))
+        )
         .sort((a, b) => b.time - a.time);
       poolCache = { key: version, items, searcher: createSearcher(items) };
     }
     return poolCache;
+  }
+  /** 只在一部分里找（朋友页：只看哪一位的）；key 没变就不用重新备 */
+  let narrowed = { key: undefined, test: null };
+  function narrow(key, test) {
+    if (narrowed.test && narrowed.key === key) return;
+    narrowed = { key, test };
+    version += 1;
   }
   const byId = (id) => db.items.find((item) => item.id === id) ?? null;
 
@@ -103,6 +114,7 @@ export function createLibrary(raw, today) {
     children,
     byId,
     pool: currentPool,
+    narrow,
     archivedCount: () => archivedCount,
     /** 直接动过 db.items 以后说一声 */
     touch: () => (version += 1),

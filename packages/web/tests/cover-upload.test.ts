@@ -126,7 +126,7 @@ test("上传封面：墙上和预览栏换成这张图；图片地址带版本�
     (await fetch(serverUrl(src), { headers: { cookie: strangerCookie } }))
       .status,
     200,
-    "公开了就能在好朋友页看到封面"
+    "公开了就能在朋友页看到封面"
   );
   const strangerForm = new FormData();
   strangerForm.append("cover", new Blob([png], { type: "image/png" }), "x.png");

@@ -60,7 +60,7 @@ colors:
   category-indigo: "#4f46e5"
   category-teal: "#0f766e"
   category-gray: "#6b7280"
-  # 纸、墨、荧光笔：首页「找」和登录页的配色（见正文「纸、墨、荧光笔」一节）
+  # 纸、墨、荧光笔：首页「找」、朋友页、设置页和登录页的配色（见正文「纸、墨、荧光笔」一节）
   paper: "#f6f5f2"
   paper-raised: "#ffffff"
   paper-frost: "rgba(246, 245, 242, 0.84)"
@@ -496,18 +496,6 @@ components:
     typography: "{typography.body-sm}"
     rounded: "{rounded.sm}"
     tintStrength: 10%
-  toolbar:
-    backgroundColor: "{colors.canvas}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.md}"
-    height: 40px
-    gap: 8px
-  repository-card:
-    backgroundColor: "{colors.canvas}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.lg}"
-    padding: 16px
-    minWidth: 280px
   # 星图（兜底封面）：左上角分类图标的位置和大小，按封面宽高的百分比
   constellation:
     markLeft: 6%
@@ -518,25 +506,9 @@ components:
   card-cover:
     aspectRatio: "2 / 1"
     avatarSize: 18px
-  recent-card:
-    width: 248px
-    nameSize: 20px
-  collection-row:
-    tagsWidth: 240px
-  tag-filter:
-    width: 360px
-    maxHeight: 420px
-    optionHeight: 28px
   mobile-tabbar:
     height: 60px
     labelSize: 11px
-  condition-chip:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.on-dark}"
-    height: 28px
-    paddingX: 12px
-  library-results:
-    busyOpacity: 0.6
   card-tag:
     backgroundColor: "{colors.hairline-soft}"
     hoverBackgroundColor: "{colors.surface-strong}"
@@ -566,11 +538,6 @@ components:
     rounded: "{rounded.sm}"
     padding: 8px 12px
     height: 36px
-  filter-panel:
-    backgroundColor: "{colors.canvas}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.lg}"
-    padding: 20px
   detail-panel:
     backgroundColor: "{colors.canvas}"
     textColor: "{colors.ink}"
@@ -814,7 +781,7 @@ HiGitHub 在黑白基础上加一套分类色彩，用来给「这个项目属�
 
 ### 首页「找」：纸、墨、荧光笔
 
-首页、设置页和登录页用这一套（令牌在 `colors.paper*`、`colors.ink*`、`colors.marker*`、`typography.paper-*`、`rounded.paper-*`、`shadows.paper-*`，以及 `components.finder`、`timeline`、`wall`、`inspector`、`login` 等）；其余页面暂时还是上面那套，按体验重构的后续任务逐页换过来。
+首页、朋友页、设置页和登录页用这一套（令牌在 `colors.paper*`、`colors.ink*`、`colors.marker*`、`typography.paper-*`、`rounded.paper-*`、`shadows.paper-*`，以及 `components.finder`、`timeline`、`wall`、`inspector`、`login` 等）；只剩收藏预览和出错说明页还是上面那套。
 
 - 纸：整页是一张暖白的纸（`{colors.paper}`），浮起来的东西用更白的纸（`{colors.paper-raised}`）加柔和投影，不用描边框出区域。不做整页深色，紫色不当主色。
 - 墨：文字分三档墨色（`{colors.ink-1}` 正文和标题、`{colors.ink-2}` 说明、`{colors.ink-3}` 弱提示）；主按钮是墨色实底白字。
@@ -855,16 +822,21 @@ HiGitHub 在黑白基础上加一套分类色彩，用来给「这个项目属�
 - 还没做好的（向量接口）位置先摆好，标「即将提供」，按钮不能点。
 - 头像菜单：两个开关（「我的收藏对朋友公开」，管理员多一个「允许新朋友加入」和已加入几位），下面「已归档」「设置」「退出登录」。首页的头像菜单是同一份。
 
-### 收藏卡片（好朋友页）
+### 朋友页
 
-- 自上而下：2:1 封面 → 分类图标、项目名（卡片上最醒目的文字）、作者、Stars → 中文用途（正文色、最多两行）→ 最多 3 个可点标签，同一行最右边是主要语言。不显示收藏日期，没有底部单独一行。
-- 卡片标签用 `{components.card-tag}` 小一号胶囊；一行放不下时末尾渐隐。触屏上胶囊看起来不变，能点的区域撑到 `{components.card-tag.touchTarget}`。
-- 好朋友页用这种卡片。首页不再用卡片，换成上面的封面墙；已归档挪进了设置页，用设置页自己的卡片。
+- 和首页同一套外壳、同一面墙、同一个预览栏（规则见「首页：找」和「预览栏」），顶栏「朋友」那一格亮着，没有同步按钮。下面只写多出来的。
+- 朋友那一排：在分类条上面一行，「全部朋友」打头，后面一位一块——24 像素的圆头像、名字、还有几个你没收藏的，按这个数从多到少排。样子和分类小块一样；点一下只看这一位，再点一次回到全部。排不下时横着滑，两头渐隐，选中的那块自己滑进看得见的地方。
+- 头像：底下先写名字的第一个字，图片盖在上面，打不开就露出那个字，不留破图标。
+- 谁收藏的：封面右上角放头像（左上角是星图的分类图标，不叠上去），外面一圈纸色；几位朋友都有的同一个项目只摆一块，头像叠着放，最多三个。手机上一排两块时头像小一号。块小到只剩名字和用途时不再写朋友的名字，够大时写在最下面那行的开头。
+- 预览栏：项目名上面单独一行写「谁收藏的 · 谁也有」。底下「打开 GitHub」旁边是「我也收藏」，没有「⋯」菜单，别人的东西改不了。
+- 收下以后：按钮变成「已收藏」、宽度不变，点它去首页看自己的那一条；墙上那一块留在原位，头像换成墨色底的「✓ 已收藏」，接着往下看不会跳。下次打开朋友页就不再列它。
+- 底下的提示条写清放进了哪个分类；放进「其他」时说明朋友那边叫什么，并给「去改分类」。手机上预览栏盖住整页时，提示条浮在那排按钮上面。
+- 空着时分清三种情况：还没有朋友公开收藏；朋友公开了，但还没收藏什么；朋友的你都有了。
 
-### 手机端（窄于 768 像素，首页以外的页面）
+### 手机端（窄于 768 像素，只管收藏预览页）
 
 - 侧栏收成一条细顶栏：左边品牌，右边搜索按钮和「+」收藏按钮（都至少 44 像素）；下面一排可横滑的彩色分类标签。
-- 主要页面（收藏库、好朋友、同步、归档、设置）放到屏幕底部一排（`{components.mobile-tabbar.height}` 高，避开手机底部横条）；当前页的图标衬一块胶囊底、字加粗，不只靠颜色。页面底部留出同样的空位，最后的内容不被挡住。
+- 主要页面（收藏库、朋友、同步、归档、设置）放到屏幕底部一排（`{components.mobile-tabbar.height}` 高，避开手机底部横条）；当前页的图标衬一块胶囊底、字加粗，不只靠颜色。页面底部留出同样的空位，最后的内容不被挡住。
 - 底部一排里的同步、归档、设置都去设置页对应的那一块。退出登录在头像菜单和设置的「账号和朋友」里。
 
 ### 无障碍覆盖规则

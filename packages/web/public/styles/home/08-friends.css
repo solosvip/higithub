@@ -1,0 +1,103 @@
+/* ---------- 朋友页：头像、看哪位朋友的、封面角上标着是谁收藏的 ---------- */
+.face {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--spacing-u5);
+  height: var(--spacing-u5);
+  border-radius: 50%;
+  background: var(--colors-paper);
+  box-shadow: var(--shadows-paper-thumb-edge);
+  color: var(--colors-ink-2);
+  font: 600 var(--typography-paper-size-xs) / 1
+    var(--typography-paper-family-ui);
+}
+.face img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+/* 朋友那一排在分类条上面，离分类条近、离输入框远：先定看谁的，再定看哪一类 */
+.cats--people {
+  margin-bottom: var(--spacing-u2);
+}
+.cats--people .cat:has(.face) {
+  padding-left: var(--spacing-u2);
+}
+
+.tile-by {
+  position: absolute;
+  right: var(--spacing-u2-5);
+  top: var(--spacing-u2-5);
+  /* 几个人叠在一起时，打头的那一位在最左边、压在别人上面 */
+  display: flex;
+  flex-direction: row-reverse;
+  pointer-events: none;
+}
+.tile-by .face {
+  width: var(--spacing-u6-5);
+  height: var(--spacing-u6-5);
+  box-shadow: var(--shadows-paper-avatar-ring);
+}
+.tile-by .face + .face {
+  margin-right: calc(var(--spacing-u1-5) * -1);
+}
+.tile-mine {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-u1);
+  height: var(--spacing-u6-5);
+  padding: 0 var(--spacing-u2-5) 0 var(--spacing-u2);
+  border-radius: var(--rounded-full);
+  background: var(--colors-ink-1);
+  box-shadow: var(--shadows-paper-avatar-ring);
+  color: var(--colors-on-ink);
+  font-size: var(--typography-paper-size-sm);
+  font-weight: 500;
+}
+.tile-mine .icon {
+  width: var(--spacing-u3-5);
+  height: var(--spacing-u3-5);
+}
+.tile-friend {
+  flex: none;
+  color: var(--colors-ink-2);
+}
+
+/* 「我也收藏」按下去变成「已收藏」，宽度不变，旁边的按钮不挪 */
+.insp-collect {
+  min-width: var(--spacing-u30);
+}
+.insp-friend {
+  margin-bottom: var(--spacing-u1-5);
+}
+.insp-friend b {
+  font-weight: 500;
+  color: var(--colors-ink-1);
+}
+
+/* 手机上一排两个、一行一个时封面小，头像也小一号 */
+@media (width < 48rem) {
+  .tile--s .tile-by,
+  .tile--r .tile-by {
+    right: var(--spacing-u1-5);
+    top: var(--spacing-u1-5);
+  }
+  .tile--s .tile-by .face,
+  .tile--r .tile-by .face {
+    width: var(--spacing-u5);
+    height: var(--spacing-u5);
+  }
+  .tile--s .tile-mine,
+  .tile--r .tile-mine {
+    height: var(--spacing-u5);
+    padding: 0 var(--spacing-u2) 0 var(--spacing-u1-5);
+    font-size: var(--typography-paper-size-xs);
+  }
+}

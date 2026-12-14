@@ -3,8 +3,6 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-import { sortCollections } from "./collection-ranking.ts";
-import { collectionRepositoryId } from "./collection-records.ts";
 import {
   backupBeforeMigration,
   catalogSchemaVersion,
@@ -16,7 +14,8 @@ import {
   migrateToMultiUser,
   schemaSql,
 } from "./schema.ts";
-import type { CatalogStore, CollectionSearch, User } from "./types.ts";
+import { sharingMethods } from "./sharing.ts";
+import type { CatalogStore, User } from "./types.ts";
 import {
   hasCollections,
   migrateUsageTags,
@@ -165,58 +164,7 @@ export function openCatalog(
           .prepare("SELECT id, user_id FROM collections ORDER BY id")
           .all() as Array<{ id: number; user_id: string }>
       ).map((row) => ({ collectionId: row.id, userId: row.user_id })),
-    canViewCollection(viewerUserId, collectionId) {
-      const row = database
-        .prepare(
-          `SELECT collections.user_id AS owner_id, collections.status AS status,
-                  users.shares_collections AS shares
-           FROM collections JOIN users ON users.id = collections.user_id
-           WHERE collections.id = ?`
-        )
-        .get(collectionId) as
-        { owner_id: string; status: string; shares: number } | undefined;
-      if (!row) return false;
-      if (row.owner_id === viewerUserId) return true;
-      return row.shares === 1 && row.status === "active";
-    },
-    listSharedCollections(viewerUserId, search) {
-      // 仓库读取层只接受公开仓库，所以库里存下来的一定是公开仓库
-      const owners = database
-        .prepare(
-          `${userSelect} WHERE shares_collections = 1 AND id <> ? ORDER BY login`
-        )
-        .all(viewerUserId)
-        .map(userFromRow);
-      const mine = new Set(
-        database
-          .prepare(
-            "SELECT github_repository_id AS value FROM collections WHERE user_id = ?"
-          )
-          .all(viewerUserId)
-          .map((row) => Number((row as { value: number }).value))
-      );
-      // 分类是各人自己的，别人的分类 ID 拿到这里没有意义，不参与筛选
-      const { categoryId: _ignoredCategory, ...rest } = search ?? {
-        sort: "recent" as const,
-      };
-      const scoped: CollectionSearch = { ...rest, sort: rest.sort };
-      const items = owners.flatMap((owner) =>
-        createUserCatalog(database, owner.id)
-          .searchCollections(scoped)
-          .filter((collection) => !mine.has(collectionRepositoryId(collection)))
-          .map((collection) => ({
-            owner: {
-              id: owner.id,
-              login: owner.login,
-              name: owner.name,
-              avatarUrl: owner.avatarUrl,
-            },
-            collection,
-          }))
-      );
-      // 每个人的收藏各自排好，拼起来之后还要按同一个规则再排一次
-      return sortCollections(items, (item) => item.collection, scoped);
-    },
+    ...sharingMethods(database),
   };
   return store;
 }

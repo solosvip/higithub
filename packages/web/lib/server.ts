@@ -40,6 +40,7 @@ import { interfaceRoutes } from "./interface-routes.ts";
 import { labelRoutes } from "./label-routes.ts";
 import { loginRoutes } from "./login-routes.ts";
 import { organizeRepository } from "./organize.ts";
+import { friendRoutes } from "./friend-routes.ts";
 import { pageRoutes } from "./page-routes.ts";
 import { renderStatusPage } from "./page-shell.ts";
 import { reorganizeRoutes } from "./reorganize-routes.ts";
@@ -386,6 +387,7 @@ async function handleRequest(
   // 各组管的地址互不重叠，哪一组先问都一样
   for (const route of [
     pageRoutes,
+    friendRoutes,
     draftRoutes,
     importRoutes,
     coverRoutes,

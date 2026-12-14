@@ -25,6 +25,7 @@ export function createInspector(
     onArchived,
     onRetry,
     onContinue,
+    onCollected,
   }
 ) {
   root.innerHTML = `<header class="insp-top"><div class="insp-nav"><button class="icon-btn" type="button" data-act="prev" aria-label="上一个">\
@@ -32,7 +33,7 @@ ${icon("chevronLeft")}</button><button class="icon-btn" type="button" data-act="
 </button><span class="insp-pos"></span></div><button class="icon-btn" type="button" data-act="close" aria-label="收起预览">\
 ${icon("close")}</button></header><div class="insp-scroll" tabindex="-1"><div class="insp-content"></div></div>\
 <footer class="insp-foot"></footer><div class="insp-menu" hidden></div><input class="visually-hidden" type="file" \
-accept="${escapeHtml(db.coverUpload.accept)}" tabindex="-1" aria-hidden="true" data-cover-file>`;
+accept="${escapeHtml(db.coverUpload?.accept ?? "")}" tabindex="-1" aria-hidden="true" data-cover-file>`;
   const pos = root.querySelector(".insp-pos");
   const scroll = root.querySelector(".insp-scroll");
   const content = root.querySelector(".insp-content");
@@ -238,7 +239,12 @@ accept="${escapeHtml(db.coverUpload.accept)}" tabindex="-1" aria-hidden="true" d
       return;
     }
     const id = current.id;
-    if (act === "retry") onRetry(current);
+    if (act === "collect") {
+      const item = current;
+      run(() => api.collect(id)).then(
+        (data) => data && onCollected(item, data)
+      );
+    } else if (act === "retry") onRetry(current);
     else if (act === "continue") onContinue();
     else if (act === "close") onClose();
     else if (act === "prev") onStep(-1);
@@ -300,7 +306,8 @@ accept="${escapeHtml(db.coverUpload.accept)}" tabindex="-1" aria-hidden="true" d
       root.hidden = false;
       // 正在改简介和标签时，别处来的更新不重画，免得把打了一半的字冲掉
       if (!(same && editing)) render({ keepScroll: same });
-      if (!same && !item.pending) loadState(item.id);
+      // 朋友的收藏没有「⋯」可改，不用问封面在不在画
+      if (!same && !item.pending && !item.by) loadState(item.id);
       if (wasHidden) {
         // 先摆到场外，下一帧再滑进来
         root.classList.remove("is-open");
