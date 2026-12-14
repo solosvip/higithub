@@ -164,6 +164,7 @@
   gap: var(--spacing-u3) var(--spacing-u6);
   min-height: var(--spacing-u9);
 }
+.run-row + .run-foot,
 .fail-list + .run-foot {
   margin-top: var(--spacing-u3);
 }

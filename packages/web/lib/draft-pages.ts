@@ -2,6 +2,7 @@
 import type { AuthenticatedUser } from "../../auth/index.ts";
 import type { CollectionDraft } from "../../catalog/index.ts";
 import type { RepositorySnapshot } from "../../github/index.ts";
+import type { Usage } from "../../organizer/index.ts";
 import type { NavData } from "./category-tree.ts";
 import { escapeHtml } from "./html.ts";
 import type { TagKind } from "./library-search.ts";
@@ -99,7 +100,19 @@ ${escapeHtml(categoryPath(category, categories))}</option>`
           </dl>
           <section class="detail-section"><h2>核心能力</h2>${renderTextList(organization.capabilities)}</section>
           <section class="detail-section"><h2>适用场景</h2>${renderTextList(organization.scenarios)}</section>
+          ${organization.usage ? `<section class="detail-section"><h2>怎么用上</h2>${renderTextList(usageLines(organization.usage))}</section>` : ""}
+          ${
+            organization.aliases?.length
+              ? `<section class="detail-section"><h2>别人会怎么叫它</h2><p>${escapeHtml(organization.aliases.join("、"))}</p></section>`
+              : ""
+          }
           ${organization.newCategorySuggestion ? `<p class="suggestion">分类建议：${escapeHtml(organization.newCategorySuggestion)}</p>` : ""}
+          ${
+            organization.suggestedTags?.length
+              ? `<p class="suggestion">标签建议：${escapeHtml(organization.suggestedTags.join("、"))}\
+（你的标签表里没有，确认收藏后放进设置的「待收标签」）</p>`
+              : ""
+          }
           ${errorMessage ? `<p class="form-error" role="alert">${escapeHtml(errorMessage)}</p>` : ""}
           <form action="/drafts/${encodeURIComponent(draft.id)}/save" method="post">
             <label class="field-label" for="category">分类</label>
@@ -116,6 +129,12 @@ ${escapeHtml(categoryPath(category, categories))}</option>`
         </article>`,
   });
 }
+
+const usageLines = ({ forms, selfHost, needsKey }: Usage): string[] => [
+  forms.join("、"),
+  selfHost ? "要自己部署" : "不用自己部署",
+  needsKey ? "要填密钥" : "不用填密钥",
+];
 
 function renderTextList(items: string[]): string {
   return `<ul class="text-list">${items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`;

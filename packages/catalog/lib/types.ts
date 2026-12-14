@@ -1,6 +1,6 @@
 // 收藏库对外的数据长什么样、有哪些方法
 import type { RepositorySnapshot } from "../../github/index.ts";
-import type { Organization } from "../../organizer/index.ts";
+import type { Organization, TagChoice } from "../../organizer/index.ts";
 import type { PendingTag, PendingTagResult } from "./pending-tags.ts";
 import type { UsageTag } from "./usage-tags.ts";
 
@@ -182,6 +182,14 @@ export interface Catalog {
   /** 把一条已保存的收藏换到另一个分类。 */
   setCollectionCategory(collectionId: number, categoryId: string): Collection;
   setCollectionDetails(collectionId: number, details: CollectionDetails): void;
+  /**
+   * 批量重新整理：换上 AI 新写的文字和标签。分类、封面、归档状态都不动，手改过的简介和标签也不动；
+   * 表里没有的标签记成待收。只重挑标签时 organized 里只有标签那两项。
+   */
+  reorganizeCollection(
+    collectionId: number,
+    organized: Organization | TagChoice
+  ): Collection;
   recordCategorySuggestion(name: string): CategorySuggestion;
   listCategorySuggestions(): CategorySuggestion[];
   adoptCategorySuggestion(id: number): Category;

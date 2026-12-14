@@ -99,6 +99,25 @@ export function dueItems() {
       action: "去看看",
     });
   }
+  const { run } = state.reorganize;
+  if (run?.phase === "sampled") {
+    items.push({
+      key: "reorganize",
+      go: "reorganize",
+      title: `${run.target} 个样品整理好了`,
+      text: "看看效果，满意了再跑剩下的。",
+      action: "去看样品",
+    });
+  }
+  if (run?.phase === "stopped" && run.note) {
+    items.push({
+      key: "reorganize",
+      go: "reorganize",
+      title: `重新整理停在 ${run.done} / ${run.target}`,
+      text: run.note,
+      action: "去看看",
+    });
+  }
   const failed = state.sync.failed.filter((item) => item.retries < 3);
   if (failed.length) {
     const first = failed[0];

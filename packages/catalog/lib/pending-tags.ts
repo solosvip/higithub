@@ -44,27 +44,48 @@ export function recordPendingTag(
     .prepare("SELECT 1 AS ok FROM collections WHERE id = ? AND user_id = ?")
     .get(collectionId, userId);
   if (!owned) throw new Error("收藏不存在");
+  return transaction(database, () =>
+    insertPendingTag(database, userId, value, collectionId)
+  );
+}
+
+/** 记进待收标签；已经在事务里时直接用它 */
+function insertPendingTag(
+  database: DatabaseSync,
+  userId: string,
+  value: string,
+  collectionId: number
+): PendingTag {
   const timestamp = new Date().toISOString();
-  return transaction(database, () => {
+  database
+    .prepare(
+      "INSERT INTO pending_tags (user_id, name, tag_key, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, tag_key) DO NOTHING"
+    )
+    .run(userId, value, usageTagKey(value), timestamp);
+  const id = Number(
     database
-      .prepare(
-        "INSERT INTO pending_tags (user_id, name, tag_key, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, tag_key) DO NOTHING"
-      )
-      .run(userId, value, usageTagKey(value), timestamp);
-    const id = Number(
-      database
-        .prepare(
-          "SELECT id FROM pending_tags WHERE user_id = ? AND tag_key = ?"
-        )
-        .get(userId, usageTagKey(value))?.id
-    );
-    database
-      .prepare(
-        "INSERT INTO pending_tag_collections (pending_tag_id, collection_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING"
-      )
-      .run(id, collectionId, timestamp);
-    return getPendingTag(database, userId, id) as PendingTag;
-  });
+      .prepare("SELECT id FROM pending_tags WHERE user_id = ? AND tag_key = ?")
+      .get(userId, usageTagKey(value))?.id
+  );
+  database
+    .prepare(
+      "INSERT INTO pending_tag_collections (pending_tag_id, collection_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING"
+    )
+    .run(id, collectionId, timestamp);
+  return getPendingTag(database, userId, id) as PendingTag;
+}
+
+/** 整理结果存进收藏时，把另提的建议标签一起记成待收（外面已经开了事务）；表里已经有的不记 */
+export function insertSuggestedTags(
+  database: DatabaseSync,
+  userId: string,
+  suggestedTags: string[],
+  collectionId: number
+): void {
+  for (const tag of suggestedTags) {
+    if (findRow(database, userId, tag)) continue;
+    insertPendingTag(database, userId, tag, collectionId);
+  }
 }
 
 function getPendingTag(

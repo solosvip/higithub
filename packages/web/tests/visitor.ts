@@ -89,7 +89,7 @@ export async function collectRepository(
     },
     body: new URLSearchParams({
       categoryId: "ai-tools",
-      usageTag: "AI 开发",
+      usageTag: "AI 应用开发",
       techTag: "TypeScript",
     }),
     redirect: "manual",
@@ -113,7 +113,7 @@ export async function ensureMainCollection(
     },
     body: new URLSearchParams({
       categoryId: "ai-tools",
-      usageTag: "AI 开发",
+      usageTag: "AI 应用开发",
       techTag: "TypeScript",
     }),
     redirect: "manual",
@@ -324,7 +324,7 @@ export function seedCollections(
   prefix: string,
   count: number,
   tags: { usage: string[]; tech: string[] } = {
-    usage: ["AI 开发", "批量造数", "测试样本", "卡片展示"],
+    usage: ["AI 应用开发", "批量造数", "测试样本", "卡片展示"],
     tech: ["Go", "SQLite"],
   }
 ): string[] {

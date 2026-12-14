@@ -6,13 +6,20 @@ import {
   getEnabledCategory,
   insertCategorySuggestion,
 } from "./category-records.ts";
+import type { Organization } from "../../organizer/index.ts";
 import {
   type DraftRow,
   collectionTags,
   draftFromRow,
   sameCollectionTags,
 } from "./collection-records.ts";
-import type { Catalog, CollectedOrganization } from "./types.ts";
+import { insertSuggestedTags } from "./pending-tags.ts";
+import {
+  type Catalog,
+  type CollectedOrganization,
+  maxUsageTagLength,
+} from "./types.ts";
+import { canonicalUsageTags, fitTagChoice } from "./usage-tags.ts";
 
 /** 草稿：整理好、等用户确认的收藏；确认后变成正式收藏 */
 export function draftMethods(
@@ -50,7 +57,11 @@ export function draftMethods(
         .get(userId, repositoryId) as DraftRow | undefined;
       return row ? draftFromRow(row) : null;
     },
-    saveDraftOrganization(id, organization) {
+    saveDraftOrganization(id, organized) {
+      const organization: Organization = {
+        ...organized,
+        ...fitTagChoice(database, userId, organized, maxUsageTagLength),
+      };
       const result = database
         .prepare(
           "UPDATE collection_drafts SET organization_json = ? WHERE id = ? AND user_id = ?"
@@ -71,25 +82,31 @@ export function draftMethods(
       if (!draft?.organization) throw new Error("收藏预览不存在或尚未整理");
       const category = getEnabledCategory(database, userId, input.categoryId);
       if (!category) throw new Error("所选分类不存在或已停用");
-      // 别人那份整理结果（「我也收藏」）里可能带着他的手改记号，那不是我改的
-      const { handEdited: _theirs, ...drafted } =
-        draft.organization as CollectedOrganization;
-      const tags = collectionTags(input, drafted);
-      const organization: CollectedOrganization = {
-        ...drafted,
-        categoryId: category.id,
-        ...tags,
-        // 确认前在预览里改过标签，也算手改
-        ...(sameCollectionTags(tags, collectionTags(drafted, drafted))
-          ? {}
-          : { handEdited: { tags: true } }),
-      };
+      // 别人那份整理结果（「我也收藏」）里可能带着他的手改记号，那不是我改的；
+      // AI 另提的建议标签记进待收，不留在收藏上
+      const {
+        handEdited: _theirs,
+        suggestedTags = [],
+        ...drafted
+      } = draft.organization as CollectedOrganization;
+      const picked = collectionTags(input, drafted);
       const { readme: _discardedReadme, ...repository } = draft.repository;
       const timestamp = new Date().toISOString();
 
       database.exec("BEGIN IMMEDIATE");
       try {
-        const insert = database
+        const organization: CollectedOrganization = {
+          ...drafted,
+          categoryId: category.id,
+          ...picked,
+          // 确认前手动加的用途标签，表里没有的当场收进表，和预览栏里改标签一样
+          usageTags: canonicalUsageTags(database, userId, picked.usageTags),
+          // 确认前在预览里改过标签，也算手改
+          ...(sameCollectionTags(picked, collectionTags(drafted, drafted))
+            ? {}
+            : { handEdited: { tags: true } }),
+        };
+        database
           .prepare(
             `INSERT INTO collections (
               user_id, github_repository_id, repository_json, organization_json,
@@ -129,11 +146,10 @@ export function draftMethods(
             timestamp
           );
         }
-        database.exec("COMMIT");
         const collection = catalog.findByRepositoryId(draft.repository.id);
-        if (!collection || (insert.changes !== 1 && !collection)) {
-          throw new Error("收藏保存失败");
-        }
+        if (!collection) throw new Error("收藏保存失败");
+        insertSuggestedTags(database, userId, suggestedTags, collection.id);
+        database.exec("COMMIT");
         return collection;
       } catch (error) {
         if (database.isTransaction) database.exec("ROLLBACK");

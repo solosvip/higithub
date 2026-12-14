@@ -6,7 +6,7 @@ import type {
   StarredRepositories,
 } from "../../github/index.ts";
 import type { ImportQueue } from "../../imports/index.ts";
-import type { RepositoryOrganizer } from "../../organizer/index.ts";
+import type { Organization } from "../../organizer/index.ts";
 import { organizeRepository } from "./organize.ts";
 import type { DraftOwner, WebServerOptions } from "./services.ts";
 
@@ -69,14 +69,11 @@ export async function processImportQueue(
       continue;
     }
 
-    let organization: Awaited<ReturnType<RepositoryOrganizer["organize"]>>;
+    let organization: Organization;
     try {
       organization = await organizeRepository(
-        options,
-        authentication,
-        owner.accountId,
-        repository,
-        catalog.listCategories()
+        { ...owner, options, authentication },
+        repository
       );
     } catch (error) {
       queue.markFailed(
@@ -90,12 +87,14 @@ export async function processImportQueue(
     let collection: Collection;
     try {
       const draft = catalog.createDraft(repository);
-      catalog.saveDraftOrganization(draft.id, organization);
+      // 存的时候标签对着表过了一遍，要用过完以后的
+      const saved = catalog.saveDraftOrganization(draft.id, organization);
+      const fitted = saved.organization ?? organization;
       collection = catalog.confirmDraft({
         id: draft.id,
         categoryId: organization.categoryId,
-        usageTags: organization.usageTags,
-        techTags: organization.techTags,
+        usageTags: fitted.usageTags,
+        techTags: fitted.techTags,
         source: "stars",
         starredAt: item.repository.starredAt ?? null,
       });

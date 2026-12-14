@@ -158,10 +158,13 @@ const server = createWebServer({
         capabilities: ["一件事"],
         scenarios: ["一个场景"],
         categoryId: "ai-tools",
-        usageTags: ["自动化"],
+        usageTags: ["自动化工作流"],
         techTags: ["Go"],
         newCategorySuggestion: null,
       };
+    },
+    async pickTags() {
+      throw new Error("这里用不到");
     },
   },
 });

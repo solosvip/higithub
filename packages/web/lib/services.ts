@@ -19,6 +19,7 @@ import type {
 import type { RepositoryReader } from "../../github/index.ts";
 import type { ImportQueue } from "../../imports/index.ts";
 import type { RepositoryOrganizer } from "../../organizer/index.ts";
+import type { ReorganizeQueue } from "../../reorganize/index.ts";
 import type { CoverTestRunner } from "./cover-test.ts";
 import type { StarCheck } from "./home-sync.ts";
 
@@ -60,8 +61,10 @@ export interface Services {
   authentication: ReturnType<typeof openAuthentication>;
   store: CatalogStore;
   importQueue: ImportQueue;
+  reorganizeQueue: ReorganizeQueue;
   backupManager: ReturnType<typeof openBackupManager>;
   runImportWorker: () => void;
+  runReorganizeWorker: () => void;
   queueCover: (collectionId: number, userId: string) => void;
   queueMissingCovers: (userId?: string) => void;
   /** 给这个人（不传就是所有人）补老收藏的点星时间 */

@@ -10,6 +10,7 @@ import {
   maxTechTagLength,
   maxUsageTagLength,
 } from "./types.ts";
+import { usageTagKey } from "./usage-tags.ts";
 
 export const collectionSelect = `
   SELECT collections.id, collections.repository_json,
@@ -111,7 +112,10 @@ export function collectionTags(
   };
 }
 
-/** 两份标签是不是同一套（顺序不算） */
+/**
+ * 两份标签是不是同一套（顺序不算）。用途标签按标签表认「同一个」的办法比：
+ * 存的时候会换成表里的写法，只差空格或大小写不是用户改的。
+ */
 export function sameCollectionTags(
   left: Pick<CollectionDetails, "usageTags" | "techTags">,
   right: Pick<CollectionDetails, "usageTags" | "techTags">
@@ -119,7 +123,8 @@ export function sameCollectionTags(
   const same = (a: string[], b: string[]) =>
     a.length === b.length && a.every((tag) => b.includes(tag));
   return (
-    same(left.usageTags, right.usageTags) && same(left.techTags, right.techTags)
+    same(left.usageTags.map(usageTagKey), right.usageTags.map(usageTagKey)) &&
+    same(left.techTags, right.techTags)
   );
 }
 

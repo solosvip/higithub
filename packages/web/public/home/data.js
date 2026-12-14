@@ -20,7 +20,7 @@ export const monthFromKey = (key) =>
 
 /**
  * 搜索字段：名字、权重、在结果里怎么称呼它（「对上了哪里」那一行的小标签）。
- * 「怎么用上」「别人会怎么叫它」整理升级（⑥）之后才有数据，没有时是空字符串，不影响别的字段。
+ * 「怎么用上」「别人会怎么叫它」v0.43.0 之前整理的没有，没有时是空字符串，不影响别的字段。
  */
 export const FIELDS = [
   { key: "name", weight: 10, label: "" },
@@ -61,7 +61,16 @@ export function indexItem(item) {
     lang: item.lang ?? "",
     caps: (item.caps ?? []).join("；"),
     scenes: (item.scenes ?? []).join("；"),
-    usage: item.usage ?? "",
+    // 只写「要」的：写上「不用部署」，搜「部署」就会把不用部署的也全找出来
+    usage: item.usage
+      ? [
+          ...item.usage.forms,
+          item.usage.selfHost ? "要自己部署" : "",
+          item.usage.needsKey ? "要填密钥" : "",
+        ]
+          .filter(Boolean)
+          .join("、")
+      : "",
     topics: (item.topics ?? []).join(" "),
     desc: item.desc ?? "",
     sum: item.sum ?? "",

@@ -70,7 +70,7 @@ test("用户可重新生成、删减标签、改分类并确认收藏", async ()
     },
     body: new URLSearchParams({
       categoryId: "development",
-      usageTag: "AI 开发",
+      usageTag: "AI 应用开发",
       techTag: "TypeScript",
     }),
     redirect: "manual",
@@ -87,7 +87,7 @@ test("用户可重新生成、删减标签、改分类并确认收藏", async ()
   assert.ok(item);
   assert.equal(item.name, "openai-node");
   assert.equal(item.cat, "development");
-  assert.deepEqual(item.utags, ["AI 开发"]);
+  assert.deepEqual(item.utags, ["AI 应用开发"]);
   assert.deepEqual(item.ttags, ["TypeScript"]);
   assert.match(
     item.face ?? "",
@@ -232,7 +232,7 @@ test("重新整理在确认前保留旧内容，确认后才替换", async () =>
     },
     body: new URLSearchParams({
       categoryId: "ai-tools",
-      usageTag: "AI 开发",
+      usageTag: "AI 应用开发",
       techTag: "TypeScript",
     }),
     redirect: "manual",
@@ -381,7 +381,7 @@ test("原生表单可给草稿和收藏增删标签并编辑收藏简介", async
     (
       await post(confirm, {
         categoryId: "ai-tools",
-        usageTag: "AI 开发",
+        usageTag: "AI 应用开发",
         techTag: "TypeScript",
       })
     ).status,
@@ -389,5 +389,5 @@ test("原生表单可给草稿和收藏增删标签并编辑收藏简介", async
   );
   const after = await itemNow();
   assert.match(after.one, /自动整理 no-cover-editable 项目/u);
-  assert.deepEqual(after.utags, ["AI 开发"]);
+  assert.deepEqual(after.utags, ["AI 应用开发"]);
 });
