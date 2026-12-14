@@ -231,6 +231,15 @@ export async function home(): Promise<Json> {
   return JSON.parse(json);
 }
 
+/** 设置页「同步记录」那一块的数据 */
+export async function syncRecord(): Promise<Json> {
+  const response = await fetch(serverUrl("/settings"), {
+    headers: { cookie: await cookie(), "x-hotgithub-json": "1" },
+  });
+  assert.equal(response.status, 200);
+  return ((await response.json()) as Json).settings.sync;
+}
+
 export const look = async (force = true) =>
   (await post("/stars/check", force ? { force: "1" } : {})).body;
 

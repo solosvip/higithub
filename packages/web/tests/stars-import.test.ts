@@ -13,6 +13,7 @@ import {
 } from "./fake-site.ts";
 import {
   type ExportedCollection,
+  collectRepository,
   ensureMainCollection,
   exportedCollections,
   homeData,
@@ -156,6 +157,50 @@ test("导入跑到一半可以停下，剩下的排队条目留着随时继续",
     assert.match(libraryHtml, /stop-tool-907/);
   } finally {
     fake.organizerGate = null;
+    fake.extraStarredRepositories = [];
+  }
+});
+
+test("带回两次都没成的只列最近一次；后来贴链接收进来了，就不再说没整理成", async () => {
+  const sessionCookie = await login();
+  const url = "https://github.com/example/stop-tool-908";
+  fake.extraStarredRepositories = [906, 907, 908].map((id) => ({
+    id,
+    fullName: `example/stop-tool-${id}`,
+    canonicalUrl: `https://github.com/example/stop-tool-${id}`,
+  }));
+  const bringFailing = async () => {
+    const { preview } = await importPreview(sessionCookie);
+    await settingsPost(sessionCookie, "/imports/start", [
+      ["previewId", preview.id],
+    ]);
+    const { sync } = await waitForSettings(
+      sessionCookie,
+      (settings) => settings.sync.task?.phase === "finished"
+    );
+    return sync.failed.filter(
+      (item: { full: string }) => item.full === "example/stop-tool-908"
+    );
+  };
+  try {
+    fake.organizerFailing = true;
+    const first = await bringFailing();
+    assert.equal(first.length, 1);
+    const second = await bringFailing();
+    assert.equal(second.length, 1, "同一个项目只列一次");
+    assert.notEqual(second[0].id, first[0].id, "再试的是最近那一次");
+
+    fake.organizerFailing = false;
+    await collectRepository(sessionCookie, url);
+    const { sync } = await settingsOf(sessionCookie);
+    assert.deepEqual(sync.failed, []);
+    assert.deepEqual(
+      sync.runs.slice(0, 2).map((run: { failed: number }) => run.failed),
+      [1, 1],
+      "每次带回的记录照实留着"
+    );
+  } finally {
+    fake.organizerFailing = false;
     fake.extraStarredRepositories = [];
   }
 });
