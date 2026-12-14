@@ -114,6 +114,7 @@ test("第一次填好：先说清要算几个、不动手；点头以后才补�
   const data = (await homeData(cookie)) as { similar?: boolean };
   assert.equal(data.similar, true, "有算过的了，搜索时去问意思相近的");
   // 用词不同、意思相同的找得到；同一句话再问不再花钱
+  assert.ok(embeddings.every(({ purpose }) => purpose === "document"));
   embeddings.length = 0;
   const found = await similar(cookie, "做幻灯片的");
   assert.deepEqual(found.body, {
@@ -121,7 +122,9 @@ test("第一次填好：先说清要算几个、不动手；点头以后才补�
     left: 0,
   });
   await similar(cookie, "做幻灯片的");
-  assert.deepEqual(textsAsked(), ["做幻灯片的"]);
+  assert.deepEqual(embeddings, [
+    { model: "model-a", texts: ["做幻灯片的"], purpose: "query" },
+  ]);
 });
 
 test("新收的、重新整理过的、手改了简介的、从归档里恢复的，各自动算一次", async () => {

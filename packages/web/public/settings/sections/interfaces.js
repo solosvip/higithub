@@ -37,7 +37,10 @@ const kinds = [
     name: "向量",
     optional: true,
     purpose: "搜索时用：在拆词对上的结果后面，补上意思相近的",
+    addressHelp:
+      "写到 /v1 为止。Gemini 填 https://generativelanguage.googleapis.com/v1beta",
     modelHint: "比如 text-embedding-3-small",
+    modelHelp: "Gemini 填 gemini-embedding-2",
     idle: "不填一切照常，搜索只按拆开的词去对；填了以后，「做幻灯片的」也能找到写着「PPT」的项目。",
     path: "/settings/data/vector",
     testing: "会真的把一句话算成向量，一般一两秒。",
@@ -132,9 +135,21 @@ export default {
       const keyHint = item.filled
         ? "已经存了一把，留空就不换"
         : "粘贴 API 密钥";
-      const common = `<label class="field"><span class="field-label">接口地址</span><input class="input input--mono" type="url" name="baseUrl" value="${escapeHtml(item.baseUrl)}" placeholder="https://api.example.com/v1" autocomplete="off" spellcheck="false"><span class="field-help">写到 /v1 为止。</span><span class="field-err" data-err="baseUrl"></span></label>
-<label class="field"><span class="field-label">模型</span><input class="input input--mono" type="text" name="model" value="${escapeHtml(item.model)}" placeholder="${escapeHtml(kind.modelHint)}" autocomplete="off" spellcheck="false"><span class="field-err" data-err="model"></span></label>
-<label class="field"><span class="field-label">API 密钥</span><input class="input input--mono" type="password" name="apiKey" value="" placeholder="${keyHint}" autocomplete="new-password"><span class="field-help">${item.filled ? "出于安全，存过的密钥不会再显示出来。" : "加密保存；存了以后这里不再显示，也不进导出。"}</span><span class="field-err" data-err="apiKey"></span></label>`;
+      const help = (words) =>
+        words ? `<span class="field-help">${words}</span>` : "";
+      const common = `<label class="field"><span class="field-label">接口地址</span>
+<input class="input input--mono" type="url" name="baseUrl" value="${escapeHtml(item.baseUrl)}"
+placeholder="https://api.example.com/v1" autocomplete="off" spellcheck="false">
+${help(kind.addressHelp ?? "写到 /v1 为止。")}<span class="field-err" data-err="baseUrl"></span></label>
+<label class="field"><span class="field-label">模型</span>
+<input class="input input--mono" type="text" name="model" value="${escapeHtml(item.model)}"
+placeholder="${escapeHtml(kind.modelHint)}" autocomplete="off" spellcheck="false">
+${help(kind.modelHelp)}<span class="field-err" data-err="model"></span></label>
+<label class="field"><span class="field-label">API 密钥</span>
+<input class="input input--mono" type="password" name="apiKey" value=""
+placeholder="${keyHint}" autocomplete="new-password">
+${help(item.filled ? "出于安全，存过的密钥不会再显示出来。" : "加密保存；存了以后这里不再显示，也不进导出。")}\
+<span class="field-err" data-err="apiKey"></span></label>`;
       const imageExtra =
         kind.id === "image"
           ? `<div class="field"><span class="field-label" id="conc-label">同时生成的数量</span><div class="stepper" role="group" aria-labelledby="conc-label"><button class="btn btn--icon" type="button" data-act="conc-down" aria-label="少一张"${item.concurrency <= 1 ? " disabled" : ""}>−</button><output data-conc>${item.concurrency}</output><button class="btn btn--icon" type="button" data-act="conc-up" aria-label="多一张"${item.concurrency >= 8 ? " disabled" : ""}>+</button></div><span class="field-help">1 到 8。一次点了好几个「重新生成」时，最多同时画几张；太多服务商可能限流。</span></div>

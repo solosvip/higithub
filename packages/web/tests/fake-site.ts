@@ -111,7 +111,11 @@ export const imageGenerations: Array<{
 }> = [];
 
 // 假的向量接口：记下用了哪套配置、给了哪些文字
-export const embeddings: Array<{ model: string; texts: string[] }> = [];
+export const embeddings: Array<{
+  model: string;
+  texts: string[];
+  purpose: "document" | "query";
+}> = [];
 
 /** 说到幻灯片、PPT 的朝一个方向，别的各有一点偏差、都朝另一个方向 */
 function fakeVector(text: string): Float32Array {
@@ -307,8 +311,8 @@ export const serverOptions: Parameters<typeof createWebServer>[0] = {
   vectorRetryDelayMs: 1,
   embedderFor:
     ({ model }) =>
-    async (texts) => {
-      embeddings.push({ model, texts });
+    async (texts, purpose) => {
+      embeddings.push({ model, texts, purpose });
       const failure = fake.embedderFailure?.(texts);
       if (failure) throw failure;
       return texts.map(fakeVector);

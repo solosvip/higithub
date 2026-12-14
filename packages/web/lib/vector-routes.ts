@@ -84,7 +84,10 @@ export async function vectorRoutes(context: RequestContext): Promise<boolean> {
     let test: { ok: boolean; message: string };
     try {
       if (!configuration) throw new Error("还没填向量接口");
-      const [vector] = await embedderFor(configuration)(["做幻灯片的"]);
+      const [vector] = await embedderFor(configuration)(
+        ["做幻灯片的"],
+        "query"
+      );
       const seconds = ((Date.now() - startedAt) / 1_000).toFixed(1);
       test = {
         ok: true,
