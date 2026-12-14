@@ -206,83 +206,6 @@ textarea.collection-edit-input {
   border-color: var(--colors-hairline);
 }
 
-.no-results {
-  background: var(--components-filter-panel-background-color);
-  border: calc(var(--spacing-xxs) / 4) solid var(--colors-hairline);
-  border-radius: var(--components-filter-panel-rounded);
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-sm);
-  padding: var(--components-filter-panel-padding);
-}
-
-.no-results h2 {
-  font-family: var(--typography-title-md-font-family);
-  font-size: var(--typography-title-md-font-size);
-}
-
-.search-form {
-  align-items: center;
-  display: flex;
-  flex: 1;
-  flex-wrap: wrap;
-  gap: var(--components-content-header-gap);
-  min-width: 0;
-}
-
-/* 搜索框：放大镜在框内，输入框吃掉剩余宽度 */
-.search-field {
-  align-items: center;
-  background: var(--components-toolbar-background-color);
-  border: calc(var(--spacing-xxs) / 4) solid var(--colors-hairline);
-  border-radius: var(--components-toolbar-rounded);
-  color: var(--colors-muted);
-  display: flex;
-  flex: 1;
-  gap: var(--spacing-xs);
-  min-height: var(--components-toolbar-height);
-  min-width: calc(var(--spacing-section) * 2);
-  padding-inline: var(--spacing-sm);
-}
-
-.search-field:focus-within {
-  border-color: var(--colors-ink);
-}
-
-.search-field input {
-  background: transparent;
-  border: 0;
-  color: var(--colors-ink);
-  flex: 1;
-  font: inherit;
-  font-size: var(--typography-body-sm-font-size);
-  min-width: 0;
-  outline: none;
-  padding: 0;
-}
-
-.controls-group {
-  align-items: center;
-  border: calc(var(--spacing-xxs) / 4) solid var(--colors-hairline);
-  border-radius: var(--components-toolbar-rounded);
-  display: flex;
-  flex: 0 0 auto;
-  gap: var(--spacing-xxs);
-  min-height: var(--components-toolbar-height);
-  padding-inline: var(--spacing-xxs);
-}
-
-.controls-group select {
-  background: transparent;
-  border: 0;
-  color: var(--colors-body);
-  font-size: var(--typography-body-sm-font-size);
-  margin-top: 0;
-  min-height: var(--components-control-button-height);
-  padding-inline: var(--spacing-xs);
-  width: auto;
-}
-
 .separator {
   background: var(--colors-hairline);
   flex: 0 0 auto;
@@ -338,14 +261,4 @@ textarea.collection-edit-input {
 
 details[open] > summary > .chevron {
   transform: rotate(90deg);
-}
-
-.current-conditions {
-  color: var(--colors-muted);
-  font-size: var(--typography-body-sm-font-size);
-  margin: var(--spacing-xs) 0 0;
-}
-
-.no-results p {
-  color: var(--colors-body);
 }

@@ -7,7 +7,7 @@ import {
   type SettingsTestData,
   beginLogin,
   cookiePair,
-  countOccurrences,
+  homeData,
   importPreview,
   login,
   settingsOf,
@@ -17,9 +17,7 @@ import {
 
 test("朋友导入的 Stars 进的是朋友自己的收藏库", async () => {
   const ownerCookie = await login();
-  const ownerBefore = await (
-    await fetch(serverUrl("/"), { headers: { cookie: ownerCookie } })
-  ).text();
+  const ownerBefore = (await homeData(ownerCookie)).items.length;
 
   fake.githubLogin = "importer";
   fake.githubUserId = 88;
@@ -58,12 +56,9 @@ test("朋友导入的 Stars 进的是朋友自己的收藏库", async () => {
 
   fake.githubLogin = "owner";
   fake.githubUserId = 42;
-  const ownerAfter = await (
-    await fetch(serverUrl("/"), { headers: { cookie: ownerCookie } })
-  ).text();
   assert.equal(
-    countOccurrences(ownerAfter, "collection-card"),
-    countOccurrences(ownerBefore, "collection-card"),
+    (await homeData(ownerCookie)).items.length,
+    ownerBefore,
     "站主的收藏数量没有被朋友的导入改变"
   );
 });

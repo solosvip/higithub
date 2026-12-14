@@ -125,7 +125,7 @@ export function homeCoverState(
   };
 }
 
-function homeCategory(category: Category) {
+export function homeCategory(category: Category) {
   return {
     id: category.id,
     name: category.name,
@@ -139,9 +139,32 @@ function homeCategory(category: Category) {
   };
 }
 
-export interface HomePageInput {
+/** 头像菜单要的：首页和朋友页是同一份 */
+export interface AccountMenuInput {
   user: AuthenticatedUser;
   account: User;
+  /** 两个开关里的一个：允许新朋友加入（只有管理员看得到）、已经加入了几位 */
+  registrationOpen: boolean;
+  friendCount: number;
+  archivedCount: number;
+}
+
+export function accountMenuData(input: AccountMenuInput) {
+  return {
+    viewer: {
+      login: input.user.login,
+      name: input.user.name,
+      avatarUrl: input.user.avatarUrl || null,
+      isOwner: input.account.isOwner,
+    },
+    archivedCount: input.archivedCount,
+    share: input.account.sharesCollections,
+    join: input.account.isOwner ? input.registrationOpen : null,
+    friends: input.account.isOwner ? input.friendCount : null,
+  };
+}
+
+export interface HomePageInput extends Omit<AccountMenuInput, "archivedCount"> {
   categories: Category[];
   /** 本人在用的收藏 */
   collections: Collection[];
@@ -151,9 +174,6 @@ export interface HomePageInput {
   sync: SyncState;
   /** 基础分析接口填了没有（带回星标要用） */
   aiReady: boolean;
-  /** 头像菜单里的两个开关：允许新朋友加入（只有管理员看得到）、已经加入了几位 */
-  registrationOpen: boolean;
-  friendCount: number;
   /** 自己的用途标签表：预览栏手动加标签时从这里挑 */
   usageTags: string[];
   covers: Map<number, CoverInfo>;
@@ -164,17 +184,11 @@ export interface HomePageInput {
 
 export function homeData(input: HomePageInput) {
   return {
-    viewer: {
-      login: input.user.login,
-      name: input.user.name,
-      avatarUrl: input.user.avatarUrl || null,
-      isOwner: input.account.isOwner,
-    },
+    ...accountMenuData({ ...input, archivedCount: input.archived.length }),
     categories: input.categories.map(homeCategory),
     items: input.collections.map((collection) =>
       homeItem(collection, input.covers.get(collection.id))
     ),
-    archivedCount: input.archived.length,
     archived: input.archived.map((collection) => ({
       id: collection.id,
       rid: collection.repository.id,
@@ -185,9 +199,6 @@ export function homeData(input: HomePageInput) {
     })),
     sync: input.sync,
     aiReady: input.aiReady,
-    share: input.account.sharesCollections,
-    join: input.account.isOwner ? input.registrationOpen : null,
-    friends: input.account.isOwner ? input.friendCount : null,
     usageTags: input.usageTags,
     limits: {
       oneLine: maxCollectionOneLineLength,
@@ -241,10 +252,44 @@ export function paperDocument(input: {
 }
 
 export function renderHomePage(input: HomePageInput): string {
-  return paperDocument({
+  return renderFindPage({
+    page: "mine",
+    data: homeData(input),
+    assetVersion: input.assetVersion,
+  });
+}
+
+// 首页和朋友页是同一副架子、同一套找法，只有这几处不一样
+const findPages = {
+  mine: {
     title: "HiGitHub",
-    styles: ["home", "sync", "constellation"],
+    heading: "我的星标",
     script: "home/main",
+    inputLabel: "找一个星标过的项目",
+  },
+  friends: {
+    title: "朋友 · HiGitHub",
+    heading: "朋友的星标",
+    script: "home/friends",
+    inputLabel: "在朋友的星标里找",
+  },
+};
+
+/** 「找」的页面架子：顶栏、输入框、分类条、时间轴、墙、预览栏。data 整份嵌进页面 */
+export function renderFindPage(input: {
+  page: keyof typeof findPages;
+  data: unknown;
+  assetVersion: string;
+}): string {
+  const { title, heading, script, inputLabel } = findPages[input.page];
+  const tab = (page: keyof typeof findPages, href: string, text: string) =>
+    `<a class="tab${page === input.page ? " is-on" : ""}" href="${href}"${page === input.page ? ' aria-current="page"' : ""}>${text}</a>`;
+  const only = (page: keyof typeof findPages, html: string) =>
+    page === input.page ? html : "";
+  return paperDocument({
+    title,
+    styles: ["home", "sync", "constellation"],
+    script,
     assetVersion: input.assetVersion,
     bodyClass: "is-booting",
     body: `
@@ -253,11 +298,11 @@ export function renderHomePage(input: HomePageInput): string {
       <header class="top">
         <a class="brand" href="/" aria-label="HiGitHub 首页">${brandStar}<span class="brand-name">HiGitHub</span></a>
         <nav class="tabs" aria-label="看谁的星标">
-          <a class="tab is-on" href="/" aria-current="page">我的</a>
-          <a class="tab" href="/friends">朋友</a>
+          ${tab("mine", "/", "我的")}
+          ${tab("friends", "/friends", "朋友")}
         </nav>
         <div class="top-space"></div>
-        <button class="sync" id="sync" type="button" aria-haspopup="dialog" aria-expanded="false" hidden></button>
+        ${only("mine", '<button class="sync" id="sync" type="button" aria-haspopup="dialog" aria-expanded="false" hidden></button>')}
         <button class="me" id="me" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="我的账号和设置"></button>
       </header>
 
@@ -268,7 +313,9 @@ export function renderHomePage(input: HomePageInput): string {
           <label class="finder-field" for="q">
             <svg class="finder-glass" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="M15.5 15.5L21 21"></path></svg>
             <span class="finder-box">
-              <input class="finder-input" id="q" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="找一个星标过的项目" aria-controls="wall">
+              <input class="finder-input" id="q" type="text" inputmode="search" enterkeyhint="search" \
+autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" \
+aria-label="${inputLabel}" aria-controls="wall">
               <span class="finder-ghost" id="ghost" aria-hidden="true"><span class="ghost-lead">说说你还记得的</span><span class="ghost-eg" id="ghost-eg"></span></span>
             </span>
           </label>
@@ -281,13 +328,14 @@ export function renderHomePage(input: HomePageInput): string {
       </div>
 
       <section class="cues" aria-label="线索">
+        ${only("friends", '<nav class="cats cats--people" id="people" aria-label="看哪位朋友的"></nav>')}
         <nav class="cats" id="cats" aria-label="按分类看"></nav>
         <nav class="cats cats--sub" id="subcats" aria-label="子分类" hidden></nav>
         <div class="timeline" id="timeline"></div>
       </section>
 
       <main class="stage">
-        <h1 class="visually-hidden">我的星标</h1>
+        <h1 class="visually-hidden">${heading}</h1>
         <noscript><p class="noscript">这一页要用浏览器脚本来找项目，请打开脚本后刷新。</p></noscript>
         <div class="wall" id="wall" role="listbox" tabindex="0" aria-label="封面墙"></div>
         <div class="empty" id="empty" hidden></div>
@@ -298,7 +346,7 @@ export function renderHomePage(input: HomePageInput): string {
     <div class="hints" id="hints" aria-hidden="true"></div>
     <div class="layer" id="layer"></div>
     <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
-    <script type="application/json" id="library-data">${embedJson(homeData(input))}</script>`,
+    <script type="application/json" id="library-data">${embedJson(input.data)}</script>`,
   });
 }
 

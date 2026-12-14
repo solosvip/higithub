@@ -5,7 +5,7 @@ import type { RepositorySnapshot } from "../../github/index.ts";
 import type { Usage } from "../../organizer/index.ts";
 import type { NavData } from "./category-tree.ts";
 import { escapeHtml } from "./html.ts";
-import type { TagKind } from "./library-search.ts";
+import type { TagKind } from "./http.ts";
 import { categoryPath } from "./organize.ts";
 import { renderPageHeader, renderShell } from "./page-shell.ts";
 

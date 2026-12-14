@@ -9,7 +9,7 @@ import type { ImportViewer } from "../../imports/index.ts";
 import { assetVersion } from "./asset-routes.ts";
 import type { NavData } from "./category-tree.ts";
 import {
-  coverUrl,
+  type AccountMenuInput,
   homeCoverState,
   homeItem,
   renderHomePage,
@@ -85,14 +85,6 @@ export function createRequestContext(basics: RequestBasics) {
     ...(activeCategoryId ? { activeCategoryId } : {}),
   });
 
-  // 一批收藏里有图片封面的，换成封面图片地址
-  const coverUrls = (collections: Collection[]): Map<number, string> =>
-    new Map(
-      [...covers.current(collections.map((item) => item.id))].map(
-        ([id, info]) => [id, coverUrl(info)]
-      )
-    );
-
   // 带回星标要用这个人的基础分析接口；没填就没法开始
   const aiReady = (): boolean =>
     Boolean(
@@ -118,12 +110,21 @@ export function createRequestContext(basics: RequestBasics) {
       }),
     });
 
+  // 头像菜单要的：首页和朋友页是同一份
+  const accountMenu = (
+    viewer: AuthenticatedUser
+  ): Omit<AccountMenuInput, "archivedCount"> => ({
+    user: viewer,
+    account: appUser(),
+    registrationOpen: store.isRegistrationOpen(),
+    friendCount: Math.max(0, store.listUsers().length - 1),
+  });
+
   // 首页「找」：本人在用的收藏整份嵌进页面，找、筛、预览都在浏览器里做
   const homePage = (viewer: AuthenticatedUser, notice?: string): string => {
     const collections = catalog().listCollections();
     return renderHomePage({
-      user: viewer,
-      account: appUser(),
+      ...accountMenu(viewer),
       categories: catalog().listCategories(),
       collections,
       archived: catalog().searchCollections({
@@ -138,8 +139,6 @@ export function createRequestContext(basics: RequestBasics) {
         )
       ),
       aiReady: aiReady(),
-      registrationOpen: store.isRegistrationOpen(),
-      friendCount: Math.max(0, store.listUsers().length - 1),
       usageTags: usageTagsByUse(catalog().listUsageTags()).map(
         (tag) => tag.name
       ),
@@ -256,7 +255,7 @@ export function createRequestContext(basics: RequestBasics) {
     catalog,
     importViewer,
     navData,
-    coverUrls,
+    accountMenu,
     aiReady,
     homeSync,
     homePage,

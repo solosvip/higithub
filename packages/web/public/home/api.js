@@ -53,6 +53,8 @@ export const api = {
     }),
   archive: (id) => send(`/collections/${id}/archive`),
   restore: (id) => send(`/collections/${id}/restore`),
+  /** 「我也收藏」：照搬朋友的这一条，不调用 AI */
+  collect: (id) => send(`/collections/${id}/collect`),
   uploadCover(id, file) {
     const body = new FormData();
     body.append("cover", file);

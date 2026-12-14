@@ -24,7 +24,7 @@ export function coverHtml(item, { lazy = true } = {}) {
   );
 }
 
-/** 图片封面打不开：藏起来，露出下面的星图。在 document 上捕获一次就够，墙和预览栏都管到 */
+/** 图片封面、朋友的头像打不开：藏起来，露出下面的星图（或名字第一个字）。在 document 上捕获一次就够，墙和预览栏都管到 */
 export function watchBrokenCovers(root = document) {
   root.addEventListener(
     "error",

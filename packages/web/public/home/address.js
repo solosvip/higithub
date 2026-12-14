@@ -7,6 +7,7 @@ import { toast } from "./toast.js";
 export function writeUrl(state) {
   const params = new URLSearchParams();
   if (state.q) params.set("q", state.q);
+  if (state.friend) params.set("friend", state.friend);
   if (state.cat) params.set("cat", state.cat);
   if (state.brush)
     params.set(
@@ -24,6 +25,8 @@ export function writeUrl(state) {
 export function readUrl(state, db) {
   const params = new URLSearchParams(window.location.search);
   state.q = params.get("q") ?? "";
+  const friend = params.get("friend");
+  if (db.people?.some(({ login }) => login === friend)) state.friend = friend;
   // categoryId 是以前首页的写法，别的页面的分类链接和老书签还在用
   const cat = params.get("cat") ?? params.get("categoryId");
   if (cat && db.categoryById.has(cat)) state.cat = cat;

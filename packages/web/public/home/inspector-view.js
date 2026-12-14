@@ -3,6 +3,7 @@
 import { coverHtml } from "./cover.js";
 import { ago, dateLabel, previewTags, starsLabel } from "./data.js";
 import { categoryIcon, icon } from "./icons.js";
+import { faceHtml } from "./people.js";
 import { escapeHtml, highlight } from "./search.js";
 
 const list = (items, pieces) =>
@@ -47,6 +48,16 @@ function usageHtml({ forms, selfHost, needsKey }, pieces) {
 ${row("部署", selfHost ? "要自己部署" : "不用")}${row("密钥", needsKey ? "要填密钥" : "不用")}</dl></section>`;
 }
 
+/** 朋友页：是谁收藏的；几位都有时，下面的内容和日期是打头那一位的 */
+function friendsLine(item) {
+  if (!item.by) return "";
+  const [first, ...others] = item.by;
+  const also = others.length
+    ? `<i>·</i><span>${escapeHtml(others.map(({ name }) => name).join("、"))}也有</span>`
+    : "";
+  return `<p class="insp-meta insp-friend">${faceHtml(first)}<b>${escapeHtml(first.name)}</b>收藏的${also}</p>`;
+}
+
 /** 一个整理好的项目：是什么、能做什么、标签、相近的 */
 export function bodyHtml(item, { db, context, coverState }) {
   const pieces = context.hit?.pieces ?? null;
@@ -62,9 +73,7 @@ export function bodyHtml(item, { db, context, coverState }) {
     ? "<div><dt>状态</dt><dd>作者已在 GitHub 上归档</dd></div>"
     : "";
   const pasted =
-    item.source === "manual"
-      ? "<div><dt>来源</dt><dd>贴链接收藏</dd></div>"
-      : "";
+    item.source === "manual" ? "<div><dt>来源</dt><dd>手动收藏</dd></div>" : "";
   const sections = [
     item.sum
       ? `<section><h3>是什么</h3><p>${highlight(item.sum, pieces)}</p></section>`
@@ -101,7 +110,7 @@ ${
           .join("")}</div></section>`
       : "",
   ];
-  return `<p class="insp-meta"><span class="tile-cat tone-${escapeHtml(cat?.color ?? "gray")}"><i class="dot"></i>\
+  return `${friendsLine(item)}<p class="insp-meta"><span class="tile-cat tone-${escapeHtml(cat?.color ?? "gray")}"><i class="dot"></i>\
 ${escapeHtml(db.categoryPath(cat))}</span><i>·</i>${starred}</p><h2 class="insp-name">${highlight(item.name, pieces)}</h2>\
 ${ownerLine(item)}<p class="insp-one">${highlight(item.one ?? "", pieces)}</p>${coverStatusHtml(item, coverState)}${matched}${sections.join("")}`;
 }
@@ -111,6 +120,13 @@ export function footHtml(item) {
   const github = `<a class="btn btn--primary btn--lg insp-go" href="${escapeHtml(item.url)}" target="_blank" rel="noopener">\
 ${icon("github")}<span>打开 GitHub</span><kbd>⌘↵</kbd></a>`;
   const copy = `<button class="btn btn--lg btn--icon" type="button" data-act="copy" aria-label="复制链接" title="复制链接">${icon("link")}</button>`;
+  // 朋友的收藏：看上了就照搬一份，别的不能改
+  if (item.by) {
+    const collect = item.mine
+      ? `<a class="btn btn--lg insp-collect" href="/?open=${item.mine}" title="去我的星标里看它">${icon("check")}<span>已收藏</span></a>`
+      : `<button class="btn btn--lg insp-collect" type="button" data-act="collect" title="直接用朋友整理好的，不调用 AI">${icon("plus")}<span>我也收藏</span></button>`;
+    return `${github}${collect}${copy}`;
+  }
   // 还没入库的没有简介、封面、分类可改
   if (item.pending) return `${github}${copy}`;
   return `${github}${copy}<button class="btn btn--lg btn--icon" type="button" data-act="more" aria-label="更多操作" \

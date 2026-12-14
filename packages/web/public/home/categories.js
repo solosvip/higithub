@@ -4,6 +4,7 @@
 
 import { categoryIcon, icon } from "./icons.js";
 import { escapeHtml } from "./search.js";
+import { createStrip } from "./strip.js";
 
 const PEEK_DELAY = 110;
 
@@ -16,42 +17,17 @@ export function createCategories(
   subRoot,
   { roots, children, onSelect, onPeek }
 ) {
-  const scroll = document.createElement("div");
-  scroll.className = "cats-scroll";
-  scroll.innerHTML =
+  const { scroll, refresh } = createStrip(
+    root,
     `<button class="cat is-on" type="button" data-id="" aria-pressed="true">${icon("all")}<span>全部</span><span class="cat-n"></span></button>` +
-    roots
-      .map(
-        (cat) =>
-          `<button class="cat tone-${escapeHtml(cat.color)}" type="button" data-id="${escapeHtml(cat.id)}" aria-pressed="false">${categoryIcon(cat)}<span>${escapeHtml(cat.name)}</span><span class="cat-n"></span></button>`
-      )
-      .join("");
-  // 一行放不下时，两头各有一个小箭头；能往哪边滚，哪边才淡出
-  const arrow = (dir) => {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = `cats-more cats-more--${dir}`;
-    button.tabIndex = -1;
-    button.setAttribute("aria-hidden", "true");
-    button.innerHTML = icon(dir === "left" ? "chevronLeft" : "chevronRight");
-    button.addEventListener("click", () =>
-      scroll.scrollBy({
-        left: (dir === "left" ? -1 : 1) * Math.round(scroll.clientWidth * 0.6),
-        behavior: "smooth",
-      })
-    );
-    return button;
-  };
-  root.replaceChildren(scroll, arrow("left"), arrow("right"));
-  const edges = () => {
-    root.classList.toggle("can-left", scroll.scrollLeft > 2);
-    root.classList.toggle(
-      "can-right",
-      scroll.scrollLeft + scroll.clientWidth < scroll.scrollWidth - 2
-    );
-  };
-  scroll.addEventListener("scroll", edges, { passive: true });
-  new ResizeObserver(edges).observe(scroll);
+      roots
+        .map(
+          (cat) =>
+            `<button class="cat tone-${escapeHtml(cat.color)}" type="button" data-id="${escapeHtml(cat.id)}" aria-pressed="false">\
+${categoryIcon(cat)}<span>${escapeHtml(cat.name)}</span><span class="cat-n"></span></button>`
+        )
+        .join("")
+  );
   const buttons = [...scroll.querySelectorAll(".cat")];
   const rootOf = new Map();
   for (const cat of roots) {
@@ -141,18 +117,7 @@ export function createCategories(
           Boolean(id) && n === 0 && !on && (counts.get(`all:${id}`) ?? 0) === 0;
       }
       renderSub(activeRoot, counts);
-      edges();
-      const active = buttons.find((button) =>
-        button.classList.contains("is-on")
-      );
-      if (
-        active &&
-        (active.offsetLeft < scroll.scrollLeft ||
-          active.offsetLeft + active.offsetWidth >
-            scroll.scrollLeft + scroll.clientWidth)
-      ) {
-        scroll.scrollTo({ left: active.offsetLeft - 40, behavior: "smooth" });
-      }
+      refresh();
     },
   };
 }

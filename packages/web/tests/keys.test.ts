@@ -34,13 +34,6 @@ test("输入法按键：拼字中、或 keyCode 是 229 的都算，普通按键
 /** 网页脚本里直接拿按键和 "Enter" 比的地方。登记过理由的才允许，其余一律改用 isEnter */
 const RAW_ENTER_ALLOWED = new Map<string, { count: number; why: string }>([
   [
-    "app.js",
-    {
-      count: 1,
-      why: "旧页面的普通脚本（不是模块，引不了 home/keys.js），只拦住回车提交整个表单，不确定任何东西",
-    },
-  ],
-  [
     "home/keyboard.js",
     {
       count: 1,

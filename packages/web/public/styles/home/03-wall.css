@@ -90,15 +90,6 @@
   opacity: 1;
 }
 
-/* 朋友页：封面左上角的小头像 */
-.tile-by:empty {
-  display: none;
-}
-.tile--r .tile-by {
-  left: var(--spacing-u1-5);
-  top: var(--spacing-u1-5);
-}
-
 /* 文字 */
 .tile-body {
   padding-top: var(--spacing-u3);

@@ -2,7 +2,9 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import { CoverError, coverUpload, maxUploadBytes } from "../../covers/index.ts";
-import type { TagKind } from "./library-search.ts";
+
+/** 表单里两种标签的字段名 */
+export type TagKind = "usageTag" | "techTag";
 
 export function submittedTags(form: URLSearchParams, name: TagKind): string[] {
   const added = form.get(`${name}Added`) ?? "";

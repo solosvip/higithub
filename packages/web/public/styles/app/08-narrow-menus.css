@@ -89,32 +89,6 @@
   .capture-form {
     width: calc(100vw - var(--spacing-xl));
   }
-
-  /* 窄屏上筛选条占满一行，两个下拉框可以缩窄，整条不再把页面撑宽 */
-  .controls-group {
-    flex: 1 1 100%;
-    min-width: 0;
-  }
-
-  .controls-group select {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-
-  /* 窄屏上标签面板对齐整条工具条，不跟着中间的「标签」按钮往左冒出屏幕 */
-  .controls-group {
-    position: relative;
-  }
-
-  .tag-filter {
-    position: static;
-  }
-
-  .tag-filter-body {
-    left: 0;
-    right: 0;
-    width: auto;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -261,36 +235,6 @@
   color: var(--colors-muted);
   font-size: var(--typography-caption-font-size);
   line-height: var(--typography-body-sm-line-height);
-}
-
-/* 拖动提示只在真的能拖的时候出现：没有脚本或触屏上不提示 */
-.drag-hint {
-  color: var(--colors-muted-soft);
-  display: none;
-  font-size: var(--typography-caption-font-size);
-  margin-top: auto;
-  padding-top: var(--spacing-lg);
-  text-align: center;
-}
-
-.js .drag-hint {
-  display: block;
-}
-
-@media (pointer: coarse) {
-  .js .drag-hint {
-    display: none;
-  }
-}
-
-/* 拖动落点：整行变底色，明确告诉你松手会放进哪个分类 */
-.is-drop-target {
-  background: var(--colors-surface-strong);
-  color: var(--colors-ink);
-}
-
-.is-dragging {
-  opacity: 0.4;
 }
 
 /* 区块状态跟在标题后面：比标题小、比标题淡，不抢主次也不单独占一行 */

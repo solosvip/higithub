@@ -133,10 +133,26 @@ export interface RelatedCollection {
   reasons: string[];
 }
 
-export interface SharedCollection {
+/** 一位公开了收藏的朋友，和他收藏里浏览者还没有的那些 */
+export interface FriendCollections {
   owner: Pick<User, "id" | "login" | "name" | "avatarUrl">;
-  collection: Collection;
+  /** 他自己的分类：收藏里写的分类是他那边的 */
+  categories: Category[];
+  /** 他在用的收藏一共几个，含浏览者已经有的 */
+  total: number;
+  collections: Collection[];
 }
+
+/** 「我也收藏」的结果 */
+export type CollectedFromFriend =
+  /** 自己早就有这个项目（可能归档了），什么都没改 */
+  | { placed: "already"; collection: Collection }
+  /** matched：放进了同名的分类；other：没有同名的，先放在「其他」 */
+  | {
+      placed: "matched" | "other";
+      collection: Collection;
+      theirCategory: string;
+    };
 
 /** 单个用户的收藏空间。只能通过 CatalogStore.forUser 拿到，拿不到就查不了任何收藏数据。 */
 export interface Catalog {
@@ -269,11 +285,16 @@ export interface CatalogStore {
   forUser(userId: string): Catalog;
   /** 这条收藏这个人能不能看：自己的都能看；别人的只有对方开了分享、而且没归档时能看。 */
   canViewCollection(viewerUserId: string, collectionId: number): boolean;
-  /** 其他人公开出来的收藏，已被浏览者收藏过的仓库不再重复展示。 */
-  listSharedCollections(
+  /** 公开了收藏的朋友，每人一份；浏览者收藏过的（含归档）不在里面 */
+  listSharedCollections(viewerUserId: string): FriendCollections[];
+  /**
+   * 「我也收藏」：把朋友的整理结果照搬成自己的一份，不调用 AI，之后双方互不影响。
+   * 看不到这条收藏（对方不公开了、归档了）时返回 null；没地方放时抛出中文原因。
+   */
+  collectShared(
     viewerUserId: string,
-    search?: CollectionSearch
-  ): SharedCollection[];
+    collectionId: number
+  ): CollectedFromFriend | null;
   /** 全站每条收藏（含归档）的编号和主人，给后台补排任务用 */
   listCollectionOwners(): Array<{ collectionId: number; userId: string }>;
 }

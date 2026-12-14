@@ -2,317 +2,274 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { openCatalog } from "../../catalog/index.ts";
-import { databasePath, fake, serverOrigin, serverUrl } from "./fake-site.ts";
 import {
-  beginLogin,
+  databasePath,
+  fake,
+  repositoryReads,
+  serverOrigin,
+  serverUrl,
+} from "./fake-site.ts";
+import {
   collectRepository,
-  cookiePair,
-  countOccurrences,
+  collectionState,
   ensureMainCollection,
-  escapeRegex,
+  homeData,
   homeItem,
+  type HomeTestItem,
   login,
   loginAs,
-  requiredMatch,
+  readHomeData,
   seedCollections,
   settingsOf,
+  waitUntil,
+  withCatalogOf,
 } from "./visitor.ts";
 
-test("好朋友的收藏只显示别人公开的、且自己还没收藏过的项目", async () => {
-  const ownerCookie = await login();
-  await ensureMainCollection(ownerCookie);
+/** 朋友页嵌在页面里的数据：比首页多「有哪些朋友」和「这一条是谁收藏的」 */
+type FriendsData = Omit<ReturnType<typeof readHomeData>, "items"> & {
+  people: Array<{ login: string; name: string; total: number; fresh: number }>;
+  items: Array<HomeTestItem & { from: string }>;
+};
 
-  fake.githubLogin = "sharer";
-  fake.githubUserId = 66;
-  const friendCookie = cookiePair(
-    (
-      await fetch(
-        serverUrl(
-          `/auth/github/callback?code=sharer&state=${await beginLogin()}`
-        ),
-        { redirect: "manual" }
-      )
-    ).headers.get("set-cookie")
-  );
-  // 朋友收藏一个站主也有的仓库，再收藏一个站主没有的
-  await collectRepository(
-    friendCookie,
-    "https://github.com/openai/openai-node"
-  );
-  await collectRepository(
-    friendCookie,
-    "https://github.com/example/error-tool"
-  );
+async function friendsHtml(cookie: string): Promise<string> {
+  const response = await fetch(serverUrl("/friends"), { headers: { cookie } });
+  assert.equal(response.status, 200);
+  return response.text();
+}
 
-  fake.githubLogin = "owner";
-  fake.githubUserId = 42;
-  const friendsPage = await (
-    await fetch(serverUrl("/friends"), { headers: { cookie: ownerCookie } })
-  ).text();
-  assert.match(friendsPage, /error-tool/, "朋友独有的收藏出现在这里");
-  assert.doesNotMatch(
-    friendsPage,
-    /openai-node/,
-    "站主自己已经收藏过的仓库不再重复展示"
-  );
-  assert.match(friendsPage, /我也收藏/);
+const friendsData = async (cookie: string): Promise<FriendsData> =>
+  readHomeData(await friendsHtml(cookie)) as FriendsData;
 
-  // 朋友把分享关掉，页面立刻空了
-  await fetch(serverUrl("/settings/sharing"), {
+const collect = (cookie: string, id: number | undefined) =>
+  fetch(serverUrl(`/collections/${id}/collect`), {
+    method: "POST",
+    headers: { cookie, origin: serverOrigin() },
+  });
+
+const setSwitch = (cookie: string, name: string, body: object) =>
+  fetch(serverUrl(`/settings/${name}`), {
     method: "POST",
     headers: {
-      cookie: friendCookie,
+      cookie,
       "content-type": "application/x-www-form-urlencoded",
       origin: serverOrigin(),
     },
-    body: new URLSearchParams({ shared: "0" }),
+    body: new URLSearchParams(body as Record<string, string>),
     redirect: "manual",
   });
-  const afterOptOut = await (
-    await fetch(serverUrl("/friends"), { headers: { cookie: ownerCookie } })
-  ).text();
-  assert.doesNotMatch(afterOptOut, /error-tool/);
-  assert.match(afterOptOut, /还没有人公开收藏/);
-});
 
-test("好朋友的收藏和归档也用同一种卡片，各自原来的按钮还在", async () => {
-  const ownerCookie = await login();
+/** 站上多一位公开了收藏的朋友，返回他的登录凭证 */
+async function friendJoins(name: string, githubId: number): Promise<string> {
+  const cookie = await loginAs(name, githubId);
   const store = openCatalog(databasePath);
-  const wasOpen = store.isRegistrationOpen();
-  store.setRegistrationOpen(true);
-  const friend = store.resolveUser({
-    githubId: 140,
-    login: "card-friend",
-    name: "卡片朋友",
-    avatarUrl: null,
-  });
-  store.setRegistrationOpen(wasOpen);
-  assert.equal(friend.status, "ok");
-  if (friend.status !== "ok") return;
-  store.setSharesCollections(friend.user.id, true);
-  store.close();
-  seedCollections("card-friend", "friend-card-tool", 1);
-  seedCollections("owner", "archive-card-tool", 1);
-
-  const friends = await (
-    await fetch(serverUrl("/friends?q=friend-card"), {
-      headers: { cookie: ownerCookie },
-    })
-  ).text();
-  const friendCard = cardWith(friends, "friend-card-tool-1");
-  assert.match(
-    friendCard,
-    /class="cover-star tone-[a-z]+ card-cover" aria-hidden="true"><svg class="constellation"/u
-  );
-  assert.match(friendCard, /卡片朋友 收藏的/u);
-  assert.match(friendCard, /我也收藏/u);
-  assert.match(
-    friendCard,
-    /<h2><a href="https:\/\/github\.com\/example\/friend-card-tool-1"/u
-  );
-  const friendTag = requiredMatch(
-    friendCard,
-    /<a class="tag" href="(\/friends\?[^"]+)"/u
-  );
-  assert.equal(
-    [...new URL(htmlDecode(friendTag), serverUrl("/")).searchParams].length,
-    1,
-    "好朋友页的标签只按这一个标签筛"
-  );
-  assert.doesNotMatch(friendCard, /data-collection-id/u, "别人的收藏不能拖");
-
-  const onWall = await homeItem(ownerCookie, "archive-card-tool-1");
-  const collectionId = onWall?.id;
-  assert.ok(collectionId);
-  const archived = await fetch(
-    serverUrl(`/collections/${collectionId}/archive`),
-    {
-      method: "POST",
-      headers: { cookie: ownerCookie },
-      redirect: "manual",
-    }
-  );
-  assert.equal(archived.status, 303);
-  const settings = await settingsOf(ownerCookie);
-  const archivedItem = settings.archived.find(
-    (item: { name: string }) => item.name === "archive-card-tool-1"
-  );
-  assert.ok(archivedItem, "归档的收藏出现在设置的「已归档」里");
-  assert.equal(archivedItem.owner, "example");
-  assert.ok(archivedItem.one, "一句话照样带上");
-  assert.equal(
-    archivedItem.rid,
-    onWall.rid,
-    "已归档按同一个仓库编号画星图，和首页是同一张"
-  );
-  const settingsHtml = await (
-    await fetch(serverUrl("/settings"), { headers: { cookie: ownerCookie } })
-  ).text();
-  assert.match(settingsHtml, /\/assets\/constellation\.css/u);
-});
-
-export function htmlDecode(value: string): string {
-  return value.replaceAll("&amp;", "&");
+  try {
+    const user = store.listUsers().find((item) => item.login === name);
+    assert.ok(user);
+    store.setSharesCollections(user.id, true);
+  } finally {
+    store.close();
+  }
+  return cookie;
 }
 
-test("好朋友页的标签面板按全部公开收藏数次数，点了在好朋友页里筛（首页不再有标签面板）", async () => {
-  const store = openCatalog(databasePath);
-  const wasOpen = store.isRegistrationOpen();
-  store.setRegistrationOpen(true);
-  const created = store.resolveUser({
-    githubId: 160,
-    login: "tag-counter",
-    name: null,
-    avatarUrl: null,
-  });
-  store.setRegistrationOpen(wasOpen);
-  store.close();
-  assert.equal(created.status, "ok");
-  seedCollections("tag-counter", "write-tool", 3, {
-    usage: ["写作"],
-    tech: ["Go"],
-  });
-  seedCollections("tag-counter", "translate-tool", 2, {
-    // 故意把「排版」写在「翻译」前面：次数一样时要靠按名字排才对得上
-    usage: ["排版", "翻译", "写作"],
-    tech: ["Rust"],
-  });
-  seedCollections("tag-counter", "draw-tool", 1, {
-    usage: ["绘图"],
-    tech: ["Go"],
-  });
-  const cookie = await loginAs("tag-counter", 160);
-  const panel = async (path: string, query = "") =>
-    (
-      await fetch(serverUrl(`${path}?${query}`), {
-        headers: { cookie, "x-hotgithub-partial": "tags" },
-      })
-    ).text();
-  const options = (html: string, kind: "usageTag" | "techTag") =>
-    [
-      ...requiredMatch(
-        html,
-        new RegExp(
-          `(<section class="tag-filter-section" data-kind="${kind}">[\\s\\S]*?</section>)`,
-          "u"
-        )
-      ).matchAll(
-        /<a class="tag-option([^"]*)" href="([^"]+)"[^>]*>([^<]+)<span class="tag-option-count">(\d+)<\/span>/gu
-      ),
-    ].map((match) => ({
-      selected: (match[1] ?? "").includes("is-selected"),
-      href: htmlDecode(match[2] ?? ""),
-      label: (match[3] ?? "").trim(),
-      count: Number(match[4]),
-    }));
+test("朋友页只列别人公开的、自己还没收藏的；对方一关公开，马上就看不到", async () => {
+  const owner = await login();
+  await ensureMainCollection(owner);
+  const friend = await friendJoins("sharer", 66);
+  // 朋友收藏一个站主也有的仓库，再收藏一个站主没有的
+  await collectRepository(friend, "https://github.com/openai/openai-node");
+  await collectRepository(friend, "https://github.com/example/error-tool");
 
-  // 好朋友页：面板按全部公开收藏统计，筛得一个不剩时标签也还在
-  const sharerStore = openCatalog(databasePath);
-  sharerStore.setRegistrationOpen(true);
-  const sharer = sharerStore.resolveUser({
-    githubId: 161,
-    login: "tag-sharer",
-    name: null,
-    avatarUrl: null,
-  });
-  sharerStore.setRegistrationOpen(wasOpen);
-  assert.equal(sharer.status, "ok");
-  if (sharer.status === "ok") {
-    sharerStore.setSharesCollections(sharer.user.id, true);
-  }
-  sharerStore.close();
-  seedCollections("tag-sharer", "shared-tag-tool", 2, {
-    usage: ["共享独有标签"],
-    tech: ["Elixir"],
-  });
-  const friendsPanel = await panel(
-    "/friends",
-    "q=%E6%B2%A1%E6%9C%89%E8%BF%99%E7%A7%8D%E9%A1%B9%E7%9B%AE"
+  const data = await friendsData(owner);
+  const names = data.items.filter((item) => item.from === "sharer");
+  assert.deepEqual(
+    names.map((item) => item.name),
+    ["error-tool"],
+    "自己已经有的不再重复摆出来"
   );
-  const shared = options(friendsPanel, "usageTag").find(
-    ({ label }) => label === "共享独有标签"
-  );
-  assert.equal(shared?.count, 2, "好朋友页按全部公开收藏数次数");
-  assert.match(shared?.href ?? "", /^\/friends\?/u, "点了在好朋友页里筛选");
+  const person = data.people.find((item) => item.login === "sharer");
+  assert.deepEqual([person?.total, person?.fresh], [2, 1]);
+
+  const theirId = names[0]?.id;
+  await setSwitch(friend, "sharing", { shared: "0" });
+  const after = await friendsData(owner);
+  assert.ok(!after.people.some((item) => item.login === "sharer"));
+  assert.ok(!after.items.some((item) => item.from === "sharer"));
+  const late = await collect(owner, theirId);
+  assert.equal(late.status, 404, "页面开着没刷新的人也收不到了");
+  assert.match(((await late.json()) as { error: string }).error, /不再公开/u);
 });
 
-test("手机框架：首页以外的页面都有底部导航，当前页标出来；顶栏搜索按钮能找到搜索框；设置页能退出登录", async () => {
-  const ownerCookie = await login();
-  await ensureMainCollection(ownerCookie);
-  // 首页和设置页换成了自己的顶栏（我的 / 朋友 / 头像菜单），这里查的是其余各页
-  const pages: Array<[string, string]> = [["/friends", "/friends"]];
-  for (const [path, current] of pages) {
-    const html = await (
-      await fetch(serverUrl(path), { headers: { cookie: ownerCookie } })
-    ).text();
-    const tabbar = requiredMatch(
-      html,
-      /(<nav class="mobile-tabbar"[\s\S]*?<\/nav>)/u
-    );
-    const links = [...tabbar.matchAll(/<a [^>]*href="([^"]+)"/gu)].map(
-      (match) => match[1]
-    );
-    assert.deepEqual(
-      links,
-      ["/", "/friends", "/settings#/sync", "/settings#/archive", "/settings"],
-      `${path} 的底部导航五项齐全`
-    );
-    assert.match(
-      tabbar,
-      new RegExp(
-        `<a [^>]*href="${escapeRegex(current)}"[^>]*aria-current="page"`,
-        "u"
-      ),
-      `${path} 的底部导航标出当前页`
-    );
-    assert.equal(countOccurrences(tabbar, 'aria-current="page"'), 1);
-    const searchHref = path === "/friends" ? "/friends#search" : "/#search";
-    assert.match(
-      html,
-      new RegExp(
-        `<a class="[^"]*\\bmobile-search\\b[^"]*" href="${escapeRegex(searchHref)}"`,
-        "u"
-      ),
-      `${path} 的顶栏有搜索按钮，好朋友页搜好朋友的`
-    );
+test("朋友页和首页是同一套外壳：「朋友」亮着、输入框和头像菜单都在，没有同步按钮", async () => {
+  const html = await friendsHtml(await login());
+  assert.match(html, /<a [^>]*href="\/friends"[^>]*aria-current="page"/u);
+  assert.match(html, /<input class="finder-input" id="q"/u);
+  assert.match(html, /id="people"/u);
+  assert.match(html, /<script type="module" src="[^"]*\/friends\.js"/u);
+  assert.doesNotMatch(html, /id="sync"/u);
+  assert.equal(
+    (await fetch(serverUrl("/friends"))).status,
+    401,
+    "没登录的看不到朋友页"
+  );
+});
+
+test("「我也收藏」：内容照搬、进同名分类，全程不调用 AI 也不读 GitHub；再点一次还是那一条", async () => {
+  const owner = await login();
+  await ensureMainCollection(owner);
+  await friendJoins("giver", 170);
+  seedCollections("giver", "give-tool", 1);
+  const theirs = (await friendsData(owner)).items.find(
+    (item) => item.name === "give-tool-1"
+  );
+  assert.ok(theirs);
+
+  const aiCalls = fake.organizationNumber;
+  const githubReads = repositoryReads.length;
+  const response = await collect(owner, theirs.id);
+  assert.equal(response.status, 200);
+  const result = (await response.json()) as {
+    id: number;
+    placed: string;
+    category: string;
+  };
+  assert.equal(result.placed, "matched");
+
+  const mine = await homeItem(owner, "give-tool-1");
+  assert.ok(mine, "马上出现在首页");
+  assert.equal(mine.id, result.id);
+  for (const key of ["rid", "one", "sum", "caps", "scenes", "lang"] as const)
+    assert.deepEqual(mine[key], theirs[key], `${key} 和朋友那份一样`);
+  assert.equal(
+    (await homeData(owner)).categories.find((item) => item.id === mine.cat)
+      ?.name,
+    result.category
+  );
+  assert.equal(fake.organizationNumber, aiCalls, "没有调用 AI");
+  assert.equal(repositoryReads.length, githubReads, "没有读 GitHub");
+  assert.ok(
+    !(await friendsData(owner)).items.some((item) => item.rid === mine.rid),
+    "收下以后朋友页不再列它"
+  );
+
+  // 两个窗口都开着、又点了一次：不会多出一条，也不报错
+  const again = await collect(owner, theirs.id);
+  assert.equal(again.status, 200);
+  const repeated = (await again.json()) as { id: number; placed: string };
+  assert.deepEqual([repeated.id, repeated.placed], [mine.id, "already"]);
+});
+
+test("朋友有、我没有的分类：朋友页里照样能筛；收下后先放「其他」并说明原来叫什么", async () => {
+  const owner = await login();
+  await friendJoins("tinkerer", 171);
+  seedCollections("tinkerer", "tinker-tool", 1);
+  withCatalogOf("tinkerer", (catalog) => {
+    const parent = catalog.addCategory("硬件折腾");
+    const [item] = catalog.searchCollections({ sort: "recent" });
+    assert.ok(item);
+    catalog.setCollectionCategory(item.id, parent.id);
+  });
+
+  const data = await friendsData(owner);
+  const theirs = data.items.find((item) => item.name === "tinker-tool-1");
+  const category = data.categories.find((item) => item.id === theirs?.cat);
+  assert.equal(category?.name, "硬件折腾");
+  assert.ok(
+    !(await homeData(owner)).categories.some(({ name }) => name === "硬件折腾"),
+    "只是借来筛选，不会塞进我的分类表"
+  );
+
+  const result = await (await collect(owner, theirs?.id)).json();
+  assert.deepEqual(
+    { ...(result as object), id: 0 },
+    { id: 0, placed: "other", category: "其他", theirCategory: "硬件折腾" }
+  );
+});
+
+test("封面照搬朋友那张：收下就有，是自己的一份，不再排队去找", async () => {
+  const owner = await login();
+  const friend = await friendJoins("cover-giver", 172);
+  await collectRepository(
+    friend,
+    "https://github.com/example/own-cover-shared"
+  );
+  await waitUntil(
+    async () => Boolean((await homeItem(friend, "own-cover-shared"))?.cover),
+    "朋友那边的封面没有取回来"
+  );
+  const theirs = (await friendsData(owner)).items.find(
+    (item) => item.name === "own-cover-shared"
+  );
+  assert.ok(theirs?.cover, "朋友页直接看到他的封面");
+  const { id } = (await (await collect(owner, theirs.id)).json()) as {
+    id: number;
+  };
+  const state = await collectionState(owner, id);
+  assert.ok(state.item.cover, "收下就有封面，不用等");
+  assert.notEqual(state.item.cover, theirs.cover, "是自己的一份，不借用他的");
+  assert.equal(state.cover.task, null, "搬到了就不再排队去找");
+  const image = await fetch(serverUrl(state.item.cover), {
+    headers: { cookie: owner },
+  });
+  assert.equal(image.status, 200);
+});
+
+test("没登录的、编号不存在的都收不了，并说清原因", async () => {
+  const owner = await login();
+  const anonymous = await collect("", 1);
+  assert.equal(anonymous.status, 401);
+  assert.match(
+    ((await anonymous.json()) as { error: string }).error,
+    /重新登录/u
+  );
+  assert.equal((await collect(owner, 999_999)).status, 404);
+});
+
+test("头像菜单在朋友页也一样：「允许新朋友加入」只给管理员；关上后新账号进不来，已经加入的照常", async () => {
+  const owner = await login();
+  await ensureMainCollection(owner);
+  const friend = await friendJoins("menu-friend", 173);
+  assert.equal((await friendsData(owner)).join, true);
+  assert.equal((await friendsData(friend)).join, null, "不是管理员看不到");
+
+  await setSwitch(owner, "registration", { open: "0" });
+  try {
+    assert.equal((await friendsData(owner)).join, false);
+    await assert.rejects(loginAs("late-stranger", 174), "新账号拿不到登录凭证");
+    const returning = await loginAs("menu-friend", 173);
+    assert.ok(await friendsData(returning), "已经加入的照常进来");
+  } finally {
+    await setSwitch(owner, "registration", { open: "1" });
   }
+});
 
-  const home = await (
-    await fetch(serverUrl("/"), { headers: { cookie: ownerCookie } })
-  ).text();
-  assert.match(
-    home,
-    /<input class="finder-input" id="q"/u,
-    "搜索按钮的落点就是输入框"
+test("归档的收藏进设置的「已归档」，画的还是首页那张星图；设置页里能退出登录", async () => {
+  const owner = await login();
+  seedCollections("owner", "archive-card-tool", 1);
+  const onWall = await homeItem(owner, "archive-card-tool-1");
+  assert.ok(onWall);
+  const archived = await fetch(serverUrl(`/collections/${onWall.id}/archive`), {
+    method: "POST",
+    headers: { cookie: owner },
+    redirect: "manual",
+  });
+  assert.equal(archived.status, 303);
+  const item = (await settingsOf(owner)).archived.find(
+    (entry: { name: string }) => entry.name === "archive-card-tool-1"
   );
+  assert.ok(item, "归档的收藏出现在设置的「已归档」里");
+  assert.equal(item.owner, "example");
+  assert.ok(item.one, "一句话照样带上");
+  assert.equal(item.rid, onWall.rid, "按同一个仓库编号画星图");
 
-  const settings = await (
-    await fetch(serverUrl("/settings"), {
-      headers: { cookie: ownerCookie },
-    })
+  const html = await (
+    await fetch(serverUrl("/settings"), { headers: { cookie: owner } })
   ).text();
+  assert.match(html, /\/assets\/constellation\.css/u);
+  assert.match(html, /<form id="logout" action="\/logout" method="post"/u);
   assert.match(
-    settings,
-    /<form id="logout" action="\/logout" method="post"/u,
-    "设置页里能退出登录"
-  );
-  assert.match(
-    settings,
+    html,
     /<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">/u,
     "让页面能避开手机底部的横条"
   );
 });
-
-/** 取出页面里某个项目的那张卡片 */
-function cardWith(html: string, name: string): string {
-  const title = new RegExp(
-    `<h2>(?:<a [^>]*>)?${escapeRegex(name)}(?:</a>)?</h2>`,
-    "u"
-  );
-  const card = html
-    .split('<article class="collection-card')
-    .slice(1)
-    .find((part) => title.test(part));
-  assert.ok(card, `页面里找不到 ${name} 的卡片`);
-  return card.split("</article>")[0] ?? "";
-}

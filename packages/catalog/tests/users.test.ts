@@ -78,12 +78,13 @@ test("好朋友的收藏只在对方公开时可见，且去掉自己已有的�
   const me = resolveUserOrThrow(store, 1, "owner");
   const visible = store
     .listSharedCollections(me.id)
-    .filter((item) => item.owner.id === friendUser.id);
+    .find((item) => item.owner.id === friendUser.id);
   assert.deepEqual(
-    visible.map((item) => item.collection.repository.name),
+    visible?.collections.map((item) => item.repository.name),
     ["only-theirs"],
     "我已经收藏过的仓库不再重复展示"
   );
+  assert.equal(visible?.total, 2, "总数照算，好分清「没收藏」和「我都有了」");
 
   const theirs = friend.findByRepositoryId(910);
   assert.ok(theirs);

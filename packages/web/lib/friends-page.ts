@@ -1,161 +1,88 @@
-// 「好朋友的收藏」页，和它顶上的搜索筛选条
-import type { AuthenticatedUser } from "../../auth/index.ts";
-import type {
-  Collection,
-  CollectionSearch,
-  SharedCollection,
-} from "../../catalog/index.ts";
-import type { NavData } from "./category-tree.ts";
-import { renderCollectionCard } from "./collection-card.ts";
-import { escapeHtml } from "./html.ts";
-import { icon } from "./icons.ts";
+// 朋友页的数据：公开了收藏的朋友、他们收藏里我还没有的项目，和把几个人的分类并成的一排
+import type { Category, FriendCollections } from "../../catalog/index.ts";
+import type { CoverInfo } from "../../covers/index.ts";
 import {
-  type LibraryLayout,
-  hasSearchConditions,
-  searchConditions,
-  searchHref,
-  withTag,
-} from "./library-search.ts";
-import { renderTagFilter } from "./library-tags.ts";
-import { renderShell } from "./page-shell.ts";
+  type AccountMenuInput,
+  accountMenuData,
+  homeCategory,
+  homeItem,
+  renderFindPage,
+} from "./home-page.ts";
 
-function renderSearchControls(
-  search: CollectionSearch,
-  nav: NavData,
-  options: {
-    action?: "/" | "/friends";
-    source?: Collection[];
-    /** 收藏库的条件在结果区里显示成小块，这里就不再重复一行文字 */
-    showConditions?: boolean;
-    /** 只有收藏库首页有卡片 / 列表两种视图 */
-    layout?: LibraryLayout;
-  } = {}
-): string {
-  const action = options.action ?? "/";
-  const showConditions = options.showConditions ?? true;
-  const all = options.source ?? nav.collections;
-  const languages = uniqueSorted(
-    all.flatMap((item) =>
-      item.repository.primaryLanguage ? [item.repository.primaryLanguage] : []
-    )
-  );
-  const hasTags = all.some(
-    (item) =>
-      item.organization.usageTags.length || item.organization.techTags.length
-  );
-  const conditions = searchConditions(search, nav.categories)
-    .map(({ label }) => label)
-    .join("、");
-  const hasConditions = hasSearchConditions(search);
-  // 下拉框之外的当前条件放进隐藏字段，没有脚本时提交表单也不会丢
-  const hidden = [
-    ["categoryId", search.categoryId],
-    ["view", options.layout === "list" ? "list" : undefined],
-    ...(search.usageTags ?? []).map((tag) => ["usageTag", tag]),
-    ...(search.techTags ?? []).map((tag) => ["techTag", tag]),
-  ]
-    .filter(([, value]) => value)
-    .map(
-      ([name, value]) =>
-        `<input type="hidden" name="${name}" value="${escapeHtml(value ?? "")}">`
-    )
-    .join("");
-  return `<header class="content-header">
-    <form class="search-form" action="${action}" method="get">
-      <div class="search-field">
-        ${icon("search")}
-        <input id="search" name="q" type="search" value="${escapeHtml(search.query ?? "")}" placeholder="搜索用途、能力或项目名…" aria-label="关键词">
-      </div>
-      <div class="controls-group">
-        <select name="language" aria-label="主要语言"><option value="">全部语言</option>${languages
-          .map(
-            (language) =>
-              `<option value="${escapeHtml(language)}"${search.language === language ? " selected" : ""}>${escapeHtml(language)}</option>`
-          )
-          .join("")}</select>
-        <span class="separator" aria-hidden="true"></span>
-        <select name="sort" aria-label="排序">
-          <option value="recent"${search.sort === "recent" ? " selected" : ""}>最近收藏</option>
-          <option value="stars"${search.sort === "stars" ? " selected" : ""}>Stars 最多</option>
-          <option value="name"${search.sort === "name" ? " selected" : ""}>名称排序</option>
-        </select>
-        ${
-          hasTags
-            ? `<span class="separator" aria-hidden="true"></span>
-        ${renderTagFilter({ path: action, search, layout: options.layout ?? "cards", collections: all })}`
-            : ""
-        }
-        ${options.layout ? `<span class="separator" aria-hidden="true"></span>${renderViewToggle(search, options.layout)}` : ""}
-        <span class="separator" aria-hidden="true" data-manual-submit></span>
-        <button class="control-button" type="submit" data-manual-submit>筛选</button>
-        ${hasConditions && showConditions ? `<a class="control-button" href="${action}">清空全部条件</a>` : ""}
-      </div>
-      ${hidden}
-    </form>
-    ${conditions && showConditions ? `<p class="current-conditions">当前条件：${escapeHtml(conditions)}</p>` : ""}
-  </header>`;
+export interface FriendsPageInput extends AccountMenuInput {
+  /** 我自己的分类：朋友的同名分类就用我这边的颜色、图标和上下级 */
+  categories: Category[];
+  friends: FriendCollections[];
+  covers: Map<number, CoverInfo>;
+  assetVersion: string;
 }
 
-/** 卡片 / 紧凑列表切换：普通链接，切过去条件不变 */
-function renderViewToggle(
-  search: CollectionSearch,
-  layout: LibraryLayout
-): string {
-  const option = (
-    value: LibraryLayout,
-    iconName: "grid" | "list",
-    label: string
-  ) =>
-    `<a class="control-button view-option" href="${escapeHtml(searchHref("/", search, { layout: value }))}" \
-data-view="${value}"${layout === value ? ' aria-current="true"' : ""} title="${label}">${icon(iconName)}<span class="visually-hidden">${label}</span></a>`;
-  return `<div class="view-toggle" role="group" aria-label="显示方式">${option("cards", "grid", "卡片")}${option("list", "list", "紧凑列表")}</div>`;
+const nameKey = (category: Category) =>
+  category.name.toLocaleLowerCase("zh-CN");
+
+/**
+ * 几个人的分类并成一排：同名算一个（一个人的分类不重名），「我也收藏」放进哪个分类也按名字找。
+ * 我有的用我的；我没有的用第一位有它的朋友的，编号另起，免得和我自己的撞上。
+ */
+function mergeCategories(mine: Category[], friends: FriendCollections[]) {
+  const merged = new Map<string, Category>();
+  for (const category of mine)
+    if (category.enabled) merged.set(nameKey(category), category);
+  for (const { categories, collections } of friends) {
+    const byId = new Map(categories.map((item) => [item.id, item]));
+    // 先放上面那一级，子分类才找得到它挂在哪
+    const add = (category: Category): Category => {
+      const known = merged.get(nameKey(category));
+      if (known) return known;
+      const above = category.parentId ? byId.get(category.parentId) : undefined;
+      const parent = above ? add(above) : null;
+      const added = {
+        ...category,
+        id: `friend:${nameKey(category)}`,
+        // 分类只有两级：他的上一级在我这里本身是子分类时，挂到我的那个一级分类下
+        parentId: parent ? (parent.parentId ?? parent.id) : null,
+        enabled: true,
+      };
+      merged.set(nameKey(category), added);
+      return added;
+    };
+    for (const { category } of collections) add(category);
+  }
+  return merged;
 }
 
-function uniqueSorted(values: string[]): string[] {
-  return [...new Set(values)].sort((left, right) => left.localeCompare(right));
+export function friendsData(input: FriendsPageInput) {
+  const categories = mergeCategories(input.categories, input.friends);
+  const people = input.friends
+    .map(({ owner, total, collections }) => ({
+      login: owner.login,
+      name: owner.name || owner.login,
+      avatarUrl: owner.avatarUrl || null,
+      total,
+      fresh: collections.length,
+    }))
+    .sort((left, right) => right.fresh - left.fresh);
+  return {
+    ...accountMenuData(input),
+    categories: [...categories.values()].map(homeCategory),
+    people,
+    items: input.friends.flatMap(({ owner, collections }) =>
+      collections.map((collection) => ({
+        ...homeItem(collection, input.covers.get(collection.id)),
+        cat: categories.get(nameKey(collection.category))?.id ?? "",
+        from: owner.login,
+      }))
+    ),
+    // 朋友归档了的看不到；自己的归档只在头像菜单里有个数
+    archived: [],
+    usageTags: [],
+  };
 }
 
-export function renderFriends(
-  user: AuthenticatedUser,
-  nav: NavData,
-  items: SharedCollection[],
-  allItems: SharedCollection[],
-  search: CollectionSearch,
-  coverUrls: Map<number, string>
-): string {
-  const hasConditions = hasSearchConditions(search);
-  const cards = items
-    .map(({ owner, collection }) =>
-      renderCollectionCard(collection, {
-        link: { href: collection.repository.canonicalUrl, external: true },
-        tagHref: (kind, tag) =>
-          searchHref("/friends", withTag({ sort: "recent" }, kind, tag)),
-        coverSrc: coverUrls.get(collection.id),
-        note: `${owner.name ?? owner.login} 收藏的`,
-        actions: `<form action="/repositories/preview" method="post"><input type="hidden" name="repositoryUrl" \
-value="${escapeHtml(collection.repository.canonicalUrl)}"><button class="button button-quiet" type="submit">我也收藏</button></form>`,
-      })
-    )
-    .join("");
-  const emptyText = hasConditions
-    ? "换个词或清空条件再看看。"
-    : "等其他人在设置里打开「分享我的收藏」，他们的收藏就会出现在这里。";
-  return renderShell({
-    user,
-    nav,
-    header: renderSearchControls(search, nav, {
-      action: "/friends",
-      source: allItems.map((item) => item.collection),
-    }),
-    content: `
-      <h1 class="visually-hidden">好朋友的收藏</h1>
-      <p class="empty-description">这里只显示别人公开出来、而你还没有收藏过的项目。</p>
-      ${
-        cards
-          ? `<section class="collection-grid">${cards}</section>`
-          : `<section class="no-results"><h2>\
-${hasConditions ? "当前条件没有匹配项目" : "还没有人公开收藏"}</h2><p>${emptyText}</p>${hasConditions ? '<a class="button button-secondary" href="/friends">清空全部条件</a>' : ""}\
-</section>`
-      }`,
+export function renderFriendsPage(input: FriendsPageInput): string {
+  return renderFindPage({
+    page: "friends",
+    data: friendsData(input),
+    assetVersion: input.assetVersion,
   });
 }

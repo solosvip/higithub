@@ -59,16 +59,10 @@ test("封面图片层垫着不透明的白纸：带透明区域的图不会透�
     /--colors-paper-raised: #[\da-f]{6};/iu,
     "纸色本身不透明"
   );
-  // 首页的墙和预览栏用 home.css，朋友页、归档页的卡片用 app.css
-  for (const file of ["home.css", "app.css"]) {
-    const styles = await (await fetch(serverUrl(`/assets/${file}`))).text();
-    const rule = /^\.cover-photo \{[^}]*\}/mu.exec(styles)?.[0] ?? "";
-    assert.match(
-      rule,
-      /\n {2}background: var\(--colors-paper-raised\);/u,
-      file
-    );
-  }
+  // 首页和朋友页的墙、预览栏都用 home.css
+  const styles = await (await fetch(serverUrl("/assets/home.css"))).text();
+  const rule = /^\.cover-photo \{[^}]*\}/mu.exec(styles)?.[0] ?? "";
+  assert.match(rule, /\n {2}background: var\(--colors-paper-raised\);/u);
 });
 
 test("首页把本人在用的收藏整份嵌进页面：预览栏要的内容都在，脚本、样式、字体由本站给", async () => {

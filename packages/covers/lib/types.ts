@@ -61,6 +61,8 @@ export interface CoverStore {
   saveUpload(collectionId: number, file: Uint8Array): Promise<CoverInfo>;
   /** 去掉上传的封面，回到下一优先级 */
   removeUpload(collectionId: number): void;
+  /** 「我也收藏」：照搬朋友那条的封面，他自己上传的除外；一张都没搬到时返回 false */
+  copy(fromCollectionId: number, toCollectionId: number): boolean;
   /** 收藏被删掉了：它的封面图片和封面任务一起清掉 */
   forget(collectionId: number): void;
   /** 存项目自带的封面（从 GitHub 下载来的原图），规格和上传的一样 */

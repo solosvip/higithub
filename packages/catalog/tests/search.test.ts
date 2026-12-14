@@ -168,18 +168,6 @@ test("有关键词时按命中位置分档：名字最前，GitHub 英文简介�
     "档内按名称"
   );
 
-  // 好朋友页把几个人的结果合在一起，也按同样的档次排
-  const viewer = resolveUserOrThrow(ranking, 502, "viewer");
-  ranking.setSharesCollections(
-    resolveUserOrThrow(ranking, 501, "ranker").id,
-    true
-  );
-  assert.deepEqual(
-    ranking
-      .listSharedCollections(viewer.id, { query: "open", sort: "recent" })
-      .map(({ collection }) => collection.repository.name),
-    names("recent")
-  );
   assert.deepEqual(names("recent", "OPEN"), names("recent"), "不分大小写");
   assert.deepEqual(
     mine

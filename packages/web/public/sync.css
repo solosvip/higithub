@@ -286,8 +286,8 @@
 }
 
 /* ---------- 空墙：贴链接、第一次进来 ---------- */
-/* 一个收藏都没有时，分类、时间轴和计数全是空的，先收起来 */
-.is-empty-library .cats,
+/* 一个收藏都没有时，分类、时间轴和计数全是空的，先收起来；朋友那一排留着，好换一位看 */
+.is-empty-library .cats:not(.cats--people),
 .is-empty-library .timeline,
 .is-empty-library .finder-count {
   display: none;

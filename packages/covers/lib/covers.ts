@@ -133,6 +133,17 @@ export function openCovers(databasePath: string): CoverStore {
           .all(collectionId) as Array<{ source: CoverSource }>
       ).map((row) => row.source);
     },
+    copy(fromCollectionId, toCollectionId) {
+      const result = database
+        .prepare(
+          `INSERT INTO covers (collection_id, source, image, version, updated_at)
+           SELECT ?, source, image, version, ? FROM covers
+           WHERE collection_id = ? AND source <> 'upload'
+           ON CONFLICT (collection_id, source) DO NOTHING`
+        )
+        .run(toCollectionId, new Date().toISOString(), fromCollectionId);
+      return result.changes > 0;
+    },
     forget(collectionId) {
       database
         .prepare("DELETE FROM covers WHERE collection_id = ?")

@@ -6,6 +6,7 @@ import { coverHtml } from "./cover.js";
 import { highlight, escapeHtml } from "./search.js";
 import { dateLabel } from "./data.js";
 import { icon } from "./icons.js";
+import { faceHtml } from "./people.js";
 
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -18,6 +19,28 @@ function stateHtml(item) {
         ? icon("warning")
         : "";
   return `<span class="tile-state${item.pending === "failed" ? " tile-state--failed" : ""}">${mark}${item.pendingWord}</span>`;
+}
+
+/** 最下面那一行：朋友页先写是谁收藏的，再是分类、语言、日期 */
+function metaHtml({ by, category, lang, date }) {
+  const dot = "<i>·</i>";
+  return [
+    by && `<span class="tile-friend">${escapeHtml(by[0].name)}</span>`,
+    `<span class="tile-cat tone-${category?.color ?? "gray"}"><i class="dot"></i>${escapeHtml(category?.name ?? "未分类")}</span>`,
+    lang && `<span>${escapeHtml(lang)}</span>`,
+    `<time>${dateLabel(date)}</time>`,
+  ]
+    .filter(Boolean)
+    .join(dot);
+}
+
+/** 朋友页：封面角上标着是谁收藏的；我刚收下的换成「已收藏」 */
+function cornerHtml(item) {
+  if (!item.by) return "";
+  const who = item.mine
+    ? `<span class="tile-mine">${icon("check")}已收藏</span>`
+    : item.by.slice(0, 3).reverse().map(faceHtml).join("");
+  return `<span class="tile-by">${who}</span>`;
 }
 
 export function createWall(
@@ -76,10 +99,10 @@ export function createWall(
 
   function renderCover(entry) {
     const { item } = entry;
-    const sig = `${item.cover ?? ""}|${item.category?.color}|${item.category?.icon}|${item.name}`;
+    const sig = `${item.cover ?? ""}|${item.category?.color}|${item.category?.icon}|${item.name}|${item.mine ?? ""}`;
     if (entry.coverSig === sig) return;
     entry.coverSig = sig;
-    entry.cover.innerHTML = coverHtml(item);
+    entry.cover.innerHTML = `${coverHtml(item)}${cornerHtml(item)}`;
   }
 
   function renderText(entry, box, hit) {
@@ -100,11 +123,12 @@ export function createWall(
       : "";
     el.classList.toggle("is-pending", Boolean(item.pending));
     // 还没整理好的没有分类和日期，那一行写现在到哪了
-    entry.meta.innerHTML = item.pending
-      ? stateHtml(item)
-      : `<span class="tile-cat tone-${item.category?.color ?? "gray"}"><i class="dot"></i>${escapeHtml(item.category?.name ?? "未分类")}</span>${item.lang ? `<i>·</i><span>${escapeHtml(item.lang)}</span>` : ""}<i>·</i><time>${dateLabel(item.date)}</time>`;
+    entry.meta.innerHTML = item.pending ? stateHtml(item) : metaHtml(item);
     entry.github.href = item.url;
-    el.setAttribute("aria-label", `${item.name}：${item.one}`);
+    const by = item.by
+      ? `，${item.by.map(({ name }) => name).join("、")}收藏的`
+      : "";
+    el.setAttribute("aria-label", `${item.name}：${item.one}${by}`);
   }
 
   function place(el, box) {

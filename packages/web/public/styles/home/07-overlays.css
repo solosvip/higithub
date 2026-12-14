@@ -301,6 +301,10 @@
   .toasts {
     bottom: calc(var(--spacing-u5) + env(safe-area-inset-bottom));
   }
+  /* 预览栏盖住整页时，提示浮在它底下那排按钮上面，不挡着按 */
+  .has-sheet .toasts {
+    bottom: calc(var(--spacing-u19) + env(safe-area-inset-bottom));
+  }
 }
 
 /* 封面：星图打底（样式在 constellation.css），铺满外面的框；图片封面盖在上面，加载好了再淡入，打不开会被藏起来。
